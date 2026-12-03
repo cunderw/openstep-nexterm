@@ -17,3 +17,4 @@ close
 wait-gone 15
 expect-closed
 pause 2
+expect-reaped

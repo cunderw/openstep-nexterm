@@ -1,4 +1,5 @@
 # Keys for closehup.cmds: after the hook passes (the window is closed, the app stays up in test mode),
-# check that no child of the app is a zombie.
+# save the app's children from ps (OPENSTEP ps does not list zombies; expect-reaped in the
+# command file checks the reap).
 wait-log PASS (running 60
 check-children

@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <ctype.h>
 #include <signal.h>
+#include <sys/wait.h>
 #include <fcntl.h>
 
 @interface NTTestHook (Private)
@@ -260,8 +261,9 @@ static const struct { const char *name; int key; } keyNames[] = {
     verbStart = NTNow();
 
     if (!wc && strcmp(verb, "pause") != 0 && strcmp(verb, "wait-gone") != 0 &&
-        strcmp(verb, "expect-closed") != 0 && strcmp(verb, "quit") != 0) {
-        [self fail:"the window is closed: only pause, wait-gone, expect-closed and quit are allowed"];
+        strcmp(verb, "expect-closed") != 0 && strcmp(verb, "expect-reaped") != 0 &&
+        strcmp(verb, "quit") != 0) {
+        [self fail:"the window is closed: only pause, wait-gone, expect-closed, expect-reaped and quit are allowed"];
         return NO;
     }
     if (strcmp(verb, "expect-pending") == 0) {
@@ -293,6 +295,18 @@ static const struct { const char *name; int key; } keyNames[] = {
             return NO;
         }
         sprintf(msg, "master fd %d is closed", closedFd);
+        [self log:msg];
+    } else if (strcmp(verb, "expect-reaped") == 0) {
+        union wait st;
+        int r;
+        if (gonePid <= 0) { [self fail:"expect-reaped needs a close before it"]; return NO; }
+        r = wait4(gonePid, &st, WNOHANG, 0);
+        if (r == gonePid) sprintf(msg, "shell pid %d was a zombie: the app did not reap it", gonePid);
+        else if (r == 0) sprintf(msg, "shell pid %d has not exited", gonePid);
+        else if (r < 0 && errno != ECHILD) sprintf(msg, "wait4 on pid %d: errno %d", gonePid, errno);
+        else msg[0] = 0;
+        if (msg[0]) { [self fail:msg]; return NO; }
+        sprintf(msg, "shell pid %d was reaped by the app", gonePid);
         [self log:msg];
     } else if (strcmp(verb, "pause") == 0) {
         double secs = atof(rest);

@@ -22,9 +22,13 @@
  *   expect-pending   fail unless the session holds bytes that the pty input queue did not take
  *   close            close the window as the close box does. The app then stays up (test mode
  *                    only) and the hook lets go of the window controller, so it can be freed.
- *                    After close, only pause, wait-gone, expect-closed and quit are allowed.
+ *                    After close, only pause, wait-gone, expect-closed, expect-reaped and quit
+ *                    are allowed.
  *   wait-gone SECS   wait until the shell process of the closed window is gone (kill 0 gives ESRCH)
  *   expect-closed    fail unless the master fd of the closed window is closed
+ *   expect-reaped    fail unless the app has reaped that shell (wait4 WNOHANG gives ECHILD).
+ *                    The hook cannot see a zombie any other way: OPENSTEP ps does not list
+ *                    zombies, and kill 0 gives ESRCH for one.
  *   pause SECS       wait SECS
  * A wait that reaches its deadline FAILS the test. mouse, newtab and split fail as
  * "not in this build" (M2, M3).

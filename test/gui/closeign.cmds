@@ -15,3 +15,4 @@ close
 wait-gone 45
 expect-closed
 pause 2
+expect-reaped

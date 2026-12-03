@@ -15,7 +15,8 @@
 #                                       (screen pixels, top-left origin; the window frame is in hook.ready)
 #                  pause SECS
 #                  check-children       save "ps -axl" to OUT/ps.txt and fail when a child of the app
-#                                       is a zombie (STAT Z, <defunct> or <exiting>)
+#                                       is a zombie (STAT Z, <defunct> or <exiting>). OPENSTEP ps does
+#                                       not list zombies; the hook verb expect-reaped checks the reap.
 #   -timeout S   deadline for the hook result (default 300)
 #   -out DIR     local folder for logs and dumps (default test/gui/out/TEST)
 #
