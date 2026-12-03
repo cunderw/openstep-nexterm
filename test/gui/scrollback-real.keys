@@ -1,0 +1,10 @@
+# Real keys and a real knob drag for scrollback-real.cmds.
+# The window frame is 80,724 660x416 (bottom-left origin), so the scroller is at x 721..739 and its
+# knob slot at y 83..432 (top-left origin). At value 0.835 (top -46 of 279) the 26-pixel knob is
+# centred near y 366. The drag ends above the slot, which puts the knob at value 0.
+wait-log line 9: 60
+key shift-pgup
+wait-log wait-view top -23 30
+key shift-pgup
+wait-log wait-view top -46 30
+drag 730 366 730 70

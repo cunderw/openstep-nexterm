@@ -1,0 +1,21 @@
+# scrollwide: a scrollback line has only the cells it had when it scrolled off. At a wider size
+# the rest of its row is blank. Wide lines fill the 50-line ring at 100 columns first, so the
+# slots that the 80-column lines take still hold W cells past column 80.
+# Look: guitest.sh -shot NAME. The view shows the oldest line, with no W past column 80.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+history 50
+resize 100 30
+send W=$(printf '%100s' '' | tr ' ' W); for i in {1..60}; do echo $W; done; echo w-""done\r
+wait-text w-done 20
+wait-idle 500
+resize 80 24
+wait-idle 500
+send for i in {1..60}; do echo short $i; done; echo wide-""done\r
+wait-text wide-done 20
+wait-idle 500
+resize 100 30
+wait-idle 1000
+scroller 0
+dump-view scrollwide.view

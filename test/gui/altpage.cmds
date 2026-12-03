@@ -1,0 +1,30 @@
+# altpage: on the alternate screen, Shift-Page Up goes to the program and the view stays at
+# the live screen. less pages back; under cat -v the key's bytes show.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send for i in {1..100}; do echo fill $i; done; awk 'BEGIN { for (i = 1; i <= 200; i++) print "text line " i }' < /dev/null > /tmp/nt-alt.txt; less /tmp/nt-alt.txt\r
+wait-text text line 23 20
+send \x20\x20
+wait-text text line 69 10
+wait-idle 500
+press pgup shift
+wait-idle 1000
+dump-view altpage-less.view
+send q
+wait-idle 1000
+send printf '\\033[?1049h'; cat -v\r
+wait-idle 1000
+press pgup shift
+press return
+wait-text ^[[5;2~ 10
+wait-idle 500
+dump-view altpage-cat.view
+press c ctrl
+wait-idle 500
+send printf '\\033[?1049l'; echo after-""alt\r
+wait-text after-alt 10
+wait-idle 500
+press pgup shift
+dump-view altpage-main.view
+quit
