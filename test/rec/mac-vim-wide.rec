@@ -1,0 +1,4 @@
+# vim on the Mac with a UTF-8 file of mixed widths, then :q (tools/macrec.py)
+sleep 2000
+send :q\r
+end 2000

@@ -50,3 +50,6 @@ decrc-after-alt cursor DECRC after ?1049l: xterm and the core keep the saved cur
 erase-wide 0 An erase that ends on the left half of a wide character: the core clears
   both halves. tmux leaves the right half as a padding cell, and capture-pane skips
   padding cells, so the tmux row text moves one column left.
+
+mac-vim-wide-mid 4 Combining marks (Mn, Me): tmux joins them to the cell before; the
+  M1 core drops them, because nt_cell holds one code point. The columns agree.

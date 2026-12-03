@@ -2,13 +2,15 @@
 """scrub.py: make a committable fixture from a raw ntrec recording.
 
 Usage:
-  tools/scrub.py RAW OUT [--size COLS ROWS] [--cut MS] [--resize MS COLS ROWS]
+  tools/scrub.py RAW OUT [--size COLS ROWS] [--cut MS] [--resize MS COLS ROWS] [--keep-nonascii]
 
 RAW is a recording in test/fixtures/local/ with its RAW.timing file ("MS BYTES" lines).
 OUT is the fixture path without extension. The script writes OUT.in and OUT.cmds.
 
   --cut MS             keep only the bytes that arrived before MS milliseconds
   --resize MS C R      the recording resized the pty to C x R at MS milliseconds
+  --keep-nonascii      keep every non-ASCII character in the ground state (use it only
+                       when the non-ASCII text is test text, as in mac-vim-wide)
 
 What changes: every printable text character in the ground state becomes a letter
 from a fixed a..z cycle (a wide character becomes two letters), and so does the text
@@ -43,7 +45,8 @@ def width(cp):
 
 
 class Scrubber:
-    def __init__(self):
+    def __init__(self, keep_nonascii=False):
+        self.keep_nonascii = keep_nonascii
         self.st = "ground"
         self.k = 0          # letter cycle
         self.u = bytearray()  # partial UTF-8 sequence
@@ -66,7 +69,7 @@ class Scrubber:
         except (UnicodeDecodeError, TypeError):
             self.n_invalid += 1
             return bytes(seq)
-        if not in_string and keep(cp):
+        if not in_string and (keep(cp) or self.keep_nonascii):
             self.n_kept += 1
             return bytes(seq)
         w = 1 if in_string else width(cp)
@@ -194,7 +197,7 @@ def main():
         print(__doc__, file=sys.stderr)
         sys.exit(64)
     raw, out = args[0], args[1]
-    cols, rows, cut, resize = 80, 24, None, None
+    cols, rows, cut, resize, keep_na = 80, 24, None, None, False
     i = 2
     while i < len(args):
         if args[i] == "--size":
@@ -203,6 +206,9 @@ def main():
         elif args[i] == "--cut":
             cut = int(args[i + 1])
             i += 2
+        elif args[i] == "--keep-nonascii":
+            keep_na = True
+            i += 1
         elif args[i] == "--resize":
             resize = (int(args[i + 1]), int(args[i + 2]), int(args[i + 3]))
             i += 4
@@ -216,7 +222,7 @@ def main():
         parts = [(data[:split], (resize[1], resize[2])), (data[split:end], None)]
     else:
         parts = [(data[:end], None)]
-    s = Scrubber()
+    s = Scrubber(keep_na)
     outb = bytearray()
     cmds = ["size %d %d" % (cols, rows)]
     for chunk, rs in parts:

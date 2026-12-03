@@ -1,0 +1,30 @@
+size 80x24 cursor 10,8 visible alt=1 modes=?1;?7;?25;?66;?2004
+row 0 |op                                                                              |
+row 1 |qr                                                                              |
+row 2 |st                                                                              |
+row 3 |uv                                                                              |
+row 4 |wx                                                                              |
+row 5 |yz                                                                              |
+row 6 |ab                                                                              |
+row 7 |cd                                                                              |
+row 8 |efghijk defg hij klmn                                                           |
+row 9 |opq rstu                                                                        |
+row 10 |vwxyzab                                                                         |
+row 11 |────────────────────────────────────────────────────────────────────────────────|
+row 12 |lm                                                                              |
+row 13 |no                                                                              |
+row 14 |pq                                                                              |
+row 15 |rs                                                                              |
+row 16 |tu                                                                              |
+row 17 |vw                                                                              |
+row 18 |xy                                                                              |
+row 19 |za                                                                              |
+row 20 |bc                                                                              |
+row 21 |de                                                                              |
+row 22 |fghijklmnopqrstuvwxyzabcde fghijklm                                             |
+row 23 |nop qrstuvw                                   xyzabcdefghijklmno pqrst uvwxyzabc|
+attr 11 0-40 fg=2
+attr 11 41-79 default
+attr 23 0-10 fg=0 bg=2
+attr 23 11-45 bg=2
+attr 23 46-79 fg=0 bg=2

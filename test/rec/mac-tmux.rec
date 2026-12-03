@@ -1,0 +1,16 @@
+# tmux on the Mac: output, a split, a command in each pane, exit (tools/macrec.py)
+sleep 1500
+send seq 1 40\r
+sleep 1000
+send \x02"
+sleep 1200
+send seq 1 30\r
+sleep 1000
+send \x02o
+sleep 600
+send echo top pane\r
+sleep 1000
+send exit\r
+sleep 1000
+send exit\r
+end 3000
