@@ -206,7 +206,19 @@ static void mouse_checks(void)
     IS(M(t, P, 0, 95, 0, 0), "\033[M \302\200!");
     IS(M(t, D, 0, 96, 0, 0), "\033[M@\302\201!");
     IS(M(t, R, 0, 96, 0, 0), "\033[M#\302\201!");
-    end("?1005: press, drag and release bytes");
+    end("?1005: press, drag and release bytes (catches a drag or release that drops UTF-8)");
+    nt_free(t);
+
+    /* The GUI test size: 100 columns, columns 96 to 100. */
+    begin();
+    t = nt_new(100, 24);
+    feed(t, "\033[?1000h");
+    IS(M(t, P, 0, 95, 0, 0), "\033[M \200!");
+    IS(M(t, P, 0, 99, 23, 0), "\033[M \2048");
+    feed(t, "\033[?1005h");
+    IS(M(t, P, 0, 95, 0, 0), "\033[M \302\200!");
+    IS(M(t, P, 0, 99, 23, 0), "\033[M \302\2048");
+    end("100 columns: column 96 and 100 are byte 128+ in X10, two bytes in ?1005 (catches a mixed-up encoding)");
     nt_free(t);
 
     /* ?1006: CSI < b ; x ; y M|m, release keeps the button, no limit. */
@@ -331,7 +343,7 @@ static void quote_checks(void)
     n = nt_shell_quote("abcdef", out, 4);
     truth(n == 8, "full length not returned");
     truth(memcmp(out, "'ab\0X", 5) == 0, "not cut with a NUL at size");
-    end("quote: snprintf rules when the buffer is small");
+    end("quote: a small buffer is cut with a NUL and the full length returned (catches an overrun)");
 #undef QUOTE
 }
 
