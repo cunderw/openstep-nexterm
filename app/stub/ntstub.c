@@ -324,6 +324,7 @@ static int mode_index(int priv, int n)
     case 7: return NT_MODE_AUTOWRAP;
     case 9: return NT_MODE_MOUSE_X10;
     case 25: return NT_MODE_CURSOR_VIS;
+    case 66: return NT_MODE_APP_KEYPAD;
     case 1000: return NT_MODE_MOUSE_BUTTON;
     case 1002: return NT_MODE_MOUSE_DRAG;
     case 1003: return NT_MODE_MOUSE_ANY;
@@ -825,7 +826,7 @@ static void attr_desc(char *out, const nt_cell *c)
 
 int nt_dump(nt_term *t, char *buf, int size)
 {
-    static const int dmodes[] = { 1, 5, 6, 7, 9, 25, 1000, 1002, 1003, 1004, 1005, 1006, 2004, 2026, 0 };
+    static const int dmodes[] = { 1, 5, 6, 7, 9, 25, 66, 1000, 1002, 1003, 1004, 1005, 1006, 2004, 2026, 0 };
     struct sbuf s;
     char line[256], a[128], b[128];
     int x, y, i, first = 1, vis, cx, cy;
