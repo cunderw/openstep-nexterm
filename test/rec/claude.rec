@@ -11,7 +11,7 @@ idle 2000 120
 send say hi
 sleep 1500
 send \r
-expect \xe2\x8f\xba 900
+expect \xe2\x8f\xba 300
 idle 5000 300
 send \x03
 sleep 2000

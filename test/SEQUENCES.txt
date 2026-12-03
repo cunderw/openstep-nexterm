@@ -1,0 +1,646 @@
+NeXTerm M1 sequence list (from the M1.0 recordings)
+===================================================
+
+Date: 2026-12-03.
+Source: raw recordings made with tools/ntrec at 80x24, TERM=xterm-256color, LANG not set.
+The recordings stay in test/fixtures/local/ (git-ignored). This file holds no text from them.
+Regenerate the tally part with:
+  tools/seqtally.py bash=... vim=... less=... top=... nano=... vim-resize=... less-resize=... claude-start=... claude-prompt=...
+
+Recordings
+----------
+bash           build VM nexterm1. bash --norc -i, colour PS1, echo, tput colors, printf with SGR 31, 1;32, 38;5, 48;2, ls, cd, exit.
+vim            build VM. vim 9.2 opens a C file (syntax colours), appends text, :w, :q.
+less           build VM. less 710 on a 200 KB file: space, space, b, G, g, search, q.
+top            build VM. top 3.6.1 for 7 s, then q.
+nano           build VM. nano 2.9.8: two lines, ^O, Return, ^X.
+vim-resize     build VM. vim at 80x24, resize to 100x30 while vim runs, edit, :w, :q.
+less-resize    build VM. less at 80x24, resize to 100x30 while less runs, space, G, q.
+claude-start   user's VM. Claude Code 2.1.112 in /me: folder trust dialog, Return, main screen, one Control-C (exit).
+claude-prompt  user's VM. The same start, then the prompt "say hi" and Return. The spinner ran, but no reply came
+               in 300 s (see "Claude Code limits" below). ntrec stopped Claude Code with SIGHUP.
+
+Conditions that shaped the streams
+----------------------------------
+- ntrec ran with -a. It answered these queries: DA1 with CSI ?62;22c, DA2 with CSI >0;95;0c,
+  OSC 10/11/12 with rgb values, DECRQM ?2026 with "reset" (2), XTVERSION with DCS >|NeXTerm(0.0) ST.
+  Other answers would change what a program sends next.
+- ntrec did NOT answer CPR (CSI 6n). vim sent it twice and went on without an answer.
+- The Claude Code runs had COLORTERM=truecolor, because NeXTerm will set it.
+  So Claude Code sent SGR 38;2 and 48;2 (truecolor), not 38;5.
+- vim wrote one Latin-1 byte (0xBD) for its ambiguous-width check, also with LANG=en_US.UTF-8.
+  OPENSTEP has no locale data, so vim runs with encoding=latin1. The core must turn an invalid
+  UTF-8 byte into U+FFFD. A vimrc line "set encoding=utf-8" changes the vim output to UTF-8.
+
+Claude Code limits
+------------------
+- Claude Code did not ask for the background colour (no OSC 11) and did not use mode 2026.
+  It did not use the alternate screen. It draws with relative cursor moves (CUU, CUD, CUF, CUB, CHA),
+  EL 2 and CR LF, and it uses CSI 1 C in place of a space.
+- At exit it sends CSI <u (kitty keyboard pop), CSI >4m (modifyOtherKeys reset) and resets mouse modes
+  1000, 1002, 1003, 1006 and modes 1004, 2004, 2031. NeXTerm can ignore the kitty and modifyOtherKeys forms.
+- The reply phase is not in the recordings. In three runs the API reply did not arrive in 240 s, 900 s and 300 s.
+  The nxnode network log shows one ECONNRESET after a 17 s gap in reads, then retries, and the last request
+  got 572 bytes and then nothing. This is a matter for openstep-claude, not for NeXTerm. Record the reply
+  phase again when Claude Code answers in the user's VM. Expect U+23FA, U+23BF and more SGR from it.
+- In claude-start one Control-C (0x03) ended Claude Code at once, with an empty prompt.
+  Claude Code normally asks for a second Control-C.
+
+M1 sequence list
+----------------
+Seen = programs that sent it. Owner = on the owner's fixed list but not in the recordings.
+
+C0 controls
+  BEL, BS, HT, LF, CR                   seen: all
+  SO, SI (charset shift)                owner: accept, keep G0/G1 state (nano sends ESC ( B 75 times)
+
+ESC sequences
+  ESC 7, ESC 8 (DECSC, DECRC)           top
+  ESC =, ESC > (keypad application on/off)   vim, less, nano
+  ESC M (RI, reverse index)             less (46 times, scroll back)
+  ESC ( B (G0 = ASCII)                  nano
+  ESC ( 0 (DEC special graphics)        owner/common: map to box glyphs (not seen)
+
+CSI cursor and editing
+  CUP H, f   HVP                         vim, less, top, nano (row 30 col 83 after resize)
+  CUU A, CUD B, CUF C, CUB D             claude (CUF 283 times), vim
+  CHA G                                  claude, nano
+  VPA d                                  nano
+  ED J (0, 2)                            vim, less, top, nano
+  EL K (0, 2)                            all full-screen programs, claude
+  IL L                                   vim
+  REP b (repeat last character)          nano (8 times)
+  DECSTBM r                              vim [1;24] [6;23], nano [1;24]
+  XTWINOPS t 22/23 (title stack push/pop)  vim, less, nano: accept and ignore (or keep a title stack)
+  SM/RM 4 (IRM insert mode)              nano resets it
+  DECSCUSR (CSI Ps SP q)                 owner (not seen)
+
+SGR
+  0, 1, 2, 7, 22, 23, 27, 29, 39, 49     seen
+  30-37 / 90-97 / 40-47 / 100-107        seen: 31, 32, 34, 46, 93, 95, 96, 97, 101
+  38;5;N, 48;5;N (256 colours)           bash, vim
+  38;2;R;G;B, 48;2;R;G;B (truecolor)     claude (38;2 88 times, 48;2 5 times), bash
+  3, 4, 5, 8, 9 and their resets         owner (not seen except resets 23, 29)
+  colon forms (38:2:...)                 not seen; accept them
+
+DEC private modes (set and reset)
+  ?1     DECCKM application cursor keys      vim, less, nano
+  ?7     DECAWM auto-wrap                    nano
+  ?12    cursor blink                        vim, nano
+  ?25    DECTCEM cursor show/hide            vim, nano, claude
+  ?47    alternate screen (no save)          top
+  ?1049  alternate screen with save          vim, less, nano
+  ?1000, ?1002, ?1006  mouse reports         vim sets them; claude resets them (and ?1003)
+  ?1004  focus events (CSI I / CSI O)        vim, claude: NeXTerm should send focus in/out
+  ?2004  bracketed paste                     vim, claude
+  ?2026  synchronized output                 vim (7 set/reset pairs after DECRQM said "reset")
+  ?2031  colour-scheme change reports        claude: accept and ignore in M1
+  ?1047, ?1048, ?6                           owner (not seen)
+
+OSC
+  OSC 0 (title)                          claude (5)
+  OSC 2 (title)                          owner (not seen)
+  OSC 9 (notification)                   claude (1): accept; ignore or beep
+  OSC 10;?, OSC 11;? (colour queries)    vim: reply with the theme colours
+  Terminator: BEL in all recordings. Accept ST too.
+
+DCS
+  DCS zz ST                              vim (2): consume and ignore
+  DCS + q, DCS $ q                       not seen
+
+Queries that expect a reply (the reply queue)
+  DA1 CSI c                  claude          reply CSI ?62;22c (or similar)
+  DA2 CSI >c                 vim             reply CSI >0;95;0c (or similar)
+  XTVERSION CSI >0q          claude          reply DCS >|NeXTerm(VERSION) ST
+  DECRQM CSI ?2026$p         vim             reply CSI ?2026;2$y when 2026 is supported
+  CPR CSI 6n                 vim (2)         reply CSI row;col R (needed for vim's width check)
+  OSC 10;? / OSC 11;?        vim             reply OSC 10;rgb:RRRR/GGGG/BBBB ST
+  XTQMODKEYS CSI ?4m         vim             no reply needed (vim goes on without it)
+  CSI 0%m                    vim             unknown request; consume and ignore
+  DSR 5n                     not seen        reply CSI 0n (cheap)
+
+Code points other than ASCII (glyph list for M1; eaw = East Asian Width)
+  U+00A0 NBSP, U+00B7, U+2026                     claude
+  U+2500, U+2502, U+256D-2570 (rounded box)       claude input box (eaw A: one column)
+  U+2588, U+258C, U+2590, U+2598, U+259B, U+259C, U+259D  claude logo (quadrant blocks: add them to NTGlyphs)
+  U+25C9 FISHEYE, U+25CF BLACK CIRCLE             claude (U+25C9 is not in the spike glyphs.m)
+  U+2722, U+2733, U+273D                          claude spinner
+  U+276F                                          claude prompt
+  U+2802, U+2810 (braille)                        claude
+  U+FFFD                                          vim Latin-1 byte, after decode
+
+Full tally
+==========
+== bash (713 bytes)
+      15  C0 CR
+      21  C0 HT
+      14  C0 LF
+       1  CSI K
+      32  CSI m (SGR)
+      16  SGR 0
+      13  SGR 1
+       1  SGR 31
+       7  SGR 32
+       6  SGR 34
+       1  SGR 38;5
+       1  SGR 48;2
+  largest CUP row 0, column 0
+
+== vim (5573 bytes)
+      60  C0 CR
+      57  C0 LF
+       1  CSI 0%m
+       1  CSI >4;2m
+       2  CSI >4;m
+       1  CSI >c
+       1  CSI ?2026$p
+       1  CSI ?4m
+       2  CSI H
+       9  CSI K
+       1  CSI L
+      27  CSI Ps C
+      85  CSI Ps H
+       2  CSI Ps J  [2]
+       2  CSI Ps n  [6]
+       2  CSI Ps r  [1;24]
+       1  CSI Ps r  [6;23]
+       1  CSI Ps t  [22;0;0]
+       1  CSI Ps t  [22;1]
+       1  CSI Ps t  [22;2]
+       1  CSI Ps t  [23;0;0]
+       1  CSI Ps t  [23;1]
+       1  CSI Ps t  [23;2]
+     121  CSI m (SGR)
+       1  DCS z (end ST)
+       1  DECRST ?1
+       1  DECRST ?1000
+       1  DECRST ?1002
+       1  DECRST ?1004
+       1  DECRST ?1006
+       1  DECRST ?1049
+       1  DECRST ?12
+       2  DECRST ?2004
+       7  DECRST ?2026
+      16  DECRST ?25
+       1  DECSET ?1
+       1  DECSET ?1000
+       1  DECSET ?1002
+       1  DECSET ?1004
+       1  DECSET ?1006
+       1  DECSET ?1049
+       1  DECSET ?12
+       1  DECSET ?2004
+       7  DECSET ?2026
+      16  DECSET ?25
+       1  ESC =
+       1  ESC >
+       1  OSC 10 (end BEL)
+       1  OSC 11 (end BEL)
+      58  SGR 0 (empty)
+       2  SGR 1
+       1  SGR 101
+       2  SGR 23
+       2  SGR 27
+       2  SGR 29
+       8  SGR 31
+      11  SGR 34
+       1  SGR 38;5
+       6  SGR 46
+       8  SGR 93
+       8  SGR 95
+      11  SGR 96
+       1  SGR 97
+       1  invalid UTF-8 bytes (shown as U+FFFD below)
+  queries that expect a reply:
+       2  CPR 6n cursor position (CSI 6n)
+       1  DA2 (CSI >c)
+       1  DECRQM ?2026$p
+       1  OSC 10;?
+       1  OSC 11;?
+       1  XTQMODKEYS CSI ?4m
+  largest CUP row 24, column 80
+  DECSTBM params: [1;24] x2, [6;23] x1
+  non-ASCII code points:
+       1  U+FFFD REPLACEMENT CHARACTER (eaw A)
+
+== less (17498 bytes)
+       5  C0 BS
+     221  C0 CR
+     209  C0 LF
+      47  CSI H
+      69  CSI K
+      51  CSI Ps H
+       1  CSI Ps J  [2]
+       1  CSI Ps t  [22;0;0]
+       1  CSI Ps t  [23;0;0]
+       6  CSI m (SGR)
+       1  DECRST ?1
+       1  DECRST ?1049
+       1  DECSET ?1
+       1  DECSET ?1049
+       1  ESC =
+       1  ESC >
+      46  ESC M
+       3  SGR 27
+       3  SGR 7
+  largest CUP row 24, column 1
+
+== top (1977 bytes)
+      27  C0 CR
+      27  C0 LF
+       1  CSI H
+       4  CSI K
+      25  CSI Ps H
+       1  CSI Ps J  [2]
+       1  DECRST ?47
+       1  DECSET ?47
+       1  ESC 7
+       1  ESC 8
+  largest CUP row 24, column 79
+
+== nano (1515 bytes)
+      10  C0 CR
+       2  CSI H
+       1  CSI J
+       3  CSI K
+       1  CSI Ps G
+      14  CSI Ps H
+       1  CSI Ps J  [2]
+       8  CSI Ps b
+      12  CSI Ps d
+       1  CSI Ps r  [1;24]
+       1  CSI Ps t  [22;0;0]
+       1  CSI Ps t  [23;0;0]
+      78  CSI m (SGR)
+       1  DECRST ?1
+       1  DECRST ?1049
+       6  DECRST ?12
+       6  DECRST ?25
+       3  DECSET ?1
+       1  DECSET ?1049
+       6  DECSET ?25
+       1  DECSET ?7
+      75  ESC ( B
+       3  ESC =
+       1  ESC >
+       1  RM 4 (ANSI mode)
+      36  SGR 0
+      39  SGR 0 (empty)
+       3  SGR 39
+       3  SGR 49
+      36  SGR 7
+  largest CUP row 24, column 80
+  DECSTBM params: [1;24] x1
+
+== vim-resize (7498 bytes)
+      98  C0 CR
+      95  C0 LF
+       1  CSI 0%m
+       1  CSI >4;2m
+       2  CSI >4;m
+       1  CSI >c
+       1  CSI ?2026$p
+       1  CSI ?4m
+       3  CSI H
+       9  CSI K
+      17  CSI Ps C
+      50  CSI Ps H
+       3  CSI Ps J  [2]
+       2  CSI Ps n  [6]
+       1  CSI Ps r  [1;24]
+       1  CSI Ps t  [22;0;0]
+       1  CSI Ps t  [22;1]
+       1  CSI Ps t  [22;2]
+       1  CSI Ps t  [23;0;0]
+       1  CSI Ps t  [23;1]
+       1  CSI Ps t  [23;2]
+     159  CSI m (SGR)
+       1  DCS z (end ST)
+       1  DECRST ?1
+       1  DECRST ?1000
+       1  DECRST ?1002
+       1  DECRST ?1004
+       1  DECRST ?1006
+       1  DECRST ?1049
+       1  DECRST ?12
+       2  DECRST ?2004
+       2  DECRST ?2026
+       7  DECRST ?25
+       1  DECSET ?1
+       1  DECSET ?1000
+       1  DECSET ?1002
+       1  DECSET ?1004
+       1  DECSET ?1006
+       1  DECSET ?1049
+       1  DECSET ?12
+       1  DECSET ?2004
+       2  DECSET ?2026
+       7  DECSET ?25
+       1  ESC =
+       1  ESC >
+       1  OSC 10 (end BEL)
+       1  OSC 11 (end BEL)
+      76  SGR 0 (empty)
+       2  SGR 1
+       1  SGR 101
+       3  SGR 23
+       3  SGR 27
+       3  SGR 29
+       8  SGR 31
+      11  SGR 34
+       1  SGR 38;5
+       9  SGR 93
+      19  SGR 95
+      22  SGR 96
+       1  SGR 97
+       1  invalid UTF-8 bytes (shown as U+FFFD below)
+  queries that expect a reply:
+       2  CPR 6n cursor position (CSI 6n)
+       1  DA2 (CSI >c)
+       1  DECRQM ?2026$p
+       1  OSC 10;?
+       1  OSC 11;?
+       1  XTQMODKEYS CSI ?4m
+  largest CUP row 30, column 83
+  DECSTBM params: [1;24] x1
+  non-ASCII code points:
+       1  U+FFFD REPLACEMENT CHARACTER (eaw A)
+
+== less-resize (8945 bytes)
+     116  C0 CR
+     111  C0 LF
+       2  CSI H
+       8  CSI K
+       1  CSI Ps H
+       1  CSI Ps J  [2]
+       1  CSI Ps t  [22;0;0]
+       1  CSI Ps t  [23;0;0]
+       4  CSI m (SGR)
+       1  DECRST ?1
+       1  DECRST ?1049
+       1  DECSET ?1
+       1  DECSET ?1049
+       1  ESC =
+       1  ESC >
+       2  SGR 27
+       2  SGR 7
+  largest CUP row 24, column 1
+
+== claude-start (4028 bytes)
+      54  C0 CR
+      18  C0 LF
+       1  CSI >0q
+       2  CSI >4m
+       1  CSI G
+       6  CSI Ps A
+      17  CSI Ps B
+     120  CSI Ps C
+       1  CSI Ps D
+       2  CSI Ps K  [2]
+       1  CSI c
+      94  CSI m (SGR)
+       1  DECRST ?1000
+       1  DECRST ?1002
+       1  DECRST ?1003
+       2  DECRST ?1004
+       1  DECRST ?1006
+       2  DECRST ?2004
+       2  DECRST ?2031
+       1  DECRST ?25
+       1  DECSET ?1004
+       1  DECSET ?2004
+       1  DECSET ?2031
+       3  DECSET ?25
+       1  OSC 0 (end BEL)
+       1  OSC 9 (end BEL)
+       6  SGR 1
+      10  SGR 2
+      14  SGR 22
+       1  SGR 27
+      33  SGR 38;2
+      25  SGR 39
+       2  SGR 48;2
+       2  SGR 49
+       1  SGR 7
+       2  kitty keyboard CSI <u
+  queries that expect a reply:
+       1  DA1 (CSI c)
+       1  XTVERSION CSI >0q
+  largest CUP row 0, column 0
+  non-ASCII code points:
+       1  U+00A0 NO-BREAK SPACE (eaw N)
+       4  U+00B7 MIDDLE DOT (eaw A)
+       2  U+2026 HORIZONTAL ELLIPSIS (eaw A)
+     397  U+2500 BOX DRAWINGS LIGHT HORIZONTAL (eaw A)
+      27  U+2502 BOX DRAWINGS LIGHT VERTICAL (eaw A)
+       1  U+256D BOX DRAWINGS LIGHT ARC DOWN AND RIGHT (eaw A)
+       1  U+256E BOX DRAWINGS LIGHT ARC DOWN AND LEFT (eaw A)
+       1  U+256F BOX DRAWINGS LIGHT ARC UP AND LEFT (eaw A)
+       1  U+2570 BOX DRAWINGS LIGHT ARC UP AND RIGHT (eaw A)
+       8  U+2588 FULL BLOCK (eaw A)
+       1  U+258C LEFT HALF BLOCK (eaw A)
+       1  U+2590 RIGHT HALF BLOCK (eaw N)
+       3  U+2598 QUADRANT UPPER LEFT (eaw N)
+       2  U+259B QUADRANT UPPER LEFT AND UPPER RIGHT AND LOWER LEFT (eaw N)
+       2  U+259C QUADRANT UPPER LEFT AND UPPER RIGHT AND LOWER RIGHT (eaw N)
+       3  U+259D QUADRANT UPPER RIGHT (eaw N)
+       1  U+25C9 FISHEYE (eaw N)
+       1  U+2733 EIGHT SPOKED ASTERISK (eaw N)
+       2  U+276F HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT (eaw N)
+
+== claude-prompt (5914 bytes)
+     124  C0 CR
+      61  C0 LF
+       1  CSI >0q
+       2  CSI G
+      24  CSI Ps A
+      31  CSI Ps B
+     163  CSI Ps C
+      10  CSI Ps D
+       3  CSI Ps K  [2]
+       1  CSI c
+     136  CSI m (SGR)
+       1  DECRST ?25
+       1  DECSET ?1004
+       1  DECSET ?2004
+       1  DECSET ?2031
+       4  OSC 0 (end BEL)
+       6  SGR 1
+      10  SGR 2
+      14  SGR 22
+       2  SGR 27
+      55  SGR 38;2
+      41  SGR 39
+       3  SGR 48;2
+       3  SGR 49
+       2  SGR 7
+  queries that expect a reply:
+       1  DA1 (CSI c)
+       1  XTVERSION CSI >0q
+  largest CUP row 0, column 0
+  non-ASCII code points:
+       3  U+00A0 NO-BREAK SPACE (eaw N)
+       6  U+00B7 MIDDLE DOT (eaw A)
+       4  U+2026 HORIZONTAL ELLIPSIS (eaw A)
+     557  U+2500 BOX DRAWINGS LIGHT HORIZONTAL (eaw A)
+      27  U+2502 BOX DRAWINGS LIGHT VERTICAL (eaw A)
+       1  U+256D BOX DRAWINGS LIGHT ARC DOWN AND RIGHT (eaw A)
+       1  U+256E BOX DRAWINGS LIGHT ARC DOWN AND LEFT (eaw A)
+       1  U+256F BOX DRAWINGS LIGHT ARC UP AND LEFT (eaw A)
+       1  U+2570 BOX DRAWINGS LIGHT ARC UP AND RIGHT (eaw A)
+       8  U+2588 FULL BLOCK (eaw A)
+       1  U+258C LEFT HALF BLOCK (eaw A)
+       1  U+2590 RIGHT HALF BLOCK (eaw N)
+       3  U+2598 QUADRANT UPPER LEFT (eaw N)
+       2  U+259B QUADRANT UPPER LEFT AND UPPER RIGHT AND LOWER LEFT (eaw N)
+       2  U+259C QUADRANT UPPER LEFT AND UPPER RIGHT AND LOWER RIGHT (eaw N)
+       3  U+259D QUADRANT UPPER RIGHT (eaw N)
+       2  U+25C9 FISHEYE (eaw N)
+       1  U+25CF BLACK CIRCLE (eaw A)
+       2  U+2722 FOUR TEARDROP-SPOKED ASTERISK (eaw N)
+       2  U+2733 EIGHT SPOKED ASTERISK (eaw N)
+       1  U+273D HEAVY TEARDROP-SPOKED ASTERISK (eaw A)
+       5  U+276F HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT (eaw N)
+       1  U+2802 BRAILLE PATTERN DOTS-2 (eaw N)
+       1  U+2810 BRAILLE PATTERN DOTS-5 (eaw N)
+
+== ALL
+       5  C0 BS
+     725  C0 CR
+      21  C0 HT
+     592  C0 LF
+       2  CSI 0%m
+       2  CSI >0q
+       2  CSI >4;2m
+       4  CSI >4;m
+       2  CSI >4m
+       2  CSI >c
+       2  CSI ?2026$p
+       2  CSI ?4m
+       3  CSI G
+      57  CSI H
+       1  CSI J
+     103  CSI K
+       1  CSI L
+      30  CSI Ps A
+      48  CSI Ps B
+     327  CSI Ps C
+      11  CSI Ps D
+       1  CSI Ps G
+     226  CSI Ps H
+       9  CSI Ps J  [2]
+       5  CSI Ps K  [2]
+       8  CSI Ps b
+      12  CSI Ps d
+       4  CSI Ps n  [6]
+       4  CSI Ps r  [1;24]
+       1  CSI Ps r  [6;23]
+       5  CSI Ps t  [22;0;0]
+       2  CSI Ps t  [22;1]
+       2  CSI Ps t  [22;2]
+       5  CSI Ps t  [23;0;0]
+       2  CSI Ps t  [23;1]
+       2  CSI Ps t  [23;2]
+       2  CSI c
+     630  CSI m (SGR)
+       2  DCS z (end ST)
+       5  DECRST ?1
+       3  DECRST ?1000
+       3  DECRST ?1002
+       1  DECRST ?1003
+       4  DECRST ?1004
+       3  DECRST ?1006
+       5  DECRST ?1049
+       8  DECRST ?12
+       6  DECRST ?2004
+       9  DECRST ?2026
+       2  DECRST ?2031
+      31  DECRST ?25
+       1  DECRST ?47
+       7  DECSET ?1
+       2  DECSET ?1000
+       2  DECSET ?1002
+       4  DECSET ?1004
+       2  DECSET ?1006
+       5  DECSET ?1049
+       2  DECSET ?12
+       4  DECSET ?2004
+       9  DECSET ?2026
+       2  DECSET ?2031
+      32  DECSET ?25
+       1  DECSET ?47
+       1  DECSET ?7
+      75  ESC ( B
+       1  ESC 7
+       1  ESC 8
+       7  ESC =
+       5  ESC >
+      46  ESC M
+       5  OSC 0 (end BEL)
+       2  OSC 10 (end BEL)
+       2  OSC 11 (end BEL)
+       1  OSC 9 (end BEL)
+       1  RM 4 (ANSI mode)
+      52  SGR 0
+     173  SGR 0 (empty)
+      29  SGR 1
+       2  SGR 101
+      20  SGR 2
+      28  SGR 22
+       5  SGR 23
+      13  SGR 27
+       5  SGR 29
+      17  SGR 31
+       7  SGR 32
+      28  SGR 34
+      88  SGR 38;2
+       3  SGR 38;5
+      69  SGR 39
+       6  SGR 46
+       6  SGR 48;2
+       8  SGR 49
+      44  SGR 7
+      17  SGR 93
+      27  SGR 95
+      33  SGR 96
+       2  SGR 97
+       2  invalid UTF-8 bytes (shown as U+FFFD below)
+       2  kitty keyboard CSI <u
+  queries that expect a reply:
+       4  CPR 6n cursor position (CSI 6n)
+       2  DA1 (CSI c)
+       2  DA2 (CSI >c)
+       2  DECRQM ?2026$p
+       2  OSC 10;?
+       2  OSC 11;?
+       2  XTQMODKEYS CSI ?4m
+       2  XTVERSION CSI >0q
+  largest CUP row 30, column 83
+  DECSTBM params: [1;24] x4, [6;23] x1
+  non-ASCII code points:
+       4  U+00A0 NO-BREAK SPACE (eaw N)
+      10  U+00B7 MIDDLE DOT (eaw A)
+       6  U+2026 HORIZONTAL ELLIPSIS (eaw A)
+     954  U+2500 BOX DRAWINGS LIGHT HORIZONTAL (eaw A)
+      54  U+2502 BOX DRAWINGS LIGHT VERTICAL (eaw A)
+       2  U+256D BOX DRAWINGS LIGHT ARC DOWN AND RIGHT (eaw A)
+       2  U+256E BOX DRAWINGS LIGHT ARC DOWN AND LEFT (eaw A)
+       2  U+256F BOX DRAWINGS LIGHT ARC UP AND LEFT (eaw A)
+       2  U+2570 BOX DRAWINGS LIGHT ARC UP AND RIGHT (eaw A)
+      16  U+2588 FULL BLOCK (eaw A)
+       2  U+258C LEFT HALF BLOCK (eaw A)
+       2  U+2590 RIGHT HALF BLOCK (eaw N)
+       6  U+2598 QUADRANT UPPER LEFT (eaw N)
+       4  U+259B QUADRANT UPPER LEFT AND UPPER RIGHT AND LOWER LEFT (eaw N)
+       4  U+259C QUADRANT UPPER LEFT AND UPPER RIGHT AND LOWER RIGHT (eaw N)
+       6  U+259D QUADRANT UPPER RIGHT (eaw N)
+       3  U+25C9 FISHEYE (eaw N)
+       1  U+25CF BLACK CIRCLE (eaw A)
+       2  U+2722 FOUR TEARDROP-SPOKED ASTERISK (eaw N)
+       3  U+2733 EIGHT SPOKED ASTERISK (eaw N)
+       1  U+273D HEAVY TEARDROP-SPOKED ASTERISK (eaw A)
+       7  U+276F HEAVY RIGHT-POINTING ANGLE QUOTATION MARK ORNAMENT (eaw N)
+       1  U+2802 BRAILLE PATTERN DOTS-2 (eaw N)
+       1  U+2810 BRAILLE PATTERN DOTS-5 (eaw N)
+       2  U+FFFD REPLACEMENT CHARACTER (eaw A)
+
