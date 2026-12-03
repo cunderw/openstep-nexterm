@@ -1,8 +1,9 @@
 /*
  * t_hist.c: unit checks for the scrollback ring, its wrap flags, nt_history_pushed
- * and nt_dump_view (M2.1).
+ * and nt_dump_view, and where a combining mark joins (M2.1).
  */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "tests.h"
 
@@ -224,6 +225,79 @@ static void stale_slot(void)
     nt_free(t);
 }
 
+/*
+ * A wide character that a narrower screen cuts at the last column: the pop must
+ * blank it, also when the line fills every column of the row (6 cells into 5).
+ */
+static void pop_wide_last(void)
+{
+    nt_term *t = nt_new(6, 1);
+    char *d;
+
+    feed(t, "abcd\xe3\x81\x8b\r\n");
+    nt_resize(t, 5, 2);
+    CHECK("pop wide last pulled back", nt_history_count(t) == 0);
+    CHECK("pop wide last no wide cell", nt_row(t, 0)[4].width != 2);
+    d = dump_of(t);
+    if (strstr(d, "row 0 |abcd |\n"))
+        npass++;
+    else
+        fail("pop wide last dump", "row 0 |abcd |", d, 0);
+    free(d);
+    nt_free(t);
+}
+
+/* The code point of cell (x, y). */
+static unsigned int ch_at(nt_term *t, int x, int y)
+{
+    return nt_row(t, y)[x].ch;
+}
+
+/*
+ * A mark joins only the last printed cell while the cursor stays where that print
+ * left it. A cursor move, an erase, a scroll, a screen switch or a resize drops it.
+ */
+static void compose_last(void)
+{
+    nt_term *t = nt_new(5, 2);
+
+    feed(t, "ab\b\xcc\x81");
+    CHECK("mark after BS dropped", ch_at(t, 0, 0) == 'a' && ch_at(t, 1, 0) == 'b');
+    nt_free(t);
+
+    t = nt_new(5, 2);
+    feed(t, "e\r\xcc\x81");
+    CHECK("mark after CR dropped", ch_at(t, 0, 0) == 'e');
+    nt_free(t);
+
+    t = nt_new(5, 2);
+    feed(t, "\033[2;1Ho\033[1;1He\033[S\xcc\x81");
+    CHECK("mark after scroll dropped", ch_at(t, 0, 0) == 'o');
+    nt_free(t);
+
+    t = nt_new(5, 2);
+    feed(t, "e\033[?47h\033[?47l\xcc\x81");
+    CHECK("mark after screen switch dropped", ch_at(t, 0, 0) == 'e');
+    nt_free(t);
+
+    t = nt_new(5, 2);
+    feed(t, "e\033[X\xcc\x81");
+    CHECK("mark after erase dropped", ch_at(t, 0, 0) == 'e');
+    nt_free(t);
+
+    t = nt_new(5, 2);
+    feed(t, "e");
+    nt_resize(t, 6, 2);
+    feed(t, "\xcc\x81");
+    CHECK("mark after resize dropped", ch_at(t, 0, 0) == 'e');
+    nt_free(t);
+
+    t = nt_new(5, 2);
+    feed(t, "e\033[1;1H\033[Ce\xcc\x81");
+    CHECK("mark after a new print joins", ch_at(t, 0, 0) == 'e' && ch_at(t, 1, 0) == 0xE9);
+    nt_free(t);
+}
+
 void unit_hist(void)
 {
     wrap_push_pop();
@@ -232,4 +306,6 @@ void unit_hist(void)
     width_grow_full();
     view_after_mutations();
     stale_slot();
+    pop_wide_last();
+    compose_last();
 }

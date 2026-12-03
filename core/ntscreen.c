@@ -17,6 +17,8 @@ static const unsigned short dec_graphics[32] = {
 
 #define ROW(t, y) ((t)->scr[(t)->alt].row[(y)])
 #define WRAP(t, y) ((t)->scr[(t)->alt].wrap[(y)])
+/* Forget the last printed cell: a combining mark after this is dropped. */
+#define FORGET_PRINT(t) ((t)->lp_y = -1)
 #define HAS(t, m) (((t)->modes & NT_M(m)) != 0)
 
 void nt__dirty(nt_term *t, int y)
@@ -141,6 +143,7 @@ static void scroll_up_ex(nt_term *t, int top, int bot, int n, int save)
     int h = bot - top + 1, i, k;
     nt_cell *p;
 
+    FORGET_PRINT(t);
     if (n <= 0 || h <= 0)
         return;
     if (n > h)
@@ -174,6 +177,7 @@ void nt__scroll_down(nt_term *t, int top, int bot, int n)
     int h = bot - top + 1, i, k;
     nt_cell *p;
 
+    FORGET_PRINT(t);
     if (n <= 0 || h <= 0)
         return;
     if (n > h)
@@ -196,6 +200,7 @@ void nt__scroll_down(nt_term *t, int top, int bot, int n)
 
 void nt__index(nt_term *t)
 {
+    FORGET_PRINT(t);
     t->pending = 0;
     if (t->cy == t->bot)
         nt__scroll_up(t, t->top, t->bot, 1);
@@ -205,6 +210,7 @@ void nt__index(nt_term *t)
 
 void nt__rindex(nt_term *t)
 {
+    FORGET_PRINT(t);
     t->pending = 0;
     if (t->cy == t->top)
         nt__scroll_down(t, t->top, t->bot, 1);
@@ -244,20 +250,24 @@ static unsigned int compose_pair(unsigned int a, unsigned int b)
 }
 
 /*
- * Join cp to the last character before the cursor on its row: the cell before the
- * cursor, or the cursor cell itself during a pending wrap. The cell gets the
- * precomposed code point. Returns 1 when cp joined; nt_cell holds one code point,
- * so a mark with no precomposed form cannot join.
+ * Join cp to the last printed cell (lp_*). The cell gets the precomposed code point.
+ * The mark is dropped when nothing was printed since the last cursor move, erase,
+ * scroll, resize, screen switch or reset (each clears lp_y), and when the cursor is
+ * not where that print left it: BS and CR in ntparse.c move it without a call here.
+ * Returns 1 when cp joined; nt_cell holds one code point, so a mark with no
+ * precomposed form cannot join.
  */
 static int compose(nt_term *t, unsigned int cp)
 {
-    nt_cell *r = ROW(t, t->cy);
-    int x = t->pending ? t->cx : t->cx - 1;
+    nt_cell *r;
     unsigned int c;
+    int x = t->lp_x;
 
-    if (x > 0 && r[x].width == 0)
-        x--;    /* the right half of a wide character */
-    if (x < 0 || r[x].ch == 0 || r[x].width == 0)
+    if (t->lp_y < 0 || t->lp_y != t->cy || t->lp_alt != t->alt || t->lp_cx != t->cx ||
+        t->lp_pending != t->pending)
+        return 0;
+    r = ROW(t, t->lp_y);
+    if (r[x].ch == 0 || r[x].width == 0)
         return 0;
     c = compose_pair(r[x].ch, cp);
     if (c == 0 || nt_wcwidth(c) != r[x].width)
@@ -283,7 +293,7 @@ void nt__print(nt_term *t, unsigned int cp)
     else
         w = nt_wcwidth(cp);
     /*
-     * A zero-width mark joins the character before it. So do a Hangul vowel jamo
+     * A zero-width mark joins the last printed cell. So do a Hangul vowel jamo
      * after a leading consonant and a trailing consonant after an LV syllable
      * (one wide cell, as tmux shows them). Other zero-width code points are dropped.
      */
@@ -322,12 +332,17 @@ void nt__print(nt_term *t, unsigned int cp)
     nt__dirty(t, t->cy);
     t->last_ch = cp;
     t->last_w = w;
+    t->lp_x = t->cx;
+    t->lp_y = t->cy;
+    t->lp_alt = t->alt;
     if (t->cx + w >= t->cols) {
         t->cx = t->cols - 1;
         t->pending = HAS(t, NT_MODE_AUTOWRAP) ? 1 : 0;
     } else {
         t->cx += w;
     }
+    t->lp_cx = t->cx;
+    t->lp_pending = t->pending;
 }
 
 /* ------------------------------------------------------------ erase */
@@ -336,6 +351,7 @@ void nt__erase_cells(nt_term *t, int y, int x0, int x1)
 {
     nt_cell *r;
 
+    FORGET_PRINT(t);
     if (y < 0 || y >= t->rows)
         return;
     if (x0 < 0)
@@ -413,6 +429,7 @@ void nt__insert_cells(nt_term *t, int n)
     nt_cell *r = ROW(t, t->cy);
     int x = t->cx, m;
 
+    FORGET_PRINT(t);
     t->pending = 0;
     if (n <= 0)
         return;
@@ -440,6 +457,7 @@ void nt__delete_cells(nt_term *t, int n)
     nt_cell *r = ROW(t, t->cy);
     int x = t->cx, m;
 
+    FORGET_PRINT(t);
     t->pending = 0;
     if (n <= 0)
         return;
@@ -487,6 +505,7 @@ void nt__goto(nt_term *t, int x, int y)
     t->cx = x;
     t->cy = y;
     t->pending = 0;
+    FORGET_PRINT(t);
 }
 
 /* CUP and friends: y is relative to the region in origin mode. */
@@ -506,6 +525,7 @@ void nt__tab(nt_term *t, int n)
 {
     int x = t->cx;
 
+    FORGET_PRINT(t);
     while (n-- > 0) {
         x++;
         while (x < t->cols - 1 && !t->tabs[x])
@@ -525,6 +545,7 @@ void nt__backtab(nt_term *t, int n)
 {
     int x = t->cx;
 
+    FORGET_PRINT(t);
     while (n-- > 0 && x > 0) {
         x--;
         while (x > 0 && !t->tabs[x])
@@ -578,6 +599,7 @@ void nt__restore_cursor(nt_term *t)
 
 void nt__alt_screen(nt_term *t, int on, int clear, int save_cursor)
 {
+    FORGET_PRINT(t);
     if (on) {
         /*
          * xterm (charproc.c): ?1049h saves the cursor of the screen in use and clears
@@ -717,6 +739,7 @@ static void hard_reset_state(nt_term *t)
     t->g0 = t->g1 = t->gl = 0;
     t->last_ch = 0;
     t->last_w = 0;
+    FORGET_PRINT(t);
     t->mouse_x = t->mouse_y = t->mouse_btn = -1;
     t->title[0] = 0;
     t->ntitle_stack = 0;

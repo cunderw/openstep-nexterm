@@ -56,6 +56,8 @@ struct nt_term {
     int g0, g1, gl;             /* charsets: 0 ASCII, 1 DEC special graphics */
     unsigned int last_ch;       /* for REP */
     int last_w;
+    int lp_x, lp_y, lp_alt;     /* the last printed cell (lp_y -1: none); a mark joins only it */
+    int lp_cx, lp_pending;      /* the cursor that print left; a mark needs it unchanged */
 
     /* parser */
     int state;

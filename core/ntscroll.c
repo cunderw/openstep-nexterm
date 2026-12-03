@@ -132,7 +132,7 @@ int nt__hist_pop(nt_term *t, nt_cell *cells, int n, int *wrap)
     if (m > n)
         m = n;
     memcpy(cells, SLOT(t, slot), (size_t)m * sizeof(nt_cell));
-    if (m > 0 && m < n && cells[m - 1].width == 2)
+    if (m > 0 && cells[m - 1].width == 2)
         nt__blank(t, &cells[m - 1]);
     for (i = m; i < n; i++) {
         nt__blank(t, &cells[i]);
