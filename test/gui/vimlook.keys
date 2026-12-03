@@ -1,0 +1,4 @@
+# Real keys for vimlook.cmds (guitest.sh -keys): a screenshot while vim shows the file.
+wait-log line 12: 60
+pause 1
+shot m14-vimlook

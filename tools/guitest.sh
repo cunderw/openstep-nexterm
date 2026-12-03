@@ -14,6 +14,8 @@
 #                  drag X1 Y1 X2 Y2     press the left button at X1,Y1, move to X2,Y2, release
 #                                       (screen pixels, top-left origin; the window frame is in hook.ready)
 #                  pause SECS
+#                  shot NAME            vm.py shot NAME (a screenshot while the test runs, for
+#                                       screens that are gone at the end, such as tmux or htop)
 #                  check-children       save "ps -axl" to OUT/ps.txt and fail when a child of the app
 #                                       is a zombie (STAT Z, <defunct> or <exiting>). OPENSTEP ps does
 #                                       not list zombies; the hook verb expect-reaped checks the reap.
@@ -193,6 +195,7 @@ if [ -z "$FAILWHY" ] && [ -n "$KEYS" ]; then
       key) vmpy key $arg;;
       drag) set -- $arg; qmp "$SW" "$SH" "$1" "$2" drag "$3" "$4" >/dev/null;;
       pause) wait1 "$arg";;
+      shot) vmpy shot "$arg" >> "$OUT/shot.txt" || { fail "keys: shot $arg failed"; break; };;
       check-children)
         APID=$(g "cat $T/app.pid" | tr -dc '0-9')
         g "ps -axl" > "$OUT/ps.txt"

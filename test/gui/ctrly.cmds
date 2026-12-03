@@ -1,0 +1,11 @@
+# ctrly: Control-Y (a real key) reaches bash as 0x19, not as back-tab (CSI Z).
+# ctrly.keys types: echo "<Control-V><Control-Y>" | od -c, then a readline yank (Control-W, Control-Y twice).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+wait-text 031 30
+wait-idle 500
+wait-text abcabc end-yank 30
+wait-idle 500
+dump ctrly.dump
+quit

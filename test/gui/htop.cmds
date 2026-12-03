@@ -1,0 +1,15 @@
+# htop: htop 2.2.0 draws its header (meters, load average) and the process list, and quits on q.
+# htop.keys takes a screenshot while htop runs. htop redraws each 1.5 s, so the live screen has no dump.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send htop; echo after-""htop\r
+wait-text Load average 30
+wait-text PID USER 10
+pause 3
+pause 8
+send q
+wait-text after-htop 20
+wait-idle 500
+dump htop.dump
+quit

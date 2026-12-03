@@ -1,17 +1,19 @@
 # openstep-nexterm
 
 NeXTerm.app is a terminal emulator for OPENSTEP 4.2 (Intel). It emulates a subset of xterm-256color.
-This repository is at milestone M1.2: the terminal core is done, and the app does not exist yet.
+This repository is at milestone M1: one window runs bash, vim, less, top, tmux, htop and Claude Code.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `core/` | C89 terminal core: parser, screen, scrollback, keys, replies, dump. The API is `core/nt.h`. |
-| `app/` | Objective-C front end. Now only `ntpty.c` and `ntpty.h` (pty spawn and resize). |
+| `app/` | Objective-C front end (`NeXTerm.app`): session, view, glyphs, window, test hook, pty spawn (`ntpty.c`). |
 | `tools/nxlaunch.c` | Starts a GUI program in the desktop session of a user, from root. |
 | `tools/ntrec.c` | Headless pty recorder. Makes the raw recordings for test fixtures. |
 | `tools/guest-build.sh` | Copies the sources into a VM and builds them with guest `cc`. |
+| `tools/guitest.sh` | Runs one GUI test (`test/gui/NAME.cmds`) of the app in a build VM and diffs its screen dumps. |
+| `tools/install.sh` | Copies a built `NeXTerm.app` from a build VM into `/LocalApps` of a VM, with a backup. |
 | `tools/seqtally.py` | Counts the control sequences in raw recordings. Prints no text from them. |
 | `tools/scrub.py` | Makes a fixture from a raw recording: it replaces all text and keeps the sequences. |
 | `tools/refcheck.py` | Plays each fixture in tmux and compares the text rows and the cursor with the core. |
@@ -24,6 +26,7 @@ This repository is at milestone M1.2: the terminal core is done, and the app doe
 | `test/run_tests.c` | Test runner: unit checks, then every fixture in `test/fixtures/MANIFEST`. |
 | `test/fixtures/` | `NAME.vt` hand fixtures, `NAME.in` scrubbed recordings (`rec-*`), `NAME.dump` expected screens. |
 | `test/REFGAPS.txt` | Known differences between the core and tmux, each with its reason. |
+| `test/gui/` | GUI tests: `NAME.cmds` (test hook verbs), `NAME.keys` (real keys through QEMU), expected `*.dump`. |
 | `test/fixtures/local/` | Raw recordings. Git ignores this folder, because recordings can hold account data. |
 
 ## Build the tools
@@ -37,6 +40,34 @@ tools/guest-build.sh -vm VM -dir NAME probes    # M1.0 probes
 ```
 
 Without `-vm`, the script uses the user's VM.
+
+## Build and install the app
+
+```
+tools/guest-build.sh -vm VM -dir NAME app       # app/NeXTerm.app (gnumake, app.make) against core/
+tools/install.sh -from VM -dir NAME             # into /LocalApps of the user's VM; old copy to /private/nexterm-backup
+```
+
+The `app` target prints each warning line of `app/build.log`. A clean build prints none.
+
+## Test the app
+
+Build the `tools` and `app` targets in a build VM first. Then run one test:
+
+```
+tools/guitest.sh -vm VM -dir NAME [-keys test/gui/NAME.keys] [-shot SHOT] test/gui/NAME.cmds
+```
+
+The app reads the command file that `NEXTERM_TEST` names. `guitest.sh` starts the app with `nxlaunch`,
+sends the real keys of the `-keys` file, and diffs every `dump` with `test/gui/<dump name>`.
+The last line is `GUITEST-PASS` or `GUITEST-FAIL`. A wait that reaches its deadline fails the test.
+
+Tests: `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top), `keys`, `userresize`, `scroll`,
+`look`, `pastekey`, `closehup`, `closeign`, `ctrly`, `tmux`, `htop`, `vimlook`.
+`tmux` and `htop` need the openstep-pkg packages libevent, tmux 2.9a and htop 2.2.0 in the VM.
+
+Speed (M1.4, build VM, `speed` test): `cat` of a 205,851-byte file ends 148 ms after the command.
+`speed.stats`: 166 reads, 11 frames, draw time 8.1 ms in all (client side), 1.5 ms at most for one frame.
 
 ## Test the core
 

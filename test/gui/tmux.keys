@@ -1,0 +1,9 @@
+# Real keys for tmux.cmds (guitest.sh -keys).
+wait-log line 15: 30
+key ctrl-b
+type %
+pause 2
+type echo pane-""two\n
+wait-log line 19: 40
+pause 1
+shot m14-tmux-split

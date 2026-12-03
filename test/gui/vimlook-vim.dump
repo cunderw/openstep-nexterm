@@ -1,0 +1,62 @@
+size 80x24 cursor 0,0 visible alt=1 modes=?1;?7;?25;?66;?1004;?2004
+row 0 |#include <stdio.h>                                                              |
+row 1 |/* NeXTerm vim look test */                                                     |
+row 2 |int main(void)                                                                  |
+row 3 |{                                                                               |
+row 4 |    printf("hello %d\n", 42);                                                   |
+row 5 |    return 0;                                                                   |
+row 6 |}                                                                               |
+row 7 |~                                                                               |
+row 8 |~                                                                               |
+row 9 |~                                                                               |
+row 10 |~                                                                               |
+row 11 |~                                                                               |
+row 12 |~                                                                               |
+row 13 |~                                                                               |
+row 14 |~                                                                               |
+row 15 |~                                                                               |
+row 16 |~                                                                               |
+row 17 |~                                                                               |
+row 18 |~                                                                               |
+row 19 |~                                                                               |
+row 20 |~                                                                               |
+row 21 |~                                                                               |
+row 22 |~                                                                               |
+row 23 |"/tmp/nt-look.c" 7L, 110B                                     1,1           All |
+attr 0 0-8 fg=81
+attr 0 9-17 fg=13
+attr 0 18-79 default
+attr 1 0-26 fg=14
+attr 1 27-79 default
+attr 2 0-2 fg=121
+attr 2 3-8 default
+attr 2 9-12 fg=121
+attr 2 13-79 default
+attr 4 0-10 default
+attr 4 11-17 fg=13
+attr 4 18-21 fg=224
+attr 4 22-22 fg=13
+attr 4 23-24 default
+attr 4 25-26 fg=13
+attr 4 27-79 default
+attr 5 0-3 default
+attr 5 4-9 fg=11
+attr 5 10-10 default
+attr 5 11-11 fg=13
+attr 5 12-79 default
+attr 7 0-79 fg=12
+attr 8 0-79 fg=12
+attr 9 0-79 fg=12
+attr 10 0-79 fg=12
+attr 11 0-79 fg=12
+attr 12 0-79 fg=12
+attr 13 0-79 fg=12
+attr 14 0-79 fg=12
+attr 15 0-79 fg=12
+attr 16 0-79 fg=12
+attr 17 0-79 fg=12
+attr 18 0-79 fg=12
+attr 19 0-79 fg=12
+attr 20 0-79 fg=12
+attr 21 0-79 fg=12
+attr 22 0-79 fg=12

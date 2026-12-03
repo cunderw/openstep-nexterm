@@ -1,0 +1,3 @@
+# Real keys for htop.cmds (guitest.sh -keys): a screenshot while htop runs.
+wait-log line 10: 60
+shot m14-htop
