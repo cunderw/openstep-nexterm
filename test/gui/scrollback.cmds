@@ -17,6 +17,7 @@ send for i in 1 2 3; do echo more $i; done\r
 wait-text more 3 10
 wait-idle 500
 dump-view scrollback-hold.view
+expect-scroller 0.8233 0.0782
 press pgdn shift
 scroller up
 scroller pageup

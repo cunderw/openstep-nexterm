@@ -13,4 +13,5 @@ send for i in {101..110}; do echo line $i; done\r
 wait-text line 110 10
 wait-idle 500
 dump-view evict-clamp.view
+expect-scroller 0 0.3243
 quit
