@@ -1,0 +1,25 @@
+size 80x24 cursor 8,2 visible alt=0 modes=?7;?25
+row 0 |$ printf '\e[?2004h'; cat -v                                                    |
+row 1 |^[[200~helloworld                                                               |
+row 2 |^[[201~^[[A                                                                     |
+row 3 |^[[200~helloworld                                                               |
+row 4 |^[[201~^[[A                                                                     |
+row 5 |^C                                                                              |
+row 6 |$ printf '\e[?2004l'; echo after-""keys                                         |
+row 7 |after-keys                                                                      |
+row 8 |$                                                                               |
+row 9 |                                                                                |
+row 10 |                                                                                |
+row 11 |                                                                                |
+row 12 |                                                                                |
+row 13 |                                                                                |
+row 14 |                                                                                |
+row 15 |                                                                                |
+row 16 |                                                                                |
+row 17 |                                                                                |
+row 18 |                                                                                |
+row 19 |                                                                                |
+row 20 |                                                                                |
+row 21 |                                                                                |
+row 22 |                                                                                |
+row 23 |                                                                                |

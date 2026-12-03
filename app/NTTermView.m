@@ -82,6 +82,18 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [super dealloc];
 }
 
+- (void)detach
+{
+    [blinkTimer invalidate];
+    [blinkTimer release];
+    blinkTimer = nil;
+    [frameTimer invalidate];
+    [frameTimer release];
+    frameTimer = nil;
+    probeTarget = nil;
+    session = nil;
+}
+
 - (NSSize)contentSizeForCols:(int)c rows:(int)r { return NSMakeSize(c * cw, r * ch); }
 - (BOOL)isOpaque { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
@@ -198,6 +210,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     NSRect b = [self bounds];
     int y, top, bot;
 
+    if (!session) return;
     curColor = 0xFFFFFFFF;
     color(nt_rgb(t, NT_COLOR_DEFAULT, nt_mode(t, NT_MODE_REVERSE)));
     PSrectfill(0, 0, b.size.width, b.size.height);
@@ -216,6 +229,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [frameTimer invalidate];
     [frameTimer release];
     frameTimer = nil;
+    if (!session) return;
     if (nt_mode(t, NT_MODE_SYNC)) {
         if (syncStart == 0) syncStart = t0;
         if (t0 - syncStart < SYNC_HOLD) {
@@ -257,6 +271,12 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 
 - (void)scheduleFrame
 {
+    if (!session) return;
+    /* ?2026 reset during a hold: draw now, not at the end of the 150 ms */
+    if (syncStart != 0 && !nt_mode([session term], NT_MODE_SYNC)) {
+        [self drawFrameNow];
+        return;
+    }
     if (!frameTimer)
         frameTimer = [[NSTimer scheduledTimerWithTimeInterval:FRAME_DELAY target:self
             selector:@selector(frameTick:) userInfo:nil repeats:NO] retain];
@@ -269,6 +289,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     nt_term *t = [session term];
     int cx, cy;
 
+    if (!session) return;
     if (frameTimer) [self drawFrameNow];
     if (frameTimer || ![self window] || ![[self window] isVisible]) return;
     nt_cursor(t, &cx, &cy);
@@ -282,6 +303,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (void)blinkTick:(NSTimer *)tm
 {
     nt_term *t = [session term];
+    if (!session) return;
     if (!nt_cursor_blink(t) || !focused) {
         if (blinkOff) { blinkOff = NO; [self redrawCursorRow]; }
         return;
@@ -292,7 +314,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 
 - (void)setFocused:(BOOL)f
 {
-    if (f == focused) return;
+    if (f == focused || !session) return;
     focused = f;
     blinkOff = NO;
     nt_focus([session term], f);
@@ -313,6 +335,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     int na = [s length], nb = [sn length], n;
     char buf[64];
 
+    if (!session) return;
     if (na > 32) na = 32;
     if (nb > 32) nb = 32;
     [s getCharacters:a range:NSMakeRange(0, na)];

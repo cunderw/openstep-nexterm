@@ -42,6 +42,7 @@ static NSString *utf8String(const char *s)
 
 - (void)dealloc
 {
+    [view detach];
     [window setDelegate:nil];
     [window release];
     [view release];
@@ -137,6 +138,7 @@ static NSString *utf8String(const char *s)
 {
     closing = YES;
     [session hangup];
+    [view detach];
     if ([delegate respondsToSelector:@selector(windowControllerDidClose:)])
         [delegate windowControllerDidClose:self];
 }

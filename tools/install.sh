@@ -60,14 +60,14 @@ tar tf "$TAR" | grep -q '^LocalApps/NeXTerm.app/NeXTerm$' || die "the export has
 stamp=$(date +%Y%m%d-%H%M%S)
 out=$(g "$TO" "ps -axc | egrep ' NeXTerm\$' && echo RUNNING")
 case "$out" in *RUNNING*) [ -n "$FORCE" ] || die "NeXTerm runs in the $TARGET; quit it first (or use -force)";; esac
-out=$(g "$TO" "if [ -d $DEST ]; then if [ ! -d /private/nexterm-backup ]; then mkdir /private/nexterm-backup; fi; mv $DEST /private/nexterm-backup/NeXTerm.app.$stamp && echo MOVED; else echo NONE; fi")
+out=$(g "$TO" "if [ ! -d /LocalApps ]; then mkdir /LocalApps; chmod 755 /LocalApps; fi; if [ -d $DEST ]; then if [ ! -d /private/nexterm-backup ]; then mkdir /private/nexterm-backup; fi; mv $DEST /private/nexterm-backup/NeXTerm.app.$stamp && echo MOVED; else echo NONE; fi")
 case "$out" in
   *MOVED*) echo "install: old app moved to $TARGET:/private/nexterm-backup/NeXTerm.app.$stamp";;
   *NONE*) echo "install: no old app in $TARGET";;
   *) echo "$out"; die "backup of the old app failed";;
 esac
 (cd "$Q" && vm/import ${TO:+-vm "$TO"} "$TAR") || die "vm/import into $TARGET failed"
-out=$(g "$TO" "chmod -R a+rX $DEST; ls -l $DEST/NeXTerm $DEST/Resources/Info-nextstep.plist")
+out=$(g "$TO" "chmod -R a+rX $DEST; ls -l $DEST/NeXTerm $DEST/Resources/Info-nextstep.plist; [ -x $DEST/NeXTerm ] && echo HAVE-APP")
 echo "$out"
-case "$out" in *"$DEST/NeXTerm"*) ;; *) die "no $DEST/NeXTerm in $TARGET after the import";; esac
+case "$out" in *HAVE-APP*) ;; *) die "no $DEST/NeXTerm in $TARGET after the import";; esac
 echo "INSTALL-OK $TARGET:$DEST"

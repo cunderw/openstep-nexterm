@@ -31,6 +31,9 @@
 - (void)drawFrameNow;            /* draw the dirty rows at once */
 - (void)setFocused:(BOOL)f;
 - (void)setProbeTarget:(id)t;    /* t gets -probeKeyArrived: (NSString *) */
+/* The window controller frees the session: stop the timers and forget the session.
+   (The blink timer keeps the view alive after its window closes.) */
+- (void)detach;
 - (unsigned long)frames;
 - (unsigned long)copyFrames;
 - (double)drawTotalMs;

@@ -23,6 +23,12 @@
 # "dump" verb and diff it with test/gui/<dump name>. Every wait has a deadline, and a deadline is a FAIL.
 # The last line is GUITEST-PASS or GUITEST-FAIL; the exit status follows it.
 #
+# The build VM needs what the user's VM has: vim, less, nano, top and ncurses (import
+# nexterm-spike/m10/tools.tar with vm/import -vm VM), /etc/termcap with xterm-256color
+# (m10/termcap.user), and /usr/local/bin/bash as the login shell of "me"
+# (niutil -createprop . /users/me shell /usr/local/bin/bash).
+# A non-empty app.log (the app's stderr) fails the test.
+#
 # NEXTERM_QEMU_ENV names the openstep-qemu-env checkout (default: ../openstep-qemu-env next to the repo).
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -53,6 +59,7 @@ TEST=$(basename "$CMDS" .cmds)
 CMDDIR=$(cd "$(dirname "$CMDS")" && pwd)
 OUT=${OUT:-$REPO/test/gui/out/$TEST}
 mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
 rm -f "$OUT"/*
 GD=/me/nexterm-$NAME
 T=$GD/gui-$TEST
@@ -124,8 +131,8 @@ stop_app() {
 }
 
 # ---------------------------------------------------------------- launch
-g "if [ ! -d $T ]; then mkdir $T; fi; chmod 777 $T; rm -f $T/hook.* $T/*.dump $T/*.stats $T/app.log $T/app.pid; ls $APP/NeXTerm $NXL" > "$OUT/precheck.txt"
-grep -q "No such file" "$OUT/precheck.txt" && { cat "$OUT/precheck.txt"; echo "GUITEST-FAIL $TEST: app or nxlaunch missing in $VM:$GD (build first)"; exit 1; }
+g "if [ ! -d $T ]; then mkdir $T; fi; chmod 777 $T; rm -f $T/hook.* $T/*.dump $T/*.stats $T/app.log $T/app.pid; [ -x $APP/NeXTerm ] && [ -x $NXL ] && echo HAVE-APP" > "$OUT/precheck.txt"
+grep -q "HAVE-APP" "$OUT/precheck.txt" || { cat "$OUT/precheck.txt"; echo "GUITEST-FAIL $TEST: app or nxlaunch missing in $VM:$GD (build first)"; exit 1; }
 g put "$CMDS" "$T/test.cmds" >/dev/null
 g "chmod 666 $T/test.cmds; NEXTERM_TEST=$T/test.cmds NEXTERM_TEST_DIR=$T NEXTERM_TEST_PROBE=1 $NXL -u me -o $T/app.log -p $T/app.pid $APP" > "$OUT/launch.txt"
 say "launched in $VM: $(tr '\n' ' ' < "$OUT/launch.txt")"
@@ -205,6 +212,11 @@ stop_app
 for f in hook.log hook.result hook.probe hook.fail.dump app.log; do
   g get "$T/$f" "$OUT/$f" >/dev/null 2>&1
 done
+
+if [ -s "$OUT/app.log" ]; then
+  say "app.log (the app's stderr):"; head -20 "$OUT/app.log"
+  [ -n "$FAILWHY" ] || fail "the app wrote to stderr (app.log)"
+fi
 
 # ---------------------------------------------------------------- dumps
 CHECKED=0; UNCHECKED=0
