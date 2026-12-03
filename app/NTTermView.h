@@ -23,6 +23,11 @@
     /* stats */
     unsigned long frames, fullFrames, copyFrames;
     double drawTotal, drawMax;
+    /* M2 */
+    int scrollBack;              /* lines above the bottom that the view shows (0: the live screen) */
+    unsigned long lastPushed;    /* nt_history_pushed at the last frame */
+    NSScroller *scroller;        /* the scroller at the right edge (M2.4) */
+    NSPasteboard *pboard;        /* retained; see -pasteboard */
 }
 - (id)initWithSession:(NTSession *)s;
 + (NSSize)cellSize;
@@ -38,4 +43,23 @@
 - (unsigned long)copyFrames;
 - (double)drawTotalMs;
 - (double)drawMaxMs;
+/* Scrollback view (NTTermView.m, M2.4). */
+- (int)scrollBack;               /* the view shows lines -scrollBack .. -scrollBack+rows-1 */
+- (void)revealLine:(int)line;    /* scroll so that line (line space, nt.h) is in view */
+@end
+
+/*
+ * NTTermViewInput.m: mouse, selection, Copy and Paste, Services and file drag (M2.5).
+ * The category also holds mouseDown:.
+ */
+@interface NTTermView (Input)
+/* Write text to the pty as a paste (the path of Command-V, Services and the paste verb). */
+- (void)pasteString:(NSString *)str;
+/* Paste file names: shell-quoted, joined with spaces, then a space. */
+- (void)insertFilenames:(NSArray *)names;
+/* The pasteboard for Copy and Paste: "NeXTermTest" when NEXTERM_TEST is set, else the general one. */
+- (NSPasteboard *)pasteboard;
+- (void)copy:(id)sender;
+- (void)paste:(id)sender;
+- (void)selectAll:(id)sender;
 @end

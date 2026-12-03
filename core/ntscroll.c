@@ -124,3 +124,33 @@ const nt_cell *nt_history_row(nt_term *t, int i, int *ncells)
         *ncells = t->hist_len[slot];
     return SLOT(t, slot);
 }
+
+/* ------------------------------------------------------------ line space */
+
+const nt_cell *nt_line(nt_term *t, int line, int *ncells)
+{
+    if (line >= 0) {
+        if (line >= t->rows) {
+            if (ncells)
+                *ncells = 0;
+            return 0;
+        }
+        if (ncells)
+            *ncells = t->cols;
+        return nt_row(t, line);
+    }
+    return nt_history_row(t, t->hist_count + line, ncells);
+}
+
+/* The scrollback keeps no wrap flag until M2.1 (pop gives 0 today). */
+int nt_line_wrapped(nt_term *t, int line)
+{
+    if (line >= 0)
+        return nt_row_wrapped(t, line);
+    return 0;
+}
+
+unsigned long nt_history_pushed(nt_term *t)
+{
+    return t->hist_pushed;
+}

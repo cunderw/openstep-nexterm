@@ -90,12 +90,84 @@ static const int mode_list[][2] = {
     { 1006, NT_MODE_MOUSE_SGR }, { 2004, NT_MODE_BRACKET_PASTE }, { 2026, NT_MODE_SYNC }
 };
 
+static const nt_cell blank_cell = { 0, NT_COLOR_DEFAULT, NT_COLOR_DEFAULT, 0, 1, 0 };
+
+/*
+ * Cell x of a line with n valid cells, as the view shows it. Cells past the end
+ * are blank. So is the left half of a wide character in a scrollback line (hist)
+ * whose right half is past the end.
+ */
+static const nt_cell *vcell(const nt_cell *r, int n, int hist, int x)
+{
+    if (x < n && !(hist && r[x].width == 2 && x + 1 >= n))
+        return &r[x];
+    return &blank_cell;
+}
+
+/* The row and attr lines of view rows 0..rows-1, which show lines top..top+rows-1. */
+static void drows(dbuf *d, nt_term *t, int top)
+{
+    int x, y, x0, n, h, len;
+    char u[4];
+    const nt_cell *r, *c;
+
+    for (y = 0; y < t->rows; y++) {
+        r = nt_line(t, top + y, &n);
+        if (!r || n > t->cols)
+            n = r ? t->cols : 0;
+        h = top + y < 0;
+        dstr(d, "row ");
+        dint(d, y);
+        dstr(d, " |");
+        for (x = 0; x < t->cols; x++) {
+            c = vcell(r, n, h, x);
+            if (c->width == 0)
+                continue;
+            if (c->ch == 0) {
+                dstr(d, " ");
+            } else {
+                len = nt_utf8_encode(c->ch, u);
+                dput(d, u, len);
+            }
+        }
+        dstr(d, "|\n");
+    }
+    for (y = 0; y < t->rows; y++) {
+        r = nt_line(t, top + y, &n);
+        if (!r || n > t->cols)
+            n = r ? t->cols : 0;
+        h = top + y < 0;
+        for (x = 0; x < t->cols && plain(vcell(r, n, h, x)); x++)
+            ;
+        if (x == t->cols)
+            continue;
+        x0 = 0;
+        for (x = 1; x <= t->cols; x++) {
+            if (x == t->cols || !same_style(vcell(r, n, h, x), vcell(r, n, h, x0))) {
+                dstr(d, "attr ");
+                dint(d, y);
+                dstr(d, " ");
+                dint(d, x0);
+                dstr(d, "-");
+                dint(d, x - 1);
+                dattr(d, vcell(r, n, h, x0));
+                dstr(d, "\n");
+                x0 = x;
+            }
+        }
+    }
+}
+
+static void dend(dbuf *d)
+{
+    if (d->size > 0)
+        d->p[d->n < d->size ? d->n : d->size - 1] = 0;
+}
+
 int nt_dump(nt_term *t, char *buf, int size)
 {
     dbuf d;
-    int x, y, i, first = 1, x0, n;
-    char u[4];
-    const nt_cell *r;
+    int i, first = 1;
 
     d.p = buf;
     d.size = size;
@@ -131,45 +203,36 @@ int nt_dump(nt_term *t, char *buf, int size)
         dstr(&d, t->title);
         dstr(&d, "\n");
     }
-    for (y = 0; y < t->rows; y++) {
-        r = nt_row(t, y);
-        dstr(&d, "row ");
-        dint(&d, y);
-        dstr(&d, " |");
-        for (x = 0; x < t->cols; x++) {
-            if (r[x].width == 0)
-                continue;
-            if (r[x].ch == 0) {
-                dstr(&d, " ");
-            } else {
-                n = nt_utf8_encode(r[x].ch, u);
-                dput(&d, u, n);
-            }
-        }
-        dstr(&d, "|\n");
+    drows(&d, t, 0);
+    dend(&d);
+    return d.n;
+}
+
+int nt_dump_view(nt_term *t, int top, char *buf, int size)
+{
+    dbuf d;
+    int x0, l0, x1, l1;
+
+    d.p = buf;
+    d.size = size;
+    d.n = 0;
+    dstr(&d, "view top=");
+    dint(&d, top);
+    dstr(&d, " history=");
+    dint(&d, t->hist_count);
+    dstr(&d, "\n");
+    drows(&d, t, top);
+    if (nt_sel_get(t, &x0, &l0, &x1, &l1)) {
+        dstr(&d, "sel ");
+        dint(&d, x0);
+        dstr(&d, ",");
+        dint(&d, l0);
+        dstr(&d, "-");
+        dint(&d, x1);
+        dstr(&d, ",");
+        dint(&d, l1);
+        dstr(&d, "\n");
     }
-    for (y = 0; y < t->rows; y++) {
-        r = nt_row(t, y);
-        for (x = 0; x < t->cols && plain(&r[x]); x++)
-            ;
-        if (x == t->cols)
-            continue;
-        x0 = 0;
-        for (x = 1; x <= t->cols; x++) {
-            if (x == t->cols || !same_style(&r[x], &r[x0])) {
-                dstr(&d, "attr ");
-                dint(&d, y);
-                dstr(&d, " ");
-                dint(&d, x0);
-                dstr(&d, "-");
-                dint(&d, x - 1);
-                dattr(&d, &r[x0]);
-                dstr(&d, "\n");
-                x0 = x;
-            }
-        }
-    }
-    if (size > 0)
-        buf[d.n < size ? d.n : size - 1] = 0;
+    dend(&d);
     return d.n;
 }

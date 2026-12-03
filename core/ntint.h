@@ -100,6 +100,20 @@ struct nt_term {
     int *hist_len;              /* cells used per line */
     int hist_cap, hist_w, hist_head, hist_count;
     int hist_want;
+    unsigned char *hist_wrap;   /* one per slot: the line continues on the next (M2.1) */
+    unsigned long hist_pushed;  /* net lines into the scrollback (nt_history_pushed) */
+
+    /* selection, in line space (ntselect.c) */
+    int sel_on;                 /* 1: a selection exists */
+    int sel_unit;               /* NT_SEL_* of nt_sel_start */
+    int sel_ax0, sel_al0;       /* anchor span: the unit at the start cell (first cell) */
+    int sel_ax1, sel_al1;       /*   ... (last cell) */
+    int sel_x0, sel_l0;         /* the selection, first cell (reading order) */
+    int sel_x1, sel_l1;         /*   ... last cell, inclusive */
+
+    /* mouse reports (ntmouse.c) */
+    int mouse_x, mouse_y;       /* the last reported cell; -1 when none */
+    int mouse_btn;              /* the button held down; -1 when none */
 };
 
 /* ntutf8.c */
@@ -137,6 +151,18 @@ int nt__hist_alloc(nt_term *t, int cap, int width);
 void nt__hist_push(nt_term *t, const nt_cell *cells, int n);
 int nt__hist_pop(nt_term *t, nt_cell *cells, int n);
 void nt__hist_clear(nt_term *t);
+
+/* ntselect.c (ntscreen.c calls these) */
+/*
+ * The region top..bot (inclusive) of the active screen scrolled by n lines:
+ * n > 0 up, n < 0 down. n is already cut to the region height. pushed: the
+ * count of top lines that the scroll gave to the scrollback (0, or n when the
+ * main screen scrolled up from row 0). With the history off (cap 0) those
+ * lines are lost.
+ */
+void nt__sel_scrolled(nt_term *t, int top, int bot, int n, int pushed);
+/* Clear the selection (resize, RIS, ED 3, alternate screen switch). */
+void nt__sel_reset(nt_term *t);
 
 /* ntreply.c */
 void nt__reply_bytes(nt_term *t, const char *s, int n);

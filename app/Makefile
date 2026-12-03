@@ -4,12 +4,15 @@ NAME = NeXTerm
 PROJECTVERSION = 2.8
 PROJECT_TYPE = Application
 LANGUAGE = English
-CLASSES = NTAppDelegate.m NTSession.m NTTermView.m NTGlyphs.m NTWindowController.m NTTestHook.m
-HFILES = NTAppDelegate.h NTSession.h NTTermView.h NTGlyphs.h NTWindowController.h NTTestHook.h ntpty.h
+CLASSES = NTAppDelegate.m NTSession.m NTTermView.m NTTermViewInput.m NTGlyphs.m NTWindowController.m \
+          NTTestHook.m NTTestHookView.m NTTestHookInput.m NTTestHookFind.m NTFindPanel.m
+HFILES = NTAppDelegate.h NTSession.h NTTermView.h NTGlyphs.h NTWindowController.h NTTestHook.h \
+         NTFindPanel.h ntpty.h
 MFILES = main.m
 # The core (C89, shared with the Mac tests). VPATH in Makefile.postamble finds these files in CORE_DIR.
 CORE_DIR = ../core
-CORE_CFILES = ntdump.c ntenc.c ntkeys.c ntparse.c ntreply.c ntscreen.c ntscroll.c ntutf8.c ntwidth.c
+CORE_CFILES = ntdump.c ntenc.c ntkeys.c ntmouse.c ntparse.c ntreply.c ntscreen.c ntscroll.c ntsearch.c \
+              ntselect.c ntutf8.c ntwidth.c
 CFILES = ntpty.c $(CORE_CFILES)
 OTHERSRCS = Makefile Makefile.postamble NeXTerm.iconheader
 MAKEFILEDIR = $(NEXT_ROOT)/NextDeveloper/Makefiles/pb_makefiles

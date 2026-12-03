@@ -25,7 +25,7 @@
 # Steps: launch with nxlaunch and NEXTERM_TEST, wait for hook.ready, click the window and send a
 # probe key until the view gets it (OPENSTEP gives keys to an nxlaunch'd window only after a click),
 # run the -keys actions, wait for hook.result, take the shot, stop the app, get each dump named by a
-# "dump" verb and diff it with test/gui/<dump name>. Every wait has a deadline, and a deadline is a FAIL.
+# "dump" or "dump-view" verb and diff it with test/gui/<dump name>. Every wait has a deadline, and a deadline is a FAIL.
 # The last line is GUITEST-PASS or GUITEST-FAIL; the exit status follows it.
 #
 # The build VM needs what the user's VM has: vim, less, nano, top and ncurses (import
@@ -250,7 +250,7 @@ fi
 # ---------------------------------------------------------------- dumps
 CHECKED=0; UNCHECKED=0
 if [ -z "$FAILWHY" ]; then
-  for d in $(awk '$1 == "dump" || $1 == "stats" {print $2}' "$CMDS"); do
+  for d in $(awk '$1 == "dump" || $1 == "dump-view" || $1 == "stats" {print $2}' "$CMDS"); do
     b=$(basename "$d")
     g get "$T/$d" "$OUT/$b" >/dev/null 2>&1
     [ -s "$OUT/$b" ] || { fail "dump $d: no file from the guest"; continue; }

@@ -26,16 +26,18 @@
 #include <string.h>
 #include <time.h>
 #include "nt.h"
+#include "tests.h"
 
 /* The guest time.h has CLK_TCK (64) and no CLOCKS_PER_SEC. */
 #ifndef CLOCKS_PER_SEC
 #define CLOCKS_PER_SEC CLK_TCK
 #endif
 
-static int npass, nfail, nshown;
+int npass, nfail;
+static int nshown;
 static const char *fixdir = "test/fixtures";
 
-static void fail(const char *name, const char *why, const char *a, const char *b)
+void fail(const char *name, const char *why, const char *a, const char *b)
 {
     nfail++;
     if (nshown++ >= 60)
@@ -47,8 +49,6 @@ static void fail(const char *name, const char *why, const char *a, const char *b
         printf("\n  want: %.110s", b);
     printf("\n");
 }
-
-#define CHECK(name, cond) do { if (cond) npass++; else fail(name, #cond, 0, 0); } while (0)
 
 /* ------------------------------------------------------------ files */
 
@@ -95,7 +95,7 @@ static char *path_of(const char *name, const char *ext)
     return p;
 }
 
-static char *dump_of(nt_term *t)
+char *dump_of(nt_term *t)
 {
     int n = nt_dump(t, 0, 0);
     char *buf = (char *)malloc((size_t)n + 1);
@@ -312,7 +312,7 @@ static void check_fixture(const char *name)
 
 /* ------------------------------------------------------------ unit checks */
 
-static void feed(nt_term *t, const char *s)
+void feed(nt_term *t, const char *s)
 {
     nt_feed(t, s, (int)strlen(s));
 }
@@ -796,6 +796,10 @@ static void unit_checks(void)
     unit_damage_model();
     unit_garbage();
     unit_resize();
+    unit_hist();
+    unit_select();
+    unit_search();
+    unit_mouse();
 }
 
 /* ------------------------------------------------------------ speed */

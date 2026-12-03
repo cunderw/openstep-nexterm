@@ -12,8 +12,11 @@ CFLAGS  = -std=c89 -pedantic -Wall -Wextra -Werror -Wno-deprecated-declarations 
 SANFLAGS = -std=c89 -pedantic -Wall -Wextra -Werror -Wno-deprecated-declarations -O1 -g -Icore \
            -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 CORE    = core/ntutf8.c core/ntwidth.c core/ntenc.c core/ntparse.c core/ntscreen.c \
-          core/ntscroll.c core/ntkeys.c core/ntreply.c core/ntdump.c
+          core/ntscroll.c core/ntkeys.c core/ntreply.c core/ntdump.c core/ntselect.c \
+          core/ntsearch.c core/ntmouse.c
 HDRS    = core/nt.h core/ntint.h core/ntwidth_tab.h core/ntenc_tab.h
+# The runner: run_tests.c and one unit file for each M2 core part.
+TESTS   = test/run_tests.c test/t_hist.c test/t_select.c test/t_search.c test/t_mouse.c
 OBJDIR  = obj
 SYSNM  ?= /Volumes/MacStorage/VMs/NextStep/openstep-dev/openstep-xtools/sysroot/sys.nm
 
@@ -23,13 +26,13 @@ test: $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san symcheck
 	$(OBJDIR)/run_tests -f test/fixtures
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 $(OBJDIR)/run_tests_san -f test/fixtures
 
-$(OBJDIR)/run_tests: $(CORE) $(HDRS) test/run_tests.c
+$(OBJDIR)/run_tests: $(CORE) $(HDRS) $(TESTS) test/tests.h
 	@mkdir -p $(OBJDIR)
-	$(CC) $(CFLAGS) -o $@ $(CORE) test/run_tests.c
+	$(CC) $(CFLAGS) -Itest -o $@ $(CORE) $(TESTS)
 
-$(OBJDIR)/run_tests_san: $(CORE) $(HDRS) test/run_tests.c
+$(OBJDIR)/run_tests_san: $(CORE) $(HDRS) $(TESTS) test/tests.h
 	@mkdir -p $(OBJDIR)
-	$(CC) $(SANFLAGS) -o $@ $(CORE) test/run_tests.c
+	$(CC) $(SANFLAGS) -Itest -o $@ $(CORE) $(TESTS)
 
 # Every libc symbol that the core needs must exist in the guest libc (sys.nm).
 symcheck: $(CORE) $(HDRS)

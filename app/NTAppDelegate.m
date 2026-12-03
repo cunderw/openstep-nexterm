@@ -4,6 +4,7 @@
  */
 #import "NTAppDelegate.h"
 #import "NTTestHook.h"
+#import "NTFindPanel.h"
 #include <stdlib.h>
 
 #define START_COLS 80
@@ -11,12 +12,40 @@
 
 @implementation NTAppDelegate
 
+/*
+ * Main menu: Edit (with the OPENSTEP Find submenu), Windows, Services, Hide, Quit.
+ * Copy, Paste and Select All go to the first responder (the term view, M2.5).
+ * The Find items go to the shared NTFindPanel (M2.6).
+ */
 - (void)buildMenu
 {
     NSMenu *main = [[NSMenu alloc] initWithTitle:@"NeXTerm"];
+    NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
+    NSMenu *find = [[NSMenu alloc] initWithTitle:@"Find"];
     NSMenu *windows = [[NSMenu alloc] initWithTitle:@"Windows"];
     NSMenu *services = [[NSMenu alloc] initWithTitle:@"Services"];
+    NTFindPanel *fp = [NTFindPanel sharedPanel];
+    NSArray *types = [NSArray arrayWithObject:NSStringPboardType];
     id item;
+
+    [find addItemWithTitle:@"Find Panel..." action:@selector(orderFrontFindPanel:) keyEquivalent:@"f"];
+    [find addItemWithTitle:@"Find Next" action:@selector(findNext:) keyEquivalent:@"g"];
+    [find addItemWithTitle:@"Find Previous" action:@selector(findPrevious:) keyEquivalent:@"d"];
+    [find addItemWithTitle:@"Enter Selection" action:@selector(enterSelection:) keyEquivalent:@"e"];
+    [find addItemWithTitle:@"Jump to Selection" action:@selector(jumpToSelection:) keyEquivalent:@"j"];
+    {
+        int i;
+        for (i = 0; i < (int)[[find itemArray] count]; i++)
+            [[[find itemArray] objectAtIndex:i] setTarget:fp];
+    }
+    [edit addItemWithTitle:@"Cut" action:0 keyEquivalent:@""];
+    [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+    [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+    [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+    item = [edit addItemWithTitle:@"Find" action:0 keyEquivalent:@""];
+    [edit setSubmenu:find forItem:item];
+    item = [main addItemWithTitle:@"Edit" action:0 keyEquivalent:@""];
+    [main setSubmenu:edit forItem:item];
 
     [windows addItemWithTitle:@"Arrange in Front" action:@selector(arrangeInFront:) keyEquivalent:@""];
     [windows addItemWithTitle:@"Miniaturize Window" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
@@ -30,6 +59,7 @@
     [NSApp setMainMenu:main];
     [NSApp setWindowsMenu:windows];
     [NSApp setServicesMenu:services];
+    [NSApp registerServicesMenuSendTypes:types returnTypes:types];
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification *)n

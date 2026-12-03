@@ -13,19 +13,10 @@
 #include <sys/wait.h>
 #include <fcntl.h>
 
-@interface NTTestHook (Private)
-- (void)check;
-- (void)step;
-- (void)fail:(const char *)reason;
-@end
-
-enum { W_NONE, W_PROBE, W_IDLE, W_TEXT, W_GONE, W_PAUSE };
-
 #define PROBE_SECS 120.0
 #define TICK 0.02
 
-/* Decode C escapes in place. Returns the length. */
-static int unescape(char *s)
+int NTTestUnescape(char *s)
 {
     char *o = s, *p = s;
     while (*p) {
@@ -148,6 +139,23 @@ static const struct { const char *name; int key; } keyNames[] = {
     return 0;
 }
 
+- (int)writeViewDump:(const char *)p
+{
+    nt_term *t = [[wc session] term];
+    int n = nt_dump_view(t, -[[wc view] scrollBack], 0, 0) + 1;
+    char *buf = (char *)malloc(n);
+    FILE *f;
+
+    nt_dump_view(t, -[[wc view] scrollBack], buf, n);
+    f = fopen(p, "w");
+    if (!f) { free(buf); return -1; }
+    fputs(buf, f);
+    fclose(f);
+    chmod(p, 0666);
+    free(buf);
+    return 0;
+}
+
 - (void)absPath:(const char *)p into:(char *)res
 {
     if (p[0] == '/') strcpy(res, p);
@@ -244,7 +252,7 @@ static const struct { const char *name; int key; } keyNames[] = {
 /* Run one line. Returns NO when the test has stopped. */
 - (BOOL)exec:(char *)line
 {
-    char *verb, *rest, verbBuf[64], msg[700];
+    char *verb, *rest, *raw, verbBuf[64], msg[700];
     int n;
 
     while (*line == ' ' || *line == '\t') line++;
@@ -255,6 +263,7 @@ static const struct { const char *name; int key; } keyNames[] = {
     verbBuf[n] = 0;
     verb = verbBuf;
     rest = line + n;
+    raw = *rest == ' ' ? rest + 1 : rest;   /* for the category verbs */
     /* send and paste keep the spaces after the one that ends the verb */
     if (strcmp(verb, "send") == 0 || strcmp(verb, "paste") == 0) { if (*rest == ' ') rest++; }
     else while (*rest == ' ') rest++;
@@ -315,18 +324,19 @@ static const struct { const char *name; int key; } keyNames[] = {
         state = W_PAUSE;
     } else if (strcmp(verb, "send") == 0) {
         char *s = strcpy((char *)malloc(strlen(rest) + 1), rest);
-        n = unescape(s);
+        n = NTTestUnescape(s);
         [[wc session] write:s length:n];
         free(s);
     } else if (strcmp(verb, "paste") == 0) {
-        char *s = strcpy((char *)malloc(strlen(rest) + 1), rest), *o, *p;
-        nt_term *t = [[wc session] term];
-        n = unescape(s);
-        for (o = p = s; p < s + n; p++) if (*p != 27) *o++ = *p;   /* no ESC in a paste */
-        if (nt_mode(t, NT_MODE_BRACKET_PASTE)) [[wc session] write:"\033[200~" length:6];
-        [[wc session] write:s length:o - s];
-        if (nt_mode(t, NT_MODE_BRACKET_PASTE)) [[wc session] write:"\033[201~" length:6];
+        /* the path of Command-V: -[NTTermView pasteString:] */
+        char *s = strcpy((char *)malloc(strlen(rest) + 1), rest);
+        NSString *str;
+        n = NTTestUnescape(s);
+        str = [[NSString alloc] initWithData:[NSData dataWithBytes:s length:n] encoding:NSUTF8StringEncoding];
         free(s);
+        if (!str) { [self fail:"paste: the text is not UTF-8"]; return NO; }
+        [[wc view] pasteString:str];
+        [str release];
     } else if (strcmp(verb, "key") == 0) {
         char tmp[256];
         strncpy(tmp, rest, 255); tmp[255] = 0;
@@ -345,7 +355,7 @@ static const struct { const char *name; int key; } keyNames[] = {
         if (n > (int)sizeof(waitText) - 1) n = sizeof(waitText) - 1;
         memcpy(waitText, rest, n);
         waitText[n] = 0;
-        unescape(waitText);
+        NTTestUnescape(waitText);
         deadline = verbStart + secs;
         state = W_TEXT;
         [self check];
@@ -364,6 +374,11 @@ static const struct { const char *name; int key; } keyNames[] = {
         [[wc view] drawFrameNow];
         [self absPath:rest into:p];
         if ([self writeDump:p]) { sprintf(msg, "cannot write %.600s: errno %d", p, errno); [self fail:msg]; return NO; }
+    } else if (strcmp(verb, "dump-view") == 0) {
+        char p[1100];
+        [[wc view] drawFrameNow];
+        [self absPath:rest into:p];
+        if ([self writeViewDump:p]) { sprintf(msg, "cannot write %.600s: errno %d", p, errno); [self fail:msg]; return NO; }
     } else if (strcmp(verb, "stats") == 0) {
         char p[1100];
         [self absPath:rest into:p];
@@ -371,12 +386,15 @@ static const struct { const char *name; int key; } keyNames[] = {
     } else if (strcmp(verb, "quit") == 0) {
         [self pass:YES];
         return NO;
-    } else if (strcmp(verb, "mouse") == 0 || strcmp(verb, "newtab") == 0 || strcmp(verb, "split") == 0) {
-        [self fail:"verb not in this build (M2/M3)"];
+    } else if (strcmp(verb, "newtab") == 0 || strcmp(verb, "split") == 0) {
+        [self fail:"verb not in this build (M3)"];
         return NO;
     } else {
-        [self fail:"unknown verb"];
-        return NO;
+        int r = [self viewVerb:verb rest:raw];
+        if (r == NT_VERB_NOTMINE) r = [self inputVerb:verb rest:raw];
+        if (r == NT_VERB_NOTMINE) r = [self findVerb:verb rest:raw];
+        if (r == NT_VERB_NOTMINE) { [self fail:"unknown verb"]; return NO; }
+        if (r == NT_VERB_STOP) return NO;
     }
     return !finished;
 }
@@ -433,6 +451,17 @@ static const struct { const char *name; int key; } keyNames[] = {
                     gonePid, now - verbStart);
             [self fail:msg];
         }
+    } else if (state == W_PBOARD) {
+        if ([self pboardWaitDone]) {
+            sprintf(msg, "wait-pboard done after %.0f ms", (now - verbStart) * 1000.0);
+            [self log:msg];
+            state = W_NONE;
+            [self step];
+        } else if (now > deadline) {
+            sprintf(msg, "wait-pboard timeout: \"%.400s\" not on the pasteboard after %.1f s",
+                    waitText, now - verbStart);
+            [self fail:msg];
+        }
     } else if (state == W_PAUSE) {
         if (now >= deadline) { state = W_NONE; [self step]; }
     } else if (state == W_PROBE && now > deadline) {
@@ -460,10 +489,13 @@ static const struct { const char *name; int key; } keyNames[] = {
 - (void)begin
 {
     NSRect f = [[wc window] frame], s = [[NSScreen mainScreen] frame];
-    char buf[256];
+    NSRect c = [NSWindow contentRectForFrameRect:f styleMask:[[wc window] styleMask]];
+    char buf[320];
 
-    sprintf(buf, "pid %d\nwindow %d %d %d %d\nscreen %d %d\n", getpid(), (int)f.origin.x,
-            (int)f.origin.y, (int)f.size.width, (int)f.size.height, (int)s.size.width, (int)s.size.height);
+    sprintf(buf, "pid %d\nwindow %d %d %d %d\nscreen %d %d\ncontent %d %d %d %d\n", getpid(),
+            (int)f.origin.x, (int)f.origin.y, (int)f.size.width, (int)f.size.height,
+            (int)s.size.width, (int)s.size.height,
+            (int)c.origin.x, (int)c.origin.y, (int)c.size.width, (int)c.size.height);
     [self fileNamed:"hook.ready" text:buf];
     timer = [[NSTimer scheduledTimerWithTimeInterval:TICK target:self selector:@selector(tick:)
         userInfo:nil repeats:YES] retain];

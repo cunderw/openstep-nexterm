@@ -63,6 +63,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     adv = (float *)malloc(sizeof(float) * advLen);
     for (i = 0; i < advLen; i++) adv[i] = cw;
     altIsMeta = YES;
+    [self registerForDraggedTypes:[NSArray arrayWithObject:NSFilenamesPboardType]];
     [self allocateGState];
     /* Timers that we invalidate later through a pointer are retained. */
     blinkTimer = [[NSTimer scheduledTimerWithTimeInterval:0.5 target:self
@@ -79,6 +80,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [frameTimer release];
     for (i = 0; i < 4; i++) [fonts[i] release];
     free(adv);
+    [pboard release];
     [super dealloc];
 }
 
@@ -102,6 +104,12 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (double)drawTotalMs { return drawTotal * 1000.0; }
 - (double)drawMaxMs { return drawMax * 1000.0; }
 - (void)setProbeTarget:(id)t { probeTarget = t; }
+- (int)scrollBack { return scrollBack; }
+
+/* M2.4 writes the scrollback view. Until then the view shows only the live screen. */
+- (void)revealLine:(int)line
+{
+}
 
 /* ---------------------------------------------------------------- drawing */
 
@@ -349,11 +357,6 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     }
     n = nt_key_openstep([session term], a, na, b, nb, [ev modifierFlags], altIsMeta, buf, sizeof(buf));
     if (n > 0) [session write:buf length:n];
-}
-
-- (void)mouseDown:(NSEvent *)ev
-{
-    [[self window] makeKeyAndOrderFront:nil];
 }
 
 @end

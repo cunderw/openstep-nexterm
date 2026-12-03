@@ -218,6 +218,113 @@ int nt_history_count(nt_term *t);
  */
 const nt_cell *nt_history_row(nt_term *t, int i, int *ncells);
 
+/* ------------------------------------------------------------ line space */
+
+/*
+ * Line space: line L from -nt_history_count(t) to nt_rows(t)-1. L >= 0 is row L
+ * of the active screen. L < 0 is the scrollback: -1 is the newest line, just
+ * above row 0. Each push into the scrollback moves every line down by one.
+ *
+ * nt_line: the cells of line L, or 0 when L is out of range. *ncells gets the
+ * count of valid cells (nt_cols() for a screen row). Only the first *ncells
+ * cells of a scrollback line are valid; treat the rest as blank. The pointer
+ * stays valid until the next nt_feed, nt_resize or nt_reset.
+ * nt_line_wrapped: nonzero when line L continues on line L+1.
+ * nt_history_pushed: a counter of net lines into the scrollback (a push adds 1,
+ * a pull back on resize takes 1). It can wrap: use only the difference of two
+ * values, as (long)(now - before).
+ */
+const nt_cell *nt_line(nt_term *t, int line, int *ncells);
+int nt_line_wrapped(nt_term *t, int line);
+unsigned long nt_history_pushed(nt_term *t);
+
+/* ------------------------------------------------------------- selection */
+
+/*
+ * The selection lives in the core, in line space. The core moves it with each
+ * push into the scrollback. It clears it on resize, RIS, ED 3, an alternate
+ * screen switch, a region scroll that moves selected rows, and the eviction of
+ * a selected line; then it sets NT_EV_SELECTION. Output that writes over
+ * selected cells keeps the selection.
+ *
+ * nt_sel_start: start a selection at cell x of line `line` in a unit.
+ * nt_sel_extend: move the free end to (x, line); WORD and LINE grow by whole units.
+ * nt_sel_set: set the selection to the cells (x0, line0) .. (x1, line1), both
+ * inclusive (a Find hit).
+ * nt_sel_get: 0 when there is no selection; else the ends in reading order.
+ * nt_sel_has: nonzero when cell (x, line) is selected.
+ * nt_sel_text: the selected text as UTF-8. A wide character gives one code
+ * point. Wrapped lines join with no newline, other line ends give "\n".
+ * Trailing blanks of each line are cut. snprintf rules: writes at most size
+ * bytes with a NUL when it fits, and returns the full length without the NUL.
+ */
+#define NT_SEL_CHAR 0
+#define NT_SEL_WORD 1
+#define NT_SEL_LINE 2
+void nt_sel_start(nt_term *t, int x, int line, int unit);
+void nt_sel_extend(nt_term *t, int x, int line);
+void nt_sel_set(nt_term *t, int x0, int line0, int x1, int line1);
+void nt_sel_clear(nt_term *t);
+int nt_sel_get(nt_term *t, int *x0, int *line0, int *x1, int *line1);
+int nt_sel_has(nt_term *t, int x, int line);
+int nt_sel_text(nt_term *t, char *buf, int size);
+#define NT_EV_SELECTION 0x20   /* the core moved or cleared the selection */
+
+/* ---------------------------------------------------------------- search */
+
+/*
+ * Search the scrollback and the screen for utf8 (len bytes). Wrapped lines join
+ * into one logical line, so a hit can cross a wrap. The search starts after
+ * cell (from_x, from_line), goes forward (or back with NT_FIND_BACK), and wraps
+ * around once. Without NT_FIND_CASE, case folding covers ASCII and Latin-1.
+ * Returns 1 on a hit, with its first and last cell in x0,line0 and x1,line1.
+ */
+#define NT_FIND_BACK 1
+#define NT_FIND_CASE 2
+int nt_search(nt_term *t, const char *utf8, int len, int flags, int from_x, int from_line,
+              int *x0, int *line0, int *x1, int *line1);
+
+/* ------------------------------------------------ mouse, paste and quote */
+
+/*
+ * Mouse reports. event: NT_MOUSE_*. button: 0 left, 1 middle, 2 right.
+ * mods: NT_MOD_* bits. x, y: the 0-based cell on the screen.
+ * nt_mouse_mode: nonzero when ?9, ?1000, ?1002 or ?1003 is set.
+ * nt_mouse writes the report bytes for the active modes (?1005, ?1006 or X10)
+ * into buf and returns the count (0: send nothing).
+ */
+#define NT_MOUSE_PRESS   0
+#define NT_MOUSE_RELEASE 1
+#define NT_MOUSE_DRAG    2
+int nt_mouse_mode(nt_term *t);
+int nt_mouse(nt_term *t, int event, int button, int x, int y, int mods, char *buf, int size);
+
+/*
+ * nt_paste: the bytes to write to the pty for a paste of utf8 (len bytes).
+ * It removes every ESC byte, turns LF and CR LF into CR, and adds ESC[200~ and
+ * ESC[201~ when ?2004 is set. size >= len + 12 always fits. Returns the count.
+ */
+int nt_paste(nt_term *t, const char *utf8, int len, char *buf, int size);
+
+/*
+ * nt_shell_quote: path as one shell word, 'path', with each ' as '\''.
+ * snprintf rules (see nt_sel_text).
+ */
+int nt_shell_quote(const char *path, char *buf, int size);
+
+/*
+ * View dump: the screen as the view shows it with line `top` at the top
+ * (top = -scrollBack; 0 when the view is at the bottom).
+ *   view top=T history=H
+ *   row 0 |...|                    (view rows 0..rows-1 show lines top..top+rows-1)
+ *   attr ROW C0-C1 ...             (as in nt_dump; ROW is the view row)
+ *   sel X0,L0-X1,L1                (only when a selection exists; L in line space)
+ * Cells past the end of a scrollback line, and lines out of range, dump as
+ * blanks. At top 0 the row and attr lines are the same as in nt_dump.
+ * snprintf rules (see nt_dump).
+ */
+int nt_dump_view(nt_term *t, int top, char *buf, int size);
+
 /* ----------------------------------------------------------- key encoder */
 
 /* Keys for nt_key(). */

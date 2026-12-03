@@ -159,6 +159,7 @@ static void scroll_up_ex(nt_term *t, int top, int bot, int n, int save)
         blank_run(t, p, t->cols);
     }
     account_scroll(t, top, bot, n);
+    nt__sel_scrolled(t, top, bot, n, (save && !t->alt && top == 0) ? n : 0);
 }
 
 void nt__scroll_up(nt_term *t, int top, int bot, int n)
@@ -189,6 +190,7 @@ void nt__scroll_down(nt_term *t, int top, int bot, int n)
         blank_run(t, p, t->cols);
     }
     account_scroll(t, top, bot, -n);
+    nt__sel_scrolled(t, top, bot, -n, 0);
 }
 
 void nt__index(nt_term *t)
@@ -324,6 +326,7 @@ void nt__erase_display(nt_term *t, int how)
         break;
     case 3:
         nt__hist_clear(t);
+        nt__sel_reset(t);
         break;
     }
 }
@@ -532,6 +535,7 @@ void nt__alt_screen(nt_term *t, int on, int clear, int save_cursor)
             t->alt = 1;
             t->modes |= NT_M(NT_MODE_ALT_SCREEN);
             nt_mark_all_dirty(t);
+            nt__sel_reset(t);
         }
         if (clear)
             nt__erase_display(t, 2);
@@ -542,6 +546,7 @@ void nt__alt_screen(nt_term *t, int on, int clear, int save_cursor)
             t->alt = 0;
             t->modes &= ~NT_M(NT_MODE_ALT_SCREEN);
             nt_mark_all_dirty(t);
+            nt__sel_reset(t);
         }
         if (save_cursor)
             nt__restore_cursor(t);
@@ -657,6 +662,7 @@ static void hard_reset_state(nt_term *t)
     t->g0 = t->g1 = t->gl = 0;
     t->last_ch = 0;
     t->last_w = 0;
+    t->mouse_x = t->mouse_y = t->mouse_btn = -1;
     t->title[0] = 0;
     t->ntitle_stack = 0;
     t->notify[0] = 0;
@@ -706,6 +712,7 @@ void nt_free(nt_term *t)
     free(t->tabs);
     free(t->hist);
     free(t->hist_len);
+    free(t->hist_wrap);
     free(t);
 }
 
@@ -720,6 +727,7 @@ void nt_reset(nt_term *t)
             t->scr[s].wrap[y] = 0;
         }
     nt_mark_all_dirty(t);
+    nt__sel_reset(t);
     t->events |= NT_EV_MODES | NT_EV_TITLE;
 }
 
@@ -810,6 +818,7 @@ int nt_resize(nt_term *t, int cols, int rows)
     t->bot = rows - 1;
     nt_mark_all_dirty(t);
     t->d_cy = -1;
+    nt__sel_reset(t);
     return 0;
 }
 
