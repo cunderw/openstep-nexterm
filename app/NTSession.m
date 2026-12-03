@@ -124,12 +124,30 @@ static char **childEnv(struct passwd *pw, const char *shell)
 - (unsigned long)readCalls { return readCalls; }
 - (double)lastDataTime { return lastDataTime; }
 
-/* Reap every exited child, not only ours: a child that had not finished its exit at an
-   earlier call is reaped at a later one. */
+/* Shells of closed sessions that were not reaped at the close. No event of their own comes
+   later (the session is gone), so a timer reaps them. A HUP-ignoring shell can live on for
+   a long time after its window closed. */
+#define MAX_REAP 64
+static int reapPids[MAX_REAP], nReap;
+static NSTimer *reapTimer;
+
+/* Reap every exited child, not only ours, then forget the listed pids that are gone. */
 static void reapChildren(void)
 {
     union wait st;
+    int i, r;
     while (wait4(-1, &st, WNOHANG, 0) > 0) ;
+    for (i = 0; i < nReap; ) {
+        r = wait4(reapPids[i], &st, WNOHANG, 0);
+        if (r == 0 || (r < 0 && errno == EINTR)) i++;
+        else reapPids[i] = reapPids[--nReap];   /* reaped now, or before (ECHILD) */
+    }
+}
+
++ (void)reapTick:(NSTimer *)t
+{
+    reapChildren();
+    if (nReap == 0) { [reapTimer invalidate]; [reapTimer release]; reapTimer = nil; }
 }
 
 - (void)childGone
@@ -238,8 +256,12 @@ static void reapChildren(void)
         if (handle) [handle closeFile];
         else close(master);
         master = -1;
+        if (pid > 0 && nReap < MAX_REAP) reapPids[nReap++] = pid;
     }
     reapChildren();
+    if (nReap > 0 && !reapTimer)   /* retained: invalidated through this pointer */
+        reapTimer = [[NSTimer scheduledTimerWithTimeInterval:0.5 target:[NTSession class]
+            selector:@selector(reapTick:) userInfo:nil repeats:YES] retain];
 }
 
 @end
