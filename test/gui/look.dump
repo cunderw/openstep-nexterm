@@ -1,4 +1,5 @@
 size 80x24 cursor 20,2 visible alt=0 modes=?7;?25
+title NeXTerm look test
 row 0 |light  ┌──┬──┐  heavy ┏━━┓  double ╔══╗  round ╭──╮  mixed ╒═╤═╕                |
 row 1 |       │ab│cd│        ┃ab┃         ║ab║        │ab│        │a│b│                |
 row 2 |       ├──┼──┤        ┗━━┛         ╚══╝        ╰──╯        ╞═╪═╡                |
