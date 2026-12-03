@@ -1,0 +1,15 @@
+# bash with a colour prompt. Run: ntrec -a -u me -e 'PS1=...' -i bash.rec -o bash.raw /usr/local/bin/bash --norc -i
+expect $\s 20
+sleep 500
+send echo hello\r
+expect hello 10
+send tput colors\r
+sleep 1000
+send printf '\\e[31mred\\e[0m \\e[1;32mbold green\\e[0m \\e[38;5;208mc208\\e[0m \\e[48;2;20;40;200mtruecolor bg\\e[0m\\n'\r
+sleep 1500
+send ls /\r
+sleep 1500
+send cd /tmp\r
+sleep 1000
+send exit\r
+exit 10

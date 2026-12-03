@@ -1,0 +1,89 @@
+/*
+ * ntpty - pty helper for NeXTerm spikes (C89, OPENSTEP 4.2).
+ * Sequence from openstep-qemu-env OpenStepVirtioServices pty-native.c.
+ *
+ *   int nt_pty_spawn(rows, cols, path, argv, envp, &pid, slavename)
+ *     Opens the first free /dev/pty[p-z][0-f] master (non-blocking),
+ *     forks, makes the slave the child's controlling tty, sets the window
+ *     size, dup2s it to 0/1/2 and execs path. Returns the master fd or -1.
+ *   int nt_pty_resize(master, rows, cols)   TIOCSWINSZ on the master.
+ */
+#include <libc.h>
+#include <sys/types.h>
+#include <sys/ioctl.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <string.h>
+#include <stdio.h>
+#include <errno.h>
+#include "ntpty.h"
+
+int nt_pty_resize(int master, int rows, int cols)
+{
+    struct winsize ws;
+    memset(&ws, 0, sizeof(ws));
+    ws.ws_row = rows;
+    ws.ws_col = cols;
+    return ioctl(master, TIOCSWINSZ, &ws);
+}
+
+int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
+                 int *pidOut, char *slaveName)
+{
+    const char *banks = "pqrstuvwxyz", *digits = "0123456789abcdef";
+    char mpath[16], spath[16];
+    int master = -1, b, d, pid, fl;
+
+    strcpy(mpath, "/dev/ptyp0");
+    for (b = 0; banks[b] && master < 0; b++) {
+        for (d = 0; digits[d]; d++) {
+            mpath[8] = banks[b];
+            mpath[9] = digits[d];
+            master = open(mpath, O_RDWR | O_NDELAY);
+            if (master >= 0) break;
+        }
+    }
+    if (master < 0) return -1;
+    strcpy(spath, mpath);
+    spath[5] = 't';
+    if (slaveName) strcpy(slaveName, spath);
+    fl = fcntl(master, F_GETFL, 0);
+    fcntl(master, F_SETFL, fl | O_NDELAY);
+    fcntl(master, F_SETFD, 1);
+    nt_pty_resize(master, rows, cols);
+
+    pid = fork();
+    if (pid < 0) { close(master); return -1; }
+    if (pid == 0) {
+        int fd, slave, grp, i, local;
+        struct sgttyb sg;
+
+        signal(SIGPIPE, SIG_DFL); signal(SIGINT, SIG_DFL); signal(SIGQUIT, SIG_DFL);
+        signal(SIGTERM, SIG_DFL); signal(SIGHUP, SIG_DFL); signal(SIGCHLD, SIG_DFL);
+        signal(SIGTSTP, SIG_DFL); signal(SIGTTIN, SIG_DFL); signal(SIGTTOU, SIG_DFL);
+        signal(SIGWINCH, SIG_DFL);
+        fd = open("/dev/tty", O_RDWR);
+        if (fd >= 0) { ioctl(fd, TIOCNOTTY, 0); close(fd); }
+        setpgrp(0, 0);
+        slave = open(spath, O_RDWR);
+        if (slave < 0) _exit(126);
+        grp = getpid();
+        setpgrp(0, grp);
+        ioctl(slave, TIOCSPGRP, &grp);
+        if (ioctl(slave, TIOCGETP, &sg) == 0) {
+            sg.sg_flags = (sg.sg_flags & ~(RAW | CBREAK)) | ECHO | CRMOD;
+            ioctl(slave, TIOCSETP, &sg);
+        }
+        if (ioctl(slave, TIOCLGET, &local) == 0) {
+            local |= LPASS8;
+            ioctl(slave, TIOCLSET, &local);
+        }
+        nt_pty_resize(slave, rows, cols);
+        for (i = 0; i < 3; i++) dup2(slave, i);
+        for (i = 3; i < getdtablesize(); i++) close(i);
+        execve((char *)path, argv, envp);
+        _exit(127);
+    }
+    *pidOut = pid;
+    return master;
+}

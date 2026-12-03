@@ -1,0 +1,66 @@
+#!/bin/bash
+# guest-build.sh: copy this repo's sources into an OPENSTEP VM and build them with guest cc.
+#
+# Usage: tools/guest-build.sh [-vm VM] [-dir NAME] TARGET
+#   -vm VM     build VM name (vms/VM in openstep-qemu-env). Without -vm: the user's VM.
+#   -dir NAME  guest directory /me/nexterm-NAME (default: the base name of this repo or worktree)
+#   TARGET     tools  builds tools/ntrec and tools/nxlaunch
+#              core   (M1.2) builds and runs test/run_tests
+#              app    (M1.3) builds NeXTerm.app with app.make
+#
+# NEXTERM_QEMU_ENV names the openstep-qemu-env checkout (default: ../openstep-qemu-env next to the repo).
+# The script prints BUILD-OK or BUILD-FAILED. Its exit status follows that line,
+# because the exit status of ./guest is not reliable.
+#
+# Guest traps that this script handles:
+#   - tar has no -z, so the archive is plain ustar.
+#   - mkdir has no -p.
+#   - root's umask is 077, so the directory gets mode 777 for the desktop user "me".
+set -u
+REPO=$(cd "$(dirname "$0")/.." && pwd)
+VM=; NAME=$(basename "$REPO")
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -vm) VM=$2; shift 2;;
+    -dir) NAME=$2; shift 2;;
+    -*) echo "usage: $0 [-vm VM] [-dir NAME] tools|core|app" >&2; exit 64;;
+    *) break;;
+  esac
+done
+TARGET=${1:-}
+case "$NAME" in *[!A-Za-z0-9._-]*|"") echo "guest-build: bad -dir '$NAME'" >&2; exit 64;; esac
+Q=${NEXTERM_QEMU_ENV:-$REPO/../openstep-qemu-env}
+[ -x "$Q/guest" ] || { echo "guest-build: no openstep-qemu-env at $Q (set NEXTERM_QEMU_ENV)" >&2; exit 64; }
+
+case "$TARGET" in
+  tools) BUILD='cd tools && cc -O -o ntrec ntrec.c ../app/ntpty.c -I../app && cc -O -o nxlaunch nxlaunch.c && chmod 755 ntrec nxlaunch && echo BUILD-OK';;
+  core|app) echo "guest-build: target '$TARGET' comes in a later milestone" >&2; exit 64;;
+  *) echo "usage: $0 [-vm VM] [-dir NAME] tools|core|app" >&2; exit 64;;
+esac
+
+GD=/me/nexterm-$NAME
+TAR=$(mktemp -t nexterm-src)
+trap 'rm -f "$TAR"' EXIT
+# ustar without macOS metadata files. Raw recordings never leave the Mac.
+DIRS=$(cd "$REPO" && for d in app core test tools; do [ -d "$d" ] && echo "$d"; done)
+COPYFILE_DISABLE=1 tar --format ustar --exclude 'test/fixtures/local' --exclude '*.o' \
+  --exclude 'tools/ntrec' --exclude 'tools/nxlaunch' -cf "$TAR" -C "$REPO" $DIRS ||
+  { echo "BUILD-FAILED: tar"; exit 1; }
+
+# One client at a time on the agent socket: retry on a refused connection.
+g() {
+  local i out
+  for i in 1 2 3 4 5 6 7 8; do
+    out=$(cd "$Q" && ./guest ${VM:+-vm "$VM"} "$@" 2>&1)
+    case "$out" in *ConnectionRefused*|*"synchronization failed"*) perl -e 'select(undef,undef,undef,15)';; *) echo "$out"; return;; esac
+  done
+  echo "$out"
+}
+
+g put "$TAR" "$GD.tar" >/dev/null
+out=$(g "if [ ! -d $GD ]; then mkdir $GD; fi; chmod 777 $GD; cd $GD && tar xf $GD.tar && rm -f $GD.tar && chmod -R a+rwX . && $BUILD 2>&1")
+echo "$out"
+case "$out" in
+  *BUILD-OK*) echo "guest-build: $TARGET OK in ${VM:-user VM}:$GD"; exit 0;;
+  *) echo "BUILD-FAILED: $TARGET in ${VM:-user VM}:$GD"; exit 1;;
+esac

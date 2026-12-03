@@ -1,0 +1,16 @@
+# Raw recordings can hold account data. Never commit them.
+test/fixtures/local/
+# Build products
+*.o
+*.a
+*.app/
+obj/
+*_obj/
+run_tests
+tools/ntrec
+tools/nxlaunch
+# Screenshots can hold account data.
+shots/
+*.png
+*.ppm
+.DS_Store

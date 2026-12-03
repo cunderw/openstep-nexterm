@@ -1,0 +1,13 @@
+# vim: open a C file (syntax colours), edit, write, quit. Run in DIR with edit.c.
+expect edit.c 60
+idle 1500 60
+send 5G
+sleep 800
+send A /* edited by ntrec */\e
+sleep 1000
+send jjjjjjjjjj
+sleep 800
+send :w\r
+sleep 1500
+send :q\r
+exit 20

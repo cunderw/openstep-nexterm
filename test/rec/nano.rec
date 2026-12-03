@@ -1,0 +1,12 @@
+# nano: type two lines, write out, exit.
+idle 1500 60
+send hello from ntrec\r
+sleep 500
+send second line\r
+sleep 800
+send \x0f
+sleep 1000
+send \r
+sleep 1500
+send \x18
+exit 20

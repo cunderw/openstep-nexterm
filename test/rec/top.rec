@@ -1,0 +1,5 @@
+# top: two or three refreshes, then quit.
+idle 1000 30
+sleep 6000
+send q
+exit 20

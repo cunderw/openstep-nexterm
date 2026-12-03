@@ -1,0 +1,13 @@
+# Claude Code: start, one short prompt, exit with Control-C twice. User's VM only.
+# The prompt marker U+276F is E2 9D AF in UTF-8.
+expect \xe2\x9d\xaf 300
+idle 3000 120
+send say hi
+sleep 1500
+send \r
+sleep 5000
+idle 8000 240
+send \x03
+sleep 1500
+send \x03
+exit 60

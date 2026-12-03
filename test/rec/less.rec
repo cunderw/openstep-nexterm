@@ -1,0 +1,16 @@
+# less on a 200 KB file: page down, back, end, search, quit.
+idle 1500 60
+send \s
+sleep 800
+send \s
+sleep 800
+send b
+sleep 800
+send G
+sleep 1500
+send g
+sleep 1000
+send /01000\r
+sleep 1500
+send q
+exit 20
