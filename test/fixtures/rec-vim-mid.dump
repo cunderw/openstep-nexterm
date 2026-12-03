@@ -1,0 +1,86 @@
+size 80x24 cursor 15,51 visible alt=1 modes=?1;?7;?25;?66;?1000;?1002;?1004;?1006;?2004
+row 0 |rs                                                                              |
+row 1 | t uvwxy z abcdefgh ijk lmnopqrs tuv wxyzabc defg hijklmno pqrst uvwxyzab cdefg |
+row 2 | h                                                                              |
+row 3 | i jklmn opqrst uvwxyza bc d efg hi j klmno pqrst uv wxyza bcdef ghij k         |
+row 4 | l mnopqr stuv wxy zabcde fghij klmnop qrst uv wxyz ab cdefgh ijklmn op de fghij|
+row 5 |l mn opqrs tu                                                                   |
+row 6 | v wxyzabc def ghijkl mnopq rstuv wx yzabcdefgh iefg hijklm jkl mnopqr          |
+row 7 | s                                                                              |
+row 8 | t uvwxy zab cdef gh ij klm nopqrs                                              |
+row 9 | t   uvwxy zab cdefghijkl mno pqrst uvw xyza bcd efghi jkl mnopqrstuvwxyz       |
+row 10 | a         bcde fgh ijklm nop qrstu vw xyzabc de fgh ijklmno tqrstuvwu          |
+row 11 | y     za  bcd efgh bjklmnop qrstuc                                             |
+row 12 | w     xy  zab cd efgh jjklmn opqrs tuv wxyza bc def ghijklm nopq rstuv wx yzabk|
+row 13 | d     ef  ghijklm nopqrstuv rxyzabcde fgh ijklmn opqrs                         |
+row 14 | t     uv  wxyz abcde aghijklm nopqrstuvwxyzab                                  |
+row 15 | c     de  fghij klmnopqrstu vwxyz cbcdefg hij klmnd                            |
+row 16 | p     qr  stuvwx yzabcdef ghijklm nopqr stuv wxy zab cdefghi jklmnopqrs        |
+row 17 | t         uvw bcxefyhiz abcdef ghij klmnopqr stuvwxyzab cdefghijk              |
+row 18 | l         mno pqrs tuv wxyz ab cdefghi jklmn opqr stu vwxyz abc defghij        |
+row 19 | k     lm  nopqrst uv wxyz abc def ghijk lmnop qrs tuvwxy zabc defghijk vwl     |
+row 20 | m     no  pqrs tuvwx yza bcd efghi jkl mn opqrstu vwxyzabc pqrd                |
+row 21 | e                                                                              |
+row 22 | f ghijkl mnopqr stu vwx yzab cstu defghi j klmnopq rstuvw                      |
+row 23 |klmnopqr stuvw xyzabc defghij                                 stuvw         xyz |
+attr 0 0-1 fg=14
+attr 0 2-79 default
+attr 1 0-73 fg=14
+attr 1 74-76 fg=13
+attr 1 77-78 fg=14
+attr 1 79-79 default
+attr 2 0-1 fg=14
+attr 2 2-79 default
+attr 3 0-70 fg=14
+attr 3 71-79 default
+attr 4 0-71 fg=14
+attr 4 72-72 fg=15 bg=9
+attr 4 73-79 fg=14
+attr 5 0-12 fg=14
+attr 5 13-79 default
+attr 6 0-48 default
+attr 6 49-58 fg=13
+attr 6 59-79 default
+attr 9 0-39 default
+attr 9 40-42 fg=121
+attr 9 43-79 default
+attr 11 0-20 default
+attr 11 21-27 fg=11
+attr 11 28-79 default
+attr 13 0-29 default
+attr 13 30-36 fg=11
+attr 13 37-79 default
+attr 14 0-22 default
+attr 14 23-29 fg=11
+attr 14 30-79 default
+attr 15 0-34 default
+attr 15 35-35 bg=6
+attr 15 36-42 default
+attr 15 43-45 fg=11
+attr 15 46-50 default
+attr 15 51-51 bg=6
+attr 15 52-79 default
+attr 17 0-14 default
+attr 17 15-16 fg=13
+attr 17 17-17 default
+attr 17 18-19 fg=13
+attr 17 20-20 default
+attr 17 21-22 fg=13
+attr 17 23-79 default
+attr 19 0-26 default
+attr 19 27-29 fg=11
+attr 19 30-63 default
+attr 19 64-70 fg=11
+attr 19 71-71 default
+attr 19 72-73 fg=13
+attr 19 74-79 default
+attr 20 0-21 default
+attr 20 22-24 fg=11
+attr 20 25-51 default
+attr 20 52-58 fg=11
+attr 20 59-59 default
+attr 20 60-62 fg=13
+attr 20 63-79 default
+attr 22 0-30 default
+attr 22 31-33 fg=13
+attr 22 34-79 default

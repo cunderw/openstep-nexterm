@@ -1,0 +1,156 @@
+/*
+ * ntint.h: internal state of the NeXTerm core. Only the core .c files include it.
+ */
+#ifndef NTINT_H
+#define NTINT_H
+
+#include "nt.h"
+
+#define NT_MAX_PARAMS   32
+#define NT_STR_MAX      1024    /* OSC string buffer */
+#define NT_TITLE_MAX    256
+#define NT_TITLE_STACK  10
+#define NT_REPLY_MAX    4096
+
+/* Parser states (VT500 state machine after Paul Williams). */
+enum {
+    NT_S_GROUND, NT_S_ESC, NT_S_ESC_INTER, NT_S_CSI_ENTRY, NT_S_CSI_PARAM,
+    NT_S_CSI_INTER, NT_S_CSI_IGNORE, NT_S_DCS_ENTRY, NT_S_DCS_PARAM,
+    NT_S_DCS_INTER, NT_S_DCS_PASS, NT_S_DCS_IGNORE, NT_S_OSC, NT_S_STR,
+    NT_S_STR_ESC
+};
+
+/* Internal mode bits (t->modes). The NT_MODE_* numbers index them. */
+#define NT_M(m) (1UL << (m))
+
+typedef struct nt_screen {
+    nt_cell **row;              /* row pointers, one per row */
+    nt_cell *block;             /* all cells of this screen */
+    unsigned char *wrap;        /* row y continues on row y+1 */
+} nt_screen;
+
+typedef struct nt_saved {
+    int x, y, pending;
+    nt_cell pen;
+    int origin;
+    int autowrap;
+    int g0, g1, gl;
+    int valid;
+} nt_saved;
+
+struct nt_term {
+    int cols, rows;
+    nt_screen scr[2];
+    int alt;                    /* 1: scr[1] is active */
+    unsigned char *dirty;       /* one per row */
+    unsigned char *tabs;        /* one per column */
+
+    /* cursor and pen */
+    int cx, cy, pending;
+    nt_cell pen;                /* ch unused; fg, bg, attr */
+    nt_saved saved[2];          /* DECSC per screen */
+    int top, bot;               /* scroll region, inclusive */
+    unsigned long modes;        /* NT_M(NT_MODE_*) */
+    int cursor_shape, cursor_blink_style, blink12;
+    int g0, g1, gl;             /* charsets: 0 ASCII, 1 DEC special graphics */
+    unsigned int last_ch;       /* for REP */
+    int last_w;
+
+    /* parser */
+    int state;
+    int params[NT_MAX_PARAMS];
+    unsigned char sub[NT_MAX_PARAMS];   /* 1: this param followed a colon */
+    int nparams;
+    int param_open;             /* a digit or separator was seen */
+    char priv;                  /* '?', '>', '<', '=' or 0 */
+    char inter[2];
+    int ninter;
+    int str_kind;               /* ']' OSC, 'P' DCS, 'X' 'Z' '^' '_' others */
+    char str[NT_STR_MAX];
+    int nstr;
+    int str_overflow;
+    unsigned int u_cp;          /* UTF-8 decoder */
+    int u_need, u_have;
+    unsigned int u_min;
+
+    /* titles, events */
+    char title[NT_TITLE_MAX];
+    char title_stack[NT_TITLE_STACK][NT_TITLE_MAX];
+    int ntitle_stack;
+    char notify[NT_TITLE_MAX];
+    unsigned int events;
+
+    /* reply queue */
+    char reply[NT_REPLY_MAX];
+    int nreply;
+
+    /* colours */
+    unsigned int palette[256];              /* current (OSC 4 changes it) */
+    unsigned int def_fg, def_bg, def_cursor;
+    unsigned int theme_palette[256];        /* from the front end (OSC 104/110 go back to it) */
+    unsigned int theme_fg, theme_bg, theme_cursor;
+
+    /* damage */
+    int sc_state;               /* 0 none, 1 scroll pending, 2 invalid (all dirty) */
+    int sc_n, sc_top, sc_bot;
+    int d_cx, d_cy, d_vis, d_shape;     /* cursor as drawn at the last clear */
+    int d_moved;                /* the drawn cursor row moved with a scroll */
+
+    /* scrollback ring */
+    nt_cell *hist;              /* hist_cap * hist_w cells */
+    int *hist_len;              /* cells used per line */
+    int hist_cap, hist_w, hist_head, hist_count;
+    int hist_want;
+};
+
+/* ntutf8.c */
+void nt__utf8_reset(nt_term *t);
+
+/* ntscreen.c */
+void nt__blank(nt_term *t, nt_cell *c);
+void nt__print(nt_term *t, unsigned int cp);
+void nt__index(nt_term *t);
+void nt__rindex(nt_term *t);
+void nt__newline(nt_term *t);
+void nt__scroll_up(nt_term *t, int top, int bot, int n);
+void nt__scroll_down(nt_term *t, int top, int bot, int n);
+void nt__erase_cells(nt_term *t, int y, int x0, int x1);
+void nt__erase_display(nt_term *t, int how);
+void nt__erase_line(nt_term *t, int how);
+void nt__insert_cells(nt_term *t, int n);
+void nt__delete_cells(nt_term *t, int n);
+void nt__insert_lines(nt_term *t, int n);
+void nt__delete_lines(nt_term *t, int n);
+void nt__goto(nt_term *t, int x, int y);
+void nt__goto_origin(nt_term *t, int x, int y);
+void nt__set_mode(nt_term *t, int mode, int on);
+void nt__alt_screen(nt_term *t, int on, int clear, int save_cursor);
+void nt__save_cursor(nt_term *t);
+void nt__restore_cursor(nt_term *t);
+void nt__soft_reset(nt_term *t);
+void nt__tab(nt_term *t, int n);
+void nt__backtab(nt_term *t, int n);
+void nt__dirty(nt_term *t, int y);
+void nt__decaln(nt_term *t);
+
+/* ntscroll.c */
+int nt__hist_alloc(nt_term *t, int cap, int width);
+void nt__hist_push(nt_term *t, const nt_cell *cells, int n);
+int nt__hist_pop(nt_term *t, nt_cell *cells, int n);
+void nt__hist_clear(nt_term *t);
+
+/* ntreply.c */
+void nt__reply_bytes(nt_term *t, const char *s, int n);
+void nt__reply_str(nt_term *t, const char *s);
+void nt__default_palette(nt_term *t);
+void nt__csi_query(nt_term *t, int final);
+void nt__osc(nt_term *t, int bel);
+
+/* ntparse.c */
+void nt__parser_reset(nt_term *t);
+void nt__sgr(nt_term *t);
+
+/* ntutf8.c helpers for strings */
+int nt__fmt_int(char *buf, int v);
+
+#endif

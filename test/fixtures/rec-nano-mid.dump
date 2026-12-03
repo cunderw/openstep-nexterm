@@ -1,0 +1,53 @@
+size 80x24 cursor 4,0 visible alt=1 modes=?1;?7;?25;?66
+row 0 |  jkl mnop qrstu                     vwxyzabcdefg                               |
+row 1 |                                                                                |
+row 2 |uvwxy zabc defgh                                                                |
+row 3 |ijklmn opqr                                                                     |
+row 4 |                                                                                |
+row 5 |                                                                                |
+row 6 |                                                                                |
+row 7 |                                                                                |
+row 8 |                                                                                |
+row 9 |                                                                                |
+row 10 |                                                                                |
+row 11 |                                                                                |
+row 12 |                                                                                |
+row 13 |                                                                                |
+row 14 |                                                                                |
+row 15 |                                                                                |
+row 16 |                                                                                |
+row 17 |                                                                                |
+row 18 |                                                                                |
+row 19 |                                                                                |
+row 20 |                                                                                |
+row 21 |                               o pqrst u vwxyz a                                |
+row 22 |hi jkl mnop  bc defgh ijk lm nopqr st  uv wxy zabc  de fghijkl   mn opq rst     |
+row 23 |ju vwxy      za bcde fghi jk lmnopqr   st uvwxy zabcde fg hijkl  mn op qr stuv  |
+attr 0 0-79 inverse
+attr 21 0-30 default
+attr 21 31-47 inverse
+attr 21 48-79 default
+attr 22 0-1 inverse
+attr 22 2-12 default
+attr 22 13-14 inverse
+attr 22 15-25 default
+attr 22 26-27 inverse
+attr 22 28-38 default
+attr 22 39-40 inverse
+attr 22 41-51 default
+attr 22 52-53 inverse
+attr 22 54-64 default
+attr 22 65-66 inverse
+attr 22 67-79 default
+attr 23 0-1 inverse
+attr 23 2-12 default
+attr 23 13-14 inverse
+attr 23 15-25 default
+attr 23 26-27 inverse
+attr 23 28-38 default
+attr 23 39-40 inverse
+attr 23 41-51 default
+attr 23 52-53 inverse
+attr 23 54-64 default
+attr 23 65-66 inverse
+attr 23 67-79 default

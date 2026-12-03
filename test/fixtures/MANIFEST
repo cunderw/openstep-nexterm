@@ -1,0 +1,17 @@
+# fixture names, one per line
+rec-bash
+rec-claude-prompt
+rec-claude-start-mid
+rec-claude-start
+rec-less-mid
+rec-less-resize-mid
+rec-less-resize
+rec-less
+rec-nano-mid
+rec-nano
+rec-top-mid
+rec-top
+rec-vim-mid
+rec-vim-resize-mid
+rec-vim-resize
+rec-vim

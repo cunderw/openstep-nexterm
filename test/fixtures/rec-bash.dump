@@ -1,0 +1,57 @@
+size 80x24 cursor 15,0 visible alt=0 modes=?7;?25
+row 0 |abcdefghijklmnopqrstuvwxyzabcd efgh ijklm                                       |
+row 1 |nopqr                                                                           |
+row 2 |stuvwxyzabcdefghijklmnopqrstuv wxyz abcdef                                      |
+row 3 |ghi                                                                             |
+row 4 |jklmnopqrstuvwxyzabcdefghijklm nopqrs tuvwxyzabcdefgh ijklmnopqrst uvwxyzabcd ef|
+row 5 |ghijklmnopqrstuvwxy zabcdefghijklmnopqrstuvwxyz abcdefghij                      |
+row 6 |klm nopq rstuv wxyz abcdefghi jk                                                |
+row 7 |lmnopqrstuvwxyzabcdefghijklmno pq r                                             |
+row 8 |st              uvwxyzab        cde             fghi            jkl             |
+row 9 |mnopqrs         tuvwxyzabcdef   ghi             jklmnopqrst     uvw             |
+row 10 |xyzabcdef       ghijklmnopq     rst             uv                              |
+row 11 |wxyzabcde       fgh             ijklmnopqr      stuvwxy                         |
+row 12 |zabcdefghijklmnopqrstuvwxyzabc de fghi                                          |
+row 13 |jklmnopqrstuvwxyz abcd                                                          |
+row 14 |efgh                                                                            |
+row 15 |                                                                                |
+row 16 |                                                                                |
+row 17 |                                                                                |
+row 18 |                                                                                |
+row 19 |                                                                                |
+row 20 |                                                                                |
+row 21 |                                                                                |
+row 22 |                                                                                |
+row 23 |                                                                                |
+attr 0 0-10 fg=2 bold
+attr 0 11-11 default
+attr 0 12-28 fg=4 bold
+attr 0 29-79 default
+attr 2 0-10 fg=2 bold
+attr 2 11-11 default
+attr 2 12-28 fg=4 bold
+attr 2 29-79 default
+attr 4 0-10 fg=2 bold
+attr 4 11-11 default
+attr 4 12-28 fg=4 bold
+attr 4 29-79 default
+attr 6 0-2 fg=1
+attr 6 3-3 default
+attr 6 4-13 fg=2 bold
+attr 6 14-14 default
+attr 6 15-18 fg=208
+attr 6 19-19 default
+attr 6 20-31 bg=#1428C8
+attr 6 32-79 default
+attr 7 0-10 fg=2 bold
+attr 7 11-11 default
+attr 7 12-28 fg=4 bold
+attr 7 29-79 default
+attr 12 0-10 fg=2 bold
+attr 12 11-11 default
+attr 12 12-28 fg=4 bold
+attr 12 29-79 default
+attr 13 0-10 fg=2 bold
+attr 13 11-11 default
+attr 13 12-15 fg=4 bold
+attr 13 16-79 default
