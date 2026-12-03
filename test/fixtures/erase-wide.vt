@@ -1,0 +1,3 @@
+# An erase that ends on the left half of a wide character clears the whole character
+%size 7 3
+he\u4e8c\u4e8c\e[1;3H\e[1J

@@ -33,7 +33,6 @@ typedef struct nt_saved {
     int x, y, pending;
     nt_cell pen;
     int origin;
-    int autowrap;
     int g0, g1, gl;
     int valid;
 } nt_saved;

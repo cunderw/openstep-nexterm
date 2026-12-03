@@ -1,0 +1,3 @@
+# DECSC/DECRC do not save DECAWM (the saved "wrap flag" is the pending wrap)
+%size 10 3
+\e7\e[?7l\e8abcdefghijkl\e[?7h\r\n\e[?7l\e7\e[?7h\e8abcdefghijkl

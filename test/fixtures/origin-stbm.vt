@@ -1,0 +1,3 @@
+# DECSTBM in origin mode homes the cursor to the region top (xterm)
+%size 10 5
+\e[?6h\e[3;4r

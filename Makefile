@@ -47,5 +47,10 @@ symcheck: $(CORE) $(HDRS)
 refcheck: $(OBJDIR)/run_tests
 	python3 tools/refcheck.py
 
+# For tools/fuzzref.py (ctypes).
+$(OBJDIR)/libnt.dylib: $(CORE) $(HDRS)
+	@mkdir -p $(OBJDIR)
+	$(CC) $(CFLAGS) -shared -o $@ $(CORE)
+
 clean:
-	rm -f $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san $(OBJDIR)/sym/*.o $(OBJDIR)/sym/*.txt
+	rm -f $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san $(OBJDIR)/libnt.dylib $(OBJDIR)/sym/*.o $(OBJDIR)/sym/*.txt

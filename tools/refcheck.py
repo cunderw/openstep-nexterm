@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """refcheck.py: compare the core's screen with tmux, the reference emulator.
 
-Usage: tools/refcheck.py [-v] [NAME ...]     (run from the repo root; default: every
-                                             fixture in test/fixtures/MANIFEST)
+Usage: tools/refcheck.py [-v] [--fix DIR] [NAME ...]
+       (default: every fixture in test/fixtures/MANIFEST; --fix DIR uses DIR/MANIFEST
+       and no REFGAPS file, as tools/fuzzref.py does)
 
 For each fixture it plays the same byte stream into a tmux pane of the same size
 (stty -opost -echo, so LF stays LF), with the same resizes, then compares:
@@ -121,8 +122,23 @@ def theirs(name, cols, rows, parts):
         shutil.rmtree(tmp, ignore_errors=True)
     pw, ph, cx, cy = map(int, info)
     lines = cap.decode("utf-8", errors="replace").split("\n")[:ph]
-    lines = [l.expandtabs().rstrip(" ") for l in lines] + [""] * (ph - len(lines))
+    lines = [expand(l, pw).rstrip(" ") for l in lines] + [""] * (ph - len(lines))
     return (pw, ph), lines, (min(cx, pw - 1), cy)
+
+
+def expand(line, width):
+    """Expand the HT that capture-pane prints, with default stops clipped at the last column."""
+    out = []
+    col = 0
+    for ch in line:
+        if ch == "\t":
+            stop = min((col // 8 + 1) * 8, width - 1)
+            out.append(" " * max(stop - col, 0))
+            col = max(stop, col)
+        else:
+            out.append(ch)
+            col += 2 if ord(ch) >= 0x1100 and __import__("unicodedata").east_asian_width(ch) in ("W", "F") else 1
+    return "".join(out)
 
 
 def gaps():
@@ -152,13 +168,21 @@ def check(name):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a != "-v"]
-    verbose = "-v" in sys.argv[1:]
+    global FIX
+    argv = sys.argv[1:]
+    use_gaps = True
+    if "--fix" in argv:
+        i = argv.index("--fix")
+        FIX = os.path.abspath(argv[i + 1])
+        del argv[i:i + 2]
+        use_gaps = False
+    args = [a for a in argv if a != "-v"]
+    verbose = "-v" in argv
     if not TMUX:
         sys.exit("refcheck: no tmux")
     names = args or [l.split()[0] for l in open(os.path.join(FIX, "MANIFEST"))
                      if l.strip() and not l.startswith("#")]
-    known = gaps()
+    known = gaps() if use_gaps else {}
     bad = ok = gapped = 0
     with concurrent.futures.ThreadPoolExecutor(6) as ex:
         for name, diffs in ex.map(check, names):
@@ -180,4 +204,5 @@ def main():
     sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

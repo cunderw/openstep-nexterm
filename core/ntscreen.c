@@ -243,12 +243,9 @@ void nt__print(nt_term *t, unsigned int cp)
     }
     t->pending = 0;
     if (w == 2 && t->cx == t->cols - 1) {
+        /* It does not fit: wrap first, and leave the last cell as it is (tmux, xterm). */
         if (!HAS(t, NT_MODE_AUTOWRAP))
             return;
-        r = ROW(t, t->cy);
-        fix_wide(t, r, t->cx, t->cx);
-        nt__blank(t, &r[t->cx]);
-        nt__dirty(t, t->cy);
         WRAP(t, t->cy) = 1;
         nt__index(t);
         t->cx = 0;
@@ -357,7 +354,11 @@ void nt__insert_cells(nt_term *t, int n)
         return;
     if (n > t->cols - x)
         n = t->cols - x;
-    fix_wide(t, r, x, x);
+    /* A wide character that starts at x moves whole. One that x cuts in half goes. */
+    if (x > 0 && r[x].width == 0) {
+        nt__blank(t, &r[x - 1]);
+        nt__blank(t, &r[x]);
+    }
     m = t->cols - x - n;
     if (m > 0) {
         memmove(r + x + n, r + x, (size_t)m * sizeof(nt_cell));
@@ -476,13 +477,13 @@ void nt__save_cursor(nt_term *t)
     s->pending = t->pending;
     s->pen = t->pen;
     s->origin = HAS(t, NT_MODE_ORIGIN);
-    s->autowrap = HAS(t, NT_MODE_AUTOWRAP);
     s->g0 = t->g0;
     s->g1 = t->g1;
     s->gl = t->gl;
     s->valid = 1;
 }
 
+/* DECRC: position, pen, origin mode, charsets and the pending wrap. Not DECAWM. */
 void nt__restore_cursor(nt_term *t)
 {
     nt_saved *s = &t->saved[t->alt];
@@ -500,10 +501,6 @@ void nt__restore_cursor(nt_term *t)
         t->modes |= NT_M(NT_MODE_ORIGIN);
     else
         t->modes &= ~NT_M(NT_MODE_ORIGIN);
-    if (s->autowrap)
-        t->modes |= NT_M(NT_MODE_AUTOWRAP);
-    else
-        t->modes &= ~NT_M(NT_MODE_AUTOWRAP);
     t->g0 = s->g0;
     t->g1 = s->g1;
     t->gl = s->gl;
@@ -516,13 +513,14 @@ void nt__restore_cursor(nt_term *t)
 void nt__alt_screen(nt_term *t, int on, int clear, int save_cursor)
 {
     if (on) {
-        if (save_cursor && !t->alt)
+        /* Already on the alternate screen: nothing to do (no save, no clear). */
+        if (t->alt)
+            return;
+        if (save_cursor)
             nt__save_cursor(t);
-        if (!t->alt) {
-            t->alt = 1;
-            t->modes |= NT_M(NT_MODE_ALT_SCREEN);
-            nt_mark_all_dirty(t);
-        }
+        t->alt = 1;
+        t->modes |= NT_M(NT_MODE_ALT_SCREEN);
+        nt_mark_all_dirty(t);
         if (clear)
             nt__erase_display(t, 2);
     } else {

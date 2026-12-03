@@ -18,3 +18,4 @@ test/probes/keylog
 test/probes/fontenc
 test/probes/hello/obj-*/
 test/probes/hello/derived_src/
+__pycache__/

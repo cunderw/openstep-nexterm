@@ -22,3 +22,31 @@ rep cursor margin and ignores a second REP. ncurses (nano) uses REP only inside 
 resize-cut 3 The core cuts a line when the width shrinks (plan: no reflow, as xterm).
 resize-cut cursor tmux keeps the cells past the narrower width and shows them again
   when the pane grows, and it keeps the pending wrap.
+
+irm-wide 2 ICH at the right half of a wide character: the core clears both halves of
+  that character, then inserts. tmux keeps the left half and moves the right half.
+
+origin-stbm cursor DECSTBM with DECOM set: xterm (CursorSet with the origin flag) and
+  the core home the cursor to the top of the new region; tmux homes it to row 0.
+
+il-outside 0 IL and DL with the cursor outside the scroll region: the VT102 manual and
+il-outside 1 xterm ignore them, as the core does; tmux inserts and deletes lines.
+il-outside 2
+il-outside 3
+
+alt-decrc 0 DECRC on the alternate screen: xterm keeps one saved cursor per screen,
+alt-decrc cursor as the core does, so the alternate screen has none saved and DECRC goes
+  home. tmux shares one saved cursor between the screens.
+
+irm-wrap 1 IRM: the core inserts the character that wraps to the next line, as it
+  inserts every other character; tmux writes it over the cell there.
+
+ich-big 0 ICH n at column x with n > (cols - x) / 2: ECMA-48 and the core clear n
+  cells; tmux 3.7c clears only cols - x - n cells and leaves old text (a tmux bug).
+
+decrc-after-alt cursor DECRC after ?1049l: xterm and the core keep the saved cursor,
+  so a second DECRC goes to it again; tmux resets the saved cursor to home.
+
+erase-wide 0 An erase that ends on the left half of a wide character: the core clears
+  both halves. tmux leaves the right half as a padding cell, and capture-pane skips
+  padding cells, so the tmux row text moves one column left.

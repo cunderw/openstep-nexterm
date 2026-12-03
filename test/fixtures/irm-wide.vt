@@ -1,0 +1,6 @@
+# Found by tools/fuzzref.py: insert (IRM and ICH) at the left half of a wide character
+# must move the whole character, not cut it. ICH at a right half clears both halves.
+%size 13 3
+\e[4hＡＡＡ\rclowg\e[4l\r\n
+ＡＡ\e[2;1H\e[1@\r\n
+ＡＡ\e[3;2H\e[1@
