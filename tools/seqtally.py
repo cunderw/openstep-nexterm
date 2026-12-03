@@ -173,6 +173,8 @@ def finish_csi(params, inter, final, t):
         for m in body.split(";"):
             t.add("%s %s (ANSI mode)" % ("SM" if final == "h" else "RM", m))
         return
+    if final == "m" and prefix == "?":
+        t.queries["XTQMODKEYS CSI ?%sm" % body] += 1
     if final == "m" and prefix == "" and inter == "":
         t.add("CSI m (SGR)")
         for it in sgr_items(body):
