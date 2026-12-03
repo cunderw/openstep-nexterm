@@ -121,6 +121,73 @@ def shrink(d, name):
         print("  %-6s %s" % (k, text))
 
 
+class TabSpans:
+    """A shadow core that finds the operations that cut a tab span (REFGAPS: tab-erase).
+
+    Each tab prints one private-use marker per column it crosses, a new marker for
+    each tab. Scrolls, IL, DL and ICH move the markers with the cells. feed() returns
+    False when the operation leaves part of a span (some markers of one tab gone, some
+    left), and then drops the operation from the shadow. The real core keeps no tab
+    cells, so it cannot tell.
+    """
+
+    BASE = 0xE000
+
+    def __init__(self, lib, cols, rows):
+        self.lib, self.cols, self.rows = lib, cols, rows
+        lib.nt_row.restype = ctypes.c_void_p
+        lib.nt_row.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        self.fed = []
+        self._start()
+
+    def _start(self):
+        self.t = self.lib.nt_new(self.cols, self.rows)
+        self.next = 0
+
+    def _count(self):
+        counts = {}
+        for y in range(self.rows):
+            cells = memoryview(ctypes.string_at(self.lib.nt_row(self.t, y), self.cols * 16)).cast("I")
+            for ch in cells[0::4]:
+                if ch >= self.BASE and ch < self.BASE + self.next:
+                    counts[ch] = counts.get(ch, 0) + 1
+        return counts
+
+    def _put(self, b):
+        self.lib.nt_feed(self.t, b, len(b))
+
+    def raw(self, b):
+        """Feed bytes that cannot cut a span (the CR that fuzzref adds)."""
+        self.fed.append(b)
+        self._put(b)
+
+    def feed(self, b):
+        before = self._count() if self.next else {}
+        if b == b"\t":
+            x, y = ctypes.c_int(), ctypes.c_int()
+            self.lib.nt_cursor(self.t, ctypes.byref(x), ctypes.byref(y))
+            end = min((x.value // 8 + 1) * 8, self.cols - 1)
+            if end > x.value:
+                self._put(chr(self.BASE + self.next).encode("utf-8") * (end - x.value))
+                self.next += 1
+        else:
+            self._put(b)
+        after = self._count() if before else {}
+        if not any(0 < after.get(k, 0) < n for k, n in before.items()):
+            self.fed.append(b)
+            return True
+        old = self.fed
+        self.lib.nt_free(self.t)
+        self._start()
+        self.fed = []
+        for f in old:
+            self.feed(f)
+        return False
+
+    def close(self):
+        self.lib.nt_free(self.t)
+
+
 class Core:
     def __init__(self):
         here = os.path.dirname(os.path.abspath(__file__))
@@ -137,6 +204,7 @@ class Core:
         t = self.lib.nt_new(cols, rows)
         x, y = ctypes.c_int(), ctypes.c_int()
         ok, region, left_alt = True, False, False
+        tabs = TabSpans(self.lib, cols, rows)
         for o in ops:
             origin = self.lib.nt_mode(t, 3)
             alt = self.lib.nt_mode(t, 6)
@@ -161,12 +229,15 @@ class Core:
                 ok = False
             b = o.encode("utf-8")
             body = b[:-1] if b.endswith(b"\r") and len(b) > 1 else b
+            ok = tabs.feed(body) and ok
             self.lib.nt_feed(t, body, len(body))
             self.lib.nt_cursor(t, ctypes.byref(x), ctypes.byref(y))
             if x.value == cols - 1 and body is b:
                 ok = False
             if body is not b:
                 self.lib.nt_feed(t, b"\r", 1)
+                tabs.raw(b"\r")
+        tabs.close()
         self.lib.nt_free(t)
         return ok
 
@@ -175,6 +246,7 @@ class Core:
         ops = []
         x, y = ctypes.c_int(), ctypes.c_int()
         region = left_alt = False
+        tabs = TabSpans(self.lib, cols, rows)
         for _ in range(count):
             o = op(r, cols, rows)
             origin = self.lib.nt_mode(t, 3)
@@ -203,12 +275,16 @@ class Core:
                     continue
                 o += "\r"
             b = o.encode("utf-8")
+            if not tabs.feed(b):
+                continue
             self.lib.nt_feed(t, b, len(b))
             self.lib.nt_cursor(t, ctypes.byref(x), ctypes.byref(y))
             if x.value == cols - 1:
                 o += "\r"
                 self.lib.nt_feed(t, b"\r", 1)
+                tabs.raw(b"\r")
             ops.append(o)
+        tabs.close()
         self.lib.nt_free(t)
         return ops
 
