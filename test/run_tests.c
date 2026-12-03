@@ -787,6 +787,57 @@ static void unit_resize(void)
     nt_free(t);
 }
 
+/* view_is: nt_dump_view(t, top) must equal want. */
+static void view_is(const char *name, nt_term *t, int top, const char *want)
+{
+    char buf[1024];
+
+    nt_dump_view(t, top, buf, sizeof(buf));
+    if (strcmp(buf, want) == 0)
+        npass++;
+    else
+        fail(name, "nt_dump_view text", buf, want);
+}
+
+/* nt_dump_view above the live screen: history rows, short rows, a cut wide character. */
+static void unit_dump_view(void)
+{
+    nt_term *t = nt_new(10, 2);
+
+    /* line 1: 8 cells and a wide character in cells 8-9; line 2: bold XY */
+    feed(t, "abcdefgh\xe4\xb8\x80\r\n\033[1mXY\033[m\r\nz\r\nw");
+    CHECK("view history count", nt_history_count(t) == 2);
+    view_is("view top=-2", t, -2,
+            "view top=-2 history=2\n"
+            "row 0 |abcdefgh\xe4\xb8\x80|\n"
+            "row 1 |XY        |\n"
+            "attr 1 0-1 bold\n"
+            "attr 1 2-9 default\n");
+    view_is("view top=-1", t, -1,
+            "view top=-1 history=2\n"
+            "row 0 |XY        |\n"
+            "row 1 |z         |\n"
+            "attr 0 0-1 bold\n"
+            "attr 0 2-9 default\n");
+    /* widen: the history lines keep 10 cells, and the view shows blanks after them */
+    nt_resize(t, 12, 2);
+    view_is("view short row", t, -2,
+            "view top=-2 history=2\n"
+            "row 0 |abcdefgh\xe4\xb8\x80  |\n"
+            "row 1 |XY          |\n"
+            "attr 1 0-1 bold\n"
+            "attr 1 2-11 default\n");
+    /* narrow to 9: cell 9 is gone, so the wide character in cells 8-9 shows as a blank */
+    nt_resize(t, 9, 2);
+    view_is("view wide cut", t, -2,
+            "view top=-2 history=2\n"
+            "row 0 |abcdefgh |\n"
+            "row 1 |XY       |\n"
+            "attr 1 0-1 bold\n"
+            "attr 1 2-8 default\n");
+    nt_free(t);
+}
+
 static void unit_checks(void)
 {
     unit_text();
@@ -796,6 +847,7 @@ static void unit_checks(void)
     unit_damage_model();
     unit_garbage();
     unit_resize();
+    unit_dump_view();
     unit_hist();
     unit_select();
     unit_search();

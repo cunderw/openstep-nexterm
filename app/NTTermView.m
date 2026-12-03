@@ -111,6 +111,14 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 {
 }
 
+- (void)setScroller:(id)s
+{
+}
+
+- (void)scrollToBottom
+{
+}
+
 /* ---------------------------------------------------------------- drawing */
 
 - (void)drawRow:(int)y

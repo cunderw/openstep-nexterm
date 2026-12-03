@@ -142,11 +142,17 @@ static const struct { const char *name; int key; } keyNames[] = {
 - (int)writeViewDump:(const char *)p
 {
     nt_term *t = [[wc session] term];
-    int n = nt_dump_view(t, -[[wc view] scrollBack], 0, 0) + 1;
-    char *buf = (char *)malloc(n);
+    int n;
+    char *buf;
     FILE *f;
 
-    nt_dump_view(t, -[[wc view] scrollBack], buf, n);
+    if (!t) {
+        buf = strcpy((char *)malloc(32), "(the window is closed)\n");
+    } else {
+        n = nt_dump_view(t, -[[wc view] scrollBack], 0, 0) + 1;
+        buf = (char *)malloc(n);
+        nt_dump_view(t, -[[wc view] scrollBack], buf, n);
+    }
     f = fopen(p, "w");
     if (!f) { free(buf); return -1; }
     fputs(buf, f);

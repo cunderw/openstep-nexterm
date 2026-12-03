@@ -228,7 +228,7 @@ const nt_cell *nt_history_row(nt_term *t, int i, int *ncells);
  * nt_line: the cells of line L, or 0 when L is out of range. *ncells gets the
  * count of valid cells (nt_cols() for a screen row). Only the first *ncells
  * cells of a scrollback line are valid; treat the rest as blank. The pointer
- * stays valid until the next nt_feed, nt_resize or nt_reset.
+ * stays valid until the next nt_feed, nt_resize, nt_reset or nt_set_history.
  * nt_line_wrapped: nonzero when line L continues on line L+1.
  * nt_history_pushed: a counter of net lines into the scrollback (a push adds 1,
  * a pull back on resize takes 1). It can wrap: use only the difference of two

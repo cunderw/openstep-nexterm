@@ -46,6 +46,8 @@
 /* Scrollback view (NTTermView.m, M2.4). */
 - (int)scrollBack;               /* the view shows lines -scrollBack .. -scrollBack+rows-1 */
 - (void)revealLine:(int)line;    /* scroll so that line (line space, nt.h) is in view */
+- (void)setScroller:(id)s;       /* the scroller at the right edge; the view updates it */
+- (void)scrollToBottom;          /* show the live screen (scrollBack 0) */
 @end
 
 /*
