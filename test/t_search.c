@@ -133,6 +133,28 @@ static void find_short_history(void)
     nt_free(t);
 }
 
+/* A hit past nt_cols on a wider scrollback line becomes the selection (Find Next). */
+static void find_wide_history(void)
+{
+    nt_term *t = nt_new(100, 2);
+    char buf[16];
+    int a = -1, b = -1, c = -1, d = -1, got;
+
+    nt_set_history(t, 10);
+    feed(t, "\033[1;83Hzz\033[1;91Hzz\r\n\r\n");
+    nt_resize(t, 80, 2);
+    got = hit_at(t, "zz", 0, 0, 0, 82, -1, 83, -1);
+    nt_sel_set(t, 82, -1, 83, -1);
+    nt_sel_get(t, &a, &b, &c, &d);
+    nt_sel_text(t, buf, sizeof(buf));
+    /* Naive: nt_sel_set clamps x to nt_cols, so the hit becomes cell 79 and the
+       next search from the selection finds the same hit again. */
+    CHECK("find hit on a wide history line", got && a == 82 && b == -1 && c == 83 && d == -1 &&
+                                             strcmp(buf, "zz") == 0 &&
+                                             hit_at(t, "zz", 0, c, d, 90, -1, 91, -1));
+    nt_free(t);
+}
+
 void unit_search(void)
 {
     find_order();
@@ -140,4 +162,5 @@ void unit_search(void)
     find_wrap();
     find_history();
     find_short_history();
+    find_wide_history();
 }

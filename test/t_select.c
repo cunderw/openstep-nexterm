@@ -323,9 +323,8 @@ static void sel_short_history(void)
     nt_resize(t, 100, 2);
     nt_line(t, -1, &n);
     nt_sel_start(t, 0, -1, NT_SEL_LINE);
-    CHECK("sel short history row", n == 80);
     /* Naive: the text reads every cell to nt_cols, so stale X cells follow "a". */
-    text_is("sel short history text", t, "a");
+    text_is("sel short history text", t, n == 80 ? "a" : "(the setup gives no 80-cell row)");
     nt_free(t);
 }
 

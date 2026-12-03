@@ -148,16 +148,20 @@ static int before(int x0, int l0, int x1, int l1)
     return l0 < l1 || (l0 == l1 && x0 < x1);
 }
 
+/* Into line space; x up to the end of the line (a scrollback line can be wider than nt_cols). */
 static void clamp(nt_term *t, int *x, int *line)
 {
+    int n;
+
     if (*line < -t->hist_count)
         *line = -t->hist_count;
     if (*line > t->rows - 1)
         *line = t->rows - 1;
+    cells_of(t, *line, &n);
+    if (*x > span_of(t, n) - 1)
+        *x = span_of(t, n) - 1;
     if (*x < 0)
         *x = 0;
-    if (*x > t->cols - 1)
-        *x = t->cols - 1;
 }
 
 static void clear_event(nt_term *t)
