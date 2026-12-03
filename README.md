@@ -1,7 +1,7 @@
 # openstep-nexterm
 
 NeXTerm.app is a terminal emulator for OPENSTEP 4.2 (Intel). It emulates a subset of xterm-256color.
-This repository is at milestone M1: one window runs bash, vim, less, top, tmux, htop and Claude Code.
+This repository is at milestone M1: one window runs bash, vim, less, top, nano, tmux and htop. The owner checks Claude Code by hand; no gate checks it.
 
 ## Layout
 
@@ -66,8 +66,9 @@ Tests: `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top), `key
 `look`, `pastekey`, `closehup`, `closeign`, `ctrly`, `tmux`, `htop`, `vimlook`.
 `tmux` and `htop` need the openstep-pkg packages libevent, tmux 2.9a and htop 2.2.0 in the VM.
 
-Speed (M1.4, build VM, `speed` test): `cat` of a 205,851-byte file ends 148 ms after the command.
-`speed.stats`: 166 reads, 11 frames, draw time 8.1 ms in all (client side), 1.5 ms at most for one frame.
+Speed (M1.4, build VM, `speed` test): `cat` of a 202,800-byte file ends 159 ms after the command.
+`speed.stats`: 164 reads, 10 frames, draw time 7.5 ms in all (client side), 1.5 ms at most for one frame.
+The `bytes` counter (205,849) is larger than the file. It counts all data the app read in the session, with CRLF, prompts and echo.
 
 ## Test the core
 

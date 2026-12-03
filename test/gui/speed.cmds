@@ -1,4 +1,4 @@
-# speed: cat of a 208 KB file ends in less than 2 s (last_wait_ms in speed.stats).
+# speed: cat of a 203 KB file ends in less than 2 s (last_wait_ms in speed.stats).
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
