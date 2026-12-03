@@ -6,6 +6,7 @@
  *   run_tests [-f DIR] -d NAME    print the core's dump of fixture NAME
  *   run_tests [-f DIR] -u NAME    write DIR/NAME.dump from the core
  *   run_tests [-f DIR] -b NAME    print the byte stream of a .vt fixture (for refcheck)
+ *   run_tests -p                  speed: feed 200 KB of text at 80x24 in 4 KB reads
  *
  * DIR defaults to test/fixtures. Output: one FAIL line per failure, then "PASS n FAIL m".
  *
@@ -23,7 +24,13 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "nt.h"
+
+/* The guest time.h has CLK_TCK (64) and no CLOCKS_PER_SEC. */
+#ifndef CLOCKS_PER_SEC
+#define CLOCKS_PER_SEC CLK_TCK
+#endif
 
 static int npass, nfail, nshown;
 static const char *fixdir = "test/fixtures";
@@ -722,6 +729,44 @@ static void unit_checks(void)
     unit_resize();
 }
 
+/* ------------------------------------------------------------ speed */
+
+/* 200 KB of 80-column text (every 8th line coloured), fed as a pty gives it, with a damage pass per read. */
+static void perf(void)
+{
+    static char buf[204800];
+    int n = 0, i, k, y, dirty = 0, scrolled = 0, top, bot;
+    nt_term *t = nt_new(80, 24);
+    clock_t c0, c1;
+
+    for (k = 0; n < (int)sizeof(buf) - 120; k++) {
+        if (k % 8 == 0) {
+            memcpy(buf + n, "\033[1;32m", 7);
+            n += 7;
+        }
+        for (i = 0; i < 70; i++)
+            buf[n++] = (char)('a' + (k + i) % 26);
+        if (k % 8 == 0) {
+            memcpy(buf + n, "\033[0m", 4);
+            n += 4;
+        }
+        buf[n++] = '\r';
+        buf[n++] = '\n';
+    }
+    c0 = clock();
+    for (i = 0; i < n; i += 4096) {
+        nt_feed(t, buf + i, n - i < 4096 ? n - i : 4096);
+        scrolled += nt_take_scroll(t, &top, &bot);
+        for (y = 0; y < 24; y++)
+            dirty += nt_dirty(t, y);
+        nt_clear_dirty(t);
+    }
+    c1 = clock();
+    printf("perf: %d bytes in %ld ms (CPU), %d reads, %d rows dirty, %d lines scrolled\n", n,
+           (long)((c1 - c0) * 1000 / CLOCKS_PER_SEC), (n + 4095) / 4096, dirty, scrolled);
+    nt_free(t);
+}
+
 /* ------------------------------------------------------------ main */
 
 int main(int argc, char **argv)
@@ -741,8 +786,12 @@ int main(int argc, char **argv)
             uname = argv[++i];
         else if (strcmp(argv[i], "-b") == 0 && i + 1 < argc)
             bname = argv[++i];
+        else if (strcmp(argv[i], "-p") == 0) {
+            perf();
+            return 0;
+        }
         else {
-            fprintf(stderr, "usage: run_tests [-f DIR] [-d NAME | -u NAME | -b NAME]\n");
+            fprintf(stderr, "usage: run_tests [-f DIR] [-d NAME | -u NAME | -b NAME | -p]\n");
             return 64;
         }
     }
