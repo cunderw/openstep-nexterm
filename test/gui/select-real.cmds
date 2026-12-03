@@ -1,0 +1,19 @@
+# select-real: real mouse and keys through QEMU (select-real.keys): a drag over the path,
+# Command-C (QEMU alt-c), then Command-V (alt-v) into cat -v.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+pboard sentinel-real
+send clear; printf 'path /usr/local/bin/vim-x.y here\\nlast l\\x69ne\\n'\r
+wait-text last line 10
+wait-idle 500
+wait-pboard /usr/local/bin/vim-x.y 90
+send clear; cat -v\r
+wait-idle 1500
+wait-text /usr/local/bin/vim-x.y 90
+send \n
+wait-idle 1000
+send \x04
+wait-idle 1000
+dump select-real.dump
+quit

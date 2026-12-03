@@ -1,0 +1,20 @@
+# vim-mouse: vim with :set mouse=a (it sets ?1002 and ?1006). A click moves the cursor:
+# the hook's click on cell 5,2 gives the ruler 3,6; then a real click (clickcell 2 1 in
+# vim-mouse.keys) gives 2,3.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send printf 'line one\\nline two\\nline three\\n' > /tmp/vm.txt; vim /tmp/vm.txt\r
+wait-idle 3000
+send :set mouse=a\r
+wait-idle 1000
+mouse click 0 5 2
+wait-text 3,6 10
+wait-idle 500
+dump vim-mouse.dump
+wait-text 2,3 90
+wait-idle 1000
+dump vim-mouse-real.dump
+send :q!\r
+wait-idle 1500
+quit
