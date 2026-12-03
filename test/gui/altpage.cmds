@@ -1,5 +1,7 @@
 # altpage: on the alternate screen, Shift-Page Up goes to the program and the view stays at
-# the live screen. less pages back; under cat -v the key's bytes show.
+# the live screen. The guest less has no binding for ESC[5;2~, so its page stays; the view must
+# still show the live screen. Under cat -v the key's bytes show: a view that took the key shows
+# none. Back on the main screen, Shift-Page Up pages the view again.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
