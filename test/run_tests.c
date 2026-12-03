@@ -680,6 +680,52 @@ static void unit_damage_model(void)
     }
 }
 
+/* Random bytes (biased to escape syntax) with resizes, keys and dumps: must not crash (ASan run). */
+static void unit_garbage(void)
+{
+    static const char alpha[] = "\033\033\033[[[]]P;;;:?>$ !?\"0123456789mHJKLMPr@hlqtcnbAEST\007\030\r\n\b\t"
+                                "\xe4\xb8\x80\x9c\xbd\xf0\x9fx";
+    char buf[512], out[64];
+    int run, i, k, n, ok = 1;
+    nt_term *t;
+    unsigned short ch[2];
+    char *d;
+
+    lcg = 4242;
+    t = nt_new(80, 24);
+    for (run = 0; run < 2000 && t; run++) {
+        n = (int)rnd(sizeof(buf));
+        for (i = 0; i < n; i++)
+            buf[i] = rnd(4) ? alpha[rnd(sizeof(alpha) - 1)] : (char)rnd(256);
+        nt_feed(t, buf, n);
+        while (nt_reply(t, out, (int)sizeof(out)) > 0)
+            ;
+        if (rnd(10) == 0)
+            nt_resize(t, (int)rnd(100) + 1, (int)rnd(40) + 1);
+        if (rnd(20) == 0)
+            nt_set_history(t, (int)rnd(50));
+        for (k = 0; k < 3; k++) {
+            ch[0] = (unsigned short)(rnd(3) ? 0xF700 + rnd(0x40) : rnd(0x80));
+            ch[1] = (unsigned short)rnd(0x10000);
+            nt_key_openstep(t, ch, 1, ch + 1, 1, rnd(0x1000000), (int)rnd(2), out, (int)rnd(sizeof(out)));
+        }
+        if (rnd(25) == 0) {
+            d = dump_of(t);
+            if (!d || strncmp(d, "size ", 5) != 0)
+                ok = 0;
+            free(d);
+        }
+        if (nt_history_count(t) > 0 && !nt_history_row(t, nt_history_count(t) - 1, 0))
+            ok = 0;
+        nt_take_scroll(t, 0, 0);
+        for (i = 0; i < nt_rows(t); i++)
+            nt_dirty(t, i);
+        nt_clear_dirty(t);
+    }
+    CHECK("garbage stream survives", t != 0 && ok);
+    nt_free(t);
+}
+
 static void unit_resize(void)
 {
     nt_term *t = nt_new(10, 4);
@@ -726,6 +772,7 @@ static void unit_checks(void)
     unit_keys();
     unit_damage();
     unit_damage_model();
+    unit_garbage();
     unit_resize();
 }
 
