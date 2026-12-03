@@ -51,8 +51,9 @@ erase-wide 0 An erase that ends on the left half of a wide character: the core c
   both halves. tmux leaves the right half as a padding cell, and capture-pane skips
   padding cells, so the tmux row text moves one column left.
 
-mac-vim-wide-mid 4 Combining marks (Mn, Me): tmux joins them to the cell before; the
-  M1 core drops them, because nt_cell holds one code point. The columns agree.
+mac-vim-wide-mid 4 Combining marks (Mn, Me): tmux joins them to the cell before. h + U+0301
+  and l + U+030A have no precomposed form, so the core drops the mark (nt_cell holds
+  one code point). The columns agree.
 
 tab-erase 0 An erase over part of the columns that a tab moved across: tmux keeps the
   tab as one wide cell, and the cut cell's padding is skipped by capture-pane, so the
@@ -72,3 +73,18 @@ pending-ed cursor
 alt-twice 0 ?1049h on the alternate screen: xterm (charproc.c, as Ghostty switchScreenMode
 alt-twice cursor follows it) saves the cursor in the alternate slot and clears the screen
   again on every set, as the core does. tmux ignores the second ?1049h.
+
+combine 3 Hangul LV syllable + trailing consonant T: the core composes the LVT
+  syllable (U+AC00 + U+11A8 is U+AC01, NFC). tmux 3.7c drops the T jamo and keeps U+AC00.
+combine 4 A mark with no precomposed form: the core drops it (nt_cell holds one code
+  point). tmux keeps the mark after the base.
+
+il-col 1 IL and DL inside the scroll region: VT510, xterm and the core move the
+il-col 3 cursor to column 0. tmux keeps the cursor column, so X and Y print at
+il-col cursor column 7.
+
+combine-last 0 The core joins a mark only to the last printed cell, and only while the
+combine-last 1 cursor stays where that print left it. After CR CUF (row 0) and after CUP
+combine-last 2 (row 1) the core drops the mark. With DECAWM off (row 2) it joins o in the
+  last column (U+00F3). tmux 3.7c joins the mark to the cell before the cursor: e at
+  column 0, a at column 1, and e at column 3.

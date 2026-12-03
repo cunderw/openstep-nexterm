@@ -10,6 +10,8 @@ For each fixture it plays the same byte stream into a tmux pane of the same size
   - the text rows (capture-pane -p, tabs expanded, trailing spaces removed) with the
     "row" lines of `obj/run_tests -d NAME`, and
   - the cursor position (#{cursor_x},#{cursor_y}).
+Both texts are compared in Unicode NFC: the core keeps one code point per cell and
+composes a base and a mark (e + U+0301 is U+00E9); tmux keeps the mark after the base.
 A difference that test/REFGAPS.txt lists ("NAME ROW|cursor|* reason") is a known gap.
 Any other difference fails the run (exit 1). -v prints the differing rows.
 
@@ -25,6 +27,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 FIX = os.path.join(ROOT, "test", "fixtures")
@@ -160,7 +163,7 @@ def check(name):
     if size != tsize:
         diffs.append(("size", "ours %dx%d tmux %dx%d" % (size + tsize)))
     for y in range(min(len(mine), len(tm))):
-        if mine[y] != tm[y]:
+        if unicodedata.normalize("NFC", mine[y]) != unicodedata.normalize("NFC", tm[y]):
             diffs.append((str(y), "ours |%s|\n      tmux |%s|" % (mine[y], tm[y])))
     if mcur != tcur:
         diffs.append(("cursor", "ours %d,%d tmux %d,%d (x,y)" % (mcur + tcur)))

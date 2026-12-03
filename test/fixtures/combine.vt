@@ -1,0 +1,12 @@
+# Combining marks join the cell before them as one precomposed code point (NFC):
+# e + U+0301 is U+00E9; Hangul L + V is an LV syllable and LV + T an LVT syllable;
+# a mark with no precomposed form (x + U+0301) is dropped. Rows 5 and 6 add the mark
+# during a pending wrap (the base is in the last column; on row 6 it is wide).
+%size 20 7
+é|\r\n
+가|\r\n
+각|\r\n
+각|\r\n
+x́|\r\n
+aaaaaaaaaaaaaaaaaaaé\r\n
+aaaaaaaaaaaaaaaaaa가

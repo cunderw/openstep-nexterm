@@ -1,0 +1,5 @@
+# IL and DL inside the scroll region move the cursor to column 0 (VT510, xterm).
+# The cursor is at column 7 before each; X and Y print at column 0.
+%size 20 5
+aaaaaaaaaa\r\nbbbbbbbbbb\r\ncccccccccc\r\ndddddddddd
+\e[2;8H\e[1LX\e[4;8H\e[1MY

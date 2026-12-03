@@ -61,5 +61,8 @@ tab-erase
 pending-el
 pending-ed
 ht-pending
+combine
+il-col
+combine-last
 rec-less-search
 rec-less-search-mid
