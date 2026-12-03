@@ -1,0 +1,5 @@
+size 10x4 cursor 3,9 visible alt=0 modes=?7;?25
+row 0 |abcdefghij|
+row 1 |KL        |
+row 2 |0123456789|
+row 3 |abcdefghim|

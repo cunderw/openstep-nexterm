@@ -1,0 +1,3 @@
+# IRM: the character that wraps to the next line is inserted there too
+%size 5 3
+\eDgu\e[4h\e[1;3Hlishi\e[4l

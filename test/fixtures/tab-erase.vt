@@ -1,0 +1,3 @@
+# ECH across part of the cells that a tab moved over (tmux keeps a tab as one cell)
+%size 20 2
+abcdefghij\tXY\e[1;1H\e[12X

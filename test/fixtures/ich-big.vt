@@ -1,0 +1,3 @@
+# ICH with a count larger than half the room left (tmux 3.7c clears too few cells)
+%size 7 2
+iwzul\r\e[5@

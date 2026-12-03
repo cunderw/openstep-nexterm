@@ -1,0 +1,41 @@
+size 80x24 cursor 0,0 visible alt=1 modes=?1;?7;?25;?66;?1004;?2004
+row 0 |xyzab cdef                                                                      |
+row 1 |一二三 ghi jklm                                                                 |
+row 2 |nopqr 😀🚀 stu                                                                  |
+row 3 |vwx ┌─┐ ╭╮                                                                      |
+row 4 |yzabcdefg h ijk l                                                               |
+row 5 |mnopqrstu ＡＢ                                                                  |
+row 6 |vwxyza ❯ bcdefgh ✳ ✽                                                            |
+row 7 |i                                                                               |
+row 8 |j                                                                               |
+row 9 |k                                                                               |
+row 10 |l                                                                               |
+row 11 |m                                                                               |
+row 12 |n                                                                               |
+row 13 |o                                                                               |
+row 14 |p                                                                               |
+row 15 |q                                                                               |
+row 16 |r                                                                               |
+row 17 |s                                                                               |
+row 18 |t                                                                               |
+row 19 |u                                                                               |
+row 20 |v                                                                               |
+row 21 |w                                                                               |
+row 22 |x                                                                               |
+row 23 |ijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmno pqr stuv            |
+attr 7 0-79 fg=12
+attr 8 0-79 fg=12
+attr 9 0-79 fg=12
+attr 10 0-79 fg=12
+attr 11 0-79 fg=12
+attr 12 0-79 fg=12
+attr 13 0-79 fg=12
+attr 14 0-79 fg=12
+attr 15 0-79 fg=12
+attr 16 0-79 fg=12
+attr 17 0-79 fg=12
+attr 18 0-79 fg=12
+attr 19 0-79 fg=12
+attr 20 0-79 fg=12
+attr 21 0-79 fg=12
+attr 22 0-79 fg=12

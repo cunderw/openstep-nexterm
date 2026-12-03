@@ -1,0 +1,5 @@
+# Auto-wrap, CR on a pending wrap, and DECAWM off (the last column is overwritten)
+%size 10 4
+abcdefghijKL\r\n
+0123456789\r\nx
+\e[?7l\e[4;1Habcdefghijklm\e[?7h

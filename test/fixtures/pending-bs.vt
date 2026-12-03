@@ -1,0 +1,3 @@
+# BS on a pending wrap (xterm and the VT100: the cursor goes to column cols-2)
+%size 10 3
+abcdefghij\bX

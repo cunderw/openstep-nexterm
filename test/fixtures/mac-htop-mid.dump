@@ -1,0 +1,257 @@
+size 80x24 cursor 23,79 hidden alt=1 modes=?1;?7;?66;?1000;?1006
+row 0 |                                                                                |
+row 1 |    abcdewxyz abcdop   qrstefg   hijkcd   efgl        mnost  uv          wxyza  |
+row 2 |    bcdefpqr  stuvpq   rstwx     yzabbc   dec         defrs tuv          wxyza  |
+row 3 |    bcdeghi   jklmpq   rstno     pqrsbc   de          fghij klm          nopqr  |
+row 4 |  stuvwxyzabcdefghijklmwxpqrtuvvwxyzybc defghi jklza bcwx stuv w xyzab y defgh  |
+row 5 |  ijklmnopqrstuvwxyzabcdefghijklmnopqrs tuvw xyzabcde fgza jklm nopq            |
+row 6 |                                        rstuvwx yz abcde fghijklb               |
+row 7 |                                                                                |
+row 8 |  nopqrs                                                                        |
+row 9 |     tuv wxyz       abc  de  fghi   jkl m  nopq▽rstu   vwxyz  abcdefg           |
+row 10 |    cdef mnopqrs      g   v  wxhi jklmn o  pqrs  tuv wxyzabcd efghijklmnopqrstuv|
+row 11 |   wxyza rstuvwx     yz   b  ghij  cdei j  kfgh  ijk  lmnopqz yzabcdefghijklmnop|
+row 12 |   rstuv yzabcde     fg   w  ijkl  xyza b  cdef  ghi  jklmnop fghijklmnopqrstuvw|
+row 13 |   qrstu ijklmno     vw   e  fxyz  abcd e  fghi  jkl  mnopqrs tuvwxyzabcdefghijk|
+row 14 |   lmnop lmnopqr     tu   u  vqrs  tuvw x   yza  bcd  efghijk lmnopq rstuvwx yza|
+row 15 |   bcdel opqrstu     vw   x  yfgh  ijkl m   nop  qrs tuvwxyza bcdefghijklmnopqrs|
+row 16 |   tuvwx qrstuvw     xy   z  abyz  abch i   def  ghi jklmnopq wxyzab cdefghi jkl|
+row 17 |   rstuv rstuvwx     yz   a  wxyz abcde f   ghi  jkl  mnopqrs tuvwxyzabcdefghijk|
+row 18 |     lmp tuvwxyz     ab   c  dqrs tuvnx y   opq  cde  rstuvwx mnopqrstuvwxyyzab |
+row 19 |   cdefi vwxyzab     gh   d  eijk  lmno q   rsp  qrs tuvwxyza bcdefg hijklmn opq|
+row 20 |   rstuv rstuvwx     yz   a  wxyz  abcd e   fgh  ijk  lmnopqr stuvwxyzabcdefghij|
+row 21 |   klmns tuvwxyz     ab   c  opqr stuvw x   yza  ghi bcdefghi jklmnopqrst       |
+row 22 |   uvwxy xyzabcd     ef   g  mnza  bcdo p   efg  vwx  hijklmf ghijkl mnopqrs tuv|
+row 23 |vwxyza  bcdefgh ijklmnopqrstuvwxyzabcd  efghijklmnopqr stuvwxy zabcdef  ghijklm |
+attr 1 0-1 default
+attr 1 2-4 fg=6
+attr 1 5-5 bold
+attr 1 6-9 fg=2
+attr 1 10-12 fg=1
+attr 1 13-18 fg=8 bold
+attr 1 19-19 bold
+attr 1 20-20 default
+attr 1 21-23 fg=6
+attr 1 24-24 bold
+attr 1 25-27 fg=2
+attr 1 28-29 fg=1
+attr 1 30-37 fg=8 bold
+attr 1 38-38 bold
+attr 1 39-39 default
+attr 1 40-42 fg=6
+attr 1 43-43 bold
+attr 1 44-44 fg=2
+attr 1 45-45 fg=1
+attr 1 46-57 fg=8 bold
+attr 1 58-58 bold
+attr 1 59-61 fg=6
+attr 1 62-62 bold
+attr 1 63-76 fg=8 bold
+attr 1 77-77 bold
+attr 1 78-79 default
+attr 2 0-1 default
+attr 2 2-4 fg=6
+attr 2 5-5 bold
+attr 2 6-9 fg=2
+attr 2 10-11 fg=1
+attr 2 12-18 fg=8 bold
+attr 2 19-19 bold
+attr 2 20-20 default
+attr 2 21-23 fg=6
+attr 2 24-24 bold
+attr 2 25-26 fg=2
+attr 2 27-27 fg=1
+attr 2 28-37 fg=8 bold
+attr 2 38-38 bold
+attr 2 39-39 default
+attr 2 40-42 fg=6
+attr 2 43-43 bold
+attr 2 44-44 fg=1
+attr 2 45-57 fg=8 bold
+attr 2 58-58 bold
+attr 2 59-61 fg=6
+attr 2 62-62 bold
+attr 2 63-76 fg=8 bold
+attr 2 77-77 bold
+attr 2 78-79 default
+attr 3 0-1 default
+attr 3 2-4 fg=6
+attr 3 5-5 bold
+attr 3 6-8 fg=2
+attr 3 9-10 fg=1
+attr 3 11-18 fg=8 bold
+attr 3 19-19 bold
+attr 3 20-20 default
+attr 3 21-23 fg=6
+attr 3 24-24 bold
+attr 3 25-26 fg=2
+attr 3 27-27 fg=1
+attr 3 28-37 fg=8 bold
+attr 3 38-38 bold
+attr 3 39-39 default
+attr 3 40-42 fg=6
+attr 3 43-43 bold
+attr 3 44-57 fg=8 bold
+attr 3 58-58 bold
+attr 3 59-61 fg=6
+attr 3 62-62 bold
+attr 3 63-76 fg=8 bold
+attr 3 77-77 bold
+attr 3 78-79 default
+attr 4 0-1 default
+attr 4 2-4 fg=6
+attr 4 5-5 bold
+attr 4 6-11 fg=2
+attr 4 12-12 fg=5
+attr 4 13-23 fg=8 bold
+attr 4 24-24 fg=4 bold
+attr 4 25-36 fg=3
+attr 4 37-37 fg=6
+attr 4 38-38 bold
+attr 4 39-39 default
+attr 4 40-46 fg=6
+attr 4 47-50 fg=6 bold
+attr 4 51-52 fg=6
+attr 4 53-56 fg=2 bold
+attr 4 57-60 fg=6
+attr 4 61-68 fg=8 bold
+attr 4 69-70 fg=6
+attr 4 71-71 fg=2 bold
+attr 4 72-77 fg=6
+attr 4 78-79 default
+attr 5 0-1 default
+attr 5 2-4 fg=6
+attr 5 5-5 bold
+attr 5 6-36 fg=1
+attr 5 37-37 fg=8 bold
+attr 5 38-38 bold
+attr 5 39-39 default
+attr 5 40-53 fg=6
+attr 5 54-58 bold
+attr 5 59-63 fg=6 bold
+attr 5 64-68 fg=6
+attr 5 69-79 default
+attr 6 0-39 default
+attr 6 40-47 fg=6
+attr 6 48-64 fg=6 bold
+attr 6 65-79 default
+attr 8 0-1 default
+attr 8 2-2 fg=2 bg=2
+attr 8 3-6 fg=0 bg=2
+attr 8 7-7 fg=2 bg=2
+attr 8 8-79 default
+attr 9 0-3 bg=2
+attr 9 4-41 fg=0 bg=2
+attr 9 42-47 fg=0 bg=6
+attr 9 48-68 fg=0 bg=2
+attr 9 69-79 bg=2
+attr 10 0-79 fg=0 bg=6
+attr 11 0-23 default
+attr 11 24-27 fg=8 bold
+attr 11 28-33 fg=2
+attr 11 34-39 fg=6
+attr 11 40-41 fg=8 bold
+attr 11 42-79 default
+attr 12 0-23 default
+attr 12 24-33 fg=2
+attr 12 34-39 fg=6
+attr 12 40-41 fg=8 bold
+attr 12 42-52 default
+attr 12 53-55 fg=6
+attr 12 56-79 default
+attr 13 0-23 default
+attr 13 24-27 fg=8 bold
+attr 13 28-33 fg=2
+attr 13 34-39 fg=6
+attr 13 40-41 fg=8 bold
+attr 13 42-79 default
+attr 14 0-23 default
+attr 14 24-27 fg=8 bold
+attr 14 28-33 fg=2
+attr 14 34-39 fg=6
+attr 14 40-41 fg=8 bold
+attr 14 42-52 default
+attr 14 53-55 fg=6
+attr 14 56-79 default
+attr 15 0-23 default
+attr 15 24-27 fg=8 bold
+attr 15 28-33 fg=2
+attr 15 34-35 fg=6
+attr 15 36-39 default
+attr 15 40-41 fg=8 bold
+attr 15 42-47 default
+attr 15 48-52 fg=8 bold
+attr 15 53-79 default
+attr 16 0-23 default
+attr 16 24-27 fg=8 bold
+attr 16 28-33 fg=2
+attr 16 34-39 fg=6
+attr 16 40-41 fg=8 bold
+attr 16 42-79 default
+attr 17 0-23 default
+attr 17 24-27 fg=8 bold
+attr 17 28-33 fg=2
+attr 17 34-35 fg=6
+attr 17 36-39 default
+attr 17 40-41 fg=8 bold
+attr 17 42-47 default
+attr 17 48-52 fg=8 bold
+attr 17 53-79 default
+attr 18 0-23 default
+attr 18 24-27 fg=8 bold
+attr 18 28-33 fg=2
+attr 18 34-35 fg=6
+attr 18 36-39 default
+attr 18 40-41 fg=8 bold
+attr 18 42-47 default
+attr 18 48-52 fg=8 bold
+attr 18 53-79 default
+attr 19 0-23 default
+attr 19 24-27 fg=8 bold
+attr 19 28-33 fg=2
+attr 19 34-39 fg=6
+attr 19 40-41 fg=8 bold
+attr 19 42-79 default
+attr 20 0-23 default
+attr 20 24-27 fg=8 bold
+attr 20 28-33 fg=2
+attr 20 34-35 fg=6
+attr 20 36-39 default
+attr 20 40-41 fg=8 bold
+attr 20 42-47 default
+attr 20 48-52 fg=8 bold
+attr 20 53-79 default
+attr 21 0-23 default
+attr 21 24-27 fg=8 bold
+attr 21 28-33 fg=2
+attr 21 34-35 fg=6
+attr 21 36-39 default
+attr 21 40-41 fg=8 bold
+attr 21 42-79 default
+attr 22 0-23 default
+attr 22 24-27 fg=8 bold
+attr 22 28-33 fg=2
+attr 22 34-39 fg=6
+attr 22 40-41 fg=8 bold
+attr 22 42-79 default
+attr 23 0-1 default
+attr 23 2-7 fg=0 bg=6
+attr 23 8-9 default
+attr 23 10-15 fg=0 bg=6
+attr 23 16-17 default
+attr 23 18-23 fg=0 bg=6
+attr 23 24-25 default
+attr 23 26-31 fg=0 bg=6
+attr 23 32-33 default
+attr 23 34-39 fg=0 bg=6
+attr 23 40-41 default
+attr 23 42-47 fg=0 bg=6
+attr 23 48-49 default
+attr 23 50-55 fg=0 bg=6
+attr 23 56-57 default
+attr 23 58-63 fg=0 bg=6
+attr 23 64-65 default
+attr 23 66-71 fg=0 bg=6
+attr 23 72-74 default
+attr 23 75-78 fg=0 bg=6
+attr 23 79-79 bg=6

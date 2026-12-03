@@ -119,6 +119,18 @@ Queries that expect a reply (the reply queue)
   CSI 0%m                    vim             unknown request; consume and ignore
   DSR 5n                     not seen        reply CSI 0n (cheap)
 
+Owner's fixed list (NeXTerm plan, "Fixed decisions")
+  256 colours, truecolor          core: SGR 38/48 ;5 and ;2, and the colon forms
+  SGR attributes                  core: bold faint italic underline (also 4:n, 21) blink inverse invisible strike
+  alternate screen                core: ?47, ?1047, ?1048, ?1049
+  scroll regions                  core: DECSTBM, with IND, RI, SU, SD, IL, DL inside the region
+  DEC private modes               core: ?1 ?5 ?6 ?7 ?9 ?12 ?25 ?1000 ?1002 ?1003 ?1004 ?1005 ?1006 ?2004 ?2026
+  mouse reports 1000/1002/1006    core keeps the modes in M1; the report encoder comes in M2
+  bracketed paste                 core keeps ?2004; the paste encoder comes in M2
+  OSC 0/2 titles                  core: OSC 0 and 2, and the title stack (CSI 22 t / 23 t)
+  UTF-8 in and out                core: decoder (bad bytes give U+FFFD) and nt_utf8_encode
+  glyphs the fonts do not have    front end (NTGlyphs); nt_to_nextstep returns -1 for them
+
 Code points other than ASCII (glyph list for M1; eaw = East Asian Width)
   U+00A0 NBSP, U+00B7, U+2026                     claude
   U+2500, U+2502, U+256D-2570 (rounded box)       claude input box (eaw A: one column)

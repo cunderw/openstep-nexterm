@@ -1,22 +1,29 @@
 # openstep-nexterm
 
 NeXTerm.app is a terminal emulator for OPENSTEP 4.2 (Intel). It emulates a subset of xterm-256color.
-This repository is at milestone M1.0 (probes). The app does not exist yet.
+This repository is at milestone M1.2: the terminal core is done, and the app does not exist yet.
 
 ## Layout
 
 | Path | Contents |
 |---|---|
-| `core/` | C89 terminal core (parser, screen, scrollback). Starts in M1.2. |
+| `core/` | C89 terminal core: parser, screen, scrollback, keys, replies, dump. The API is `core/nt.h`. |
 | `app/` | Objective-C front end. Now only `ntpty.c` and `ntpty.h` (pty spawn and resize). |
 | `tools/nxlaunch.c` | Starts a GUI program in the desktop session of a user, from root. |
 | `tools/ntrec.c` | Headless pty recorder. Makes the raw recordings for test fixtures. |
 | `tools/guest-build.sh` | Copies the sources into a VM and builds them with guest `cc`. |
 | `tools/seqtally.py` | Counts the control sequences in raw recordings. Prints no text from them. |
+| `tools/scrub.py` | Makes a fixture from a raw recording: it replaces all text and keeps the sequences. |
+| `tools/refcheck.py` | Plays each fixture in tmux and compares the text rows and the cursor with the core. |
+| `tools/fuzzref.py` | Random streams through the core and tmux (a differential fuzz). |
+| `tools/gen-width.py`, `tools/gen-nextstep.py` | Make `core/ntwidth_tab.h` and `core/ntenc_tab.h` from Unicode data. |
 | `test/rec/` | Recorder scripts for `ntrec`. |
 | `test/probes/` | M1.0 probe programs: `keylog.m`, `fontenc.m`, `hello/` (Hello.app with `app.make`). |
 | `test/SEQUENCES.txt` | Sequence list for M1, from the recordings. |
 | `test/KEYS.txt` | Key events in OPENSTEP through QEMU. |
+| `test/run_tests.c` | Test runner: unit checks, then every fixture in `test/fixtures/MANIFEST`. |
+| `test/fixtures/` | `NAME.vt` hand fixtures, `NAME.in` scrubbed recordings (`rec-*`), `NAME.dump` expected screens. |
+| `test/REFGAPS.txt` | Known differences between the core and tmux, each with its reason. |
 | `test/fixtures/local/` | Raw recordings. Git ignores this folder, because recordings can hold account data. |
 
 ## Build the tools
@@ -30,6 +37,29 @@ tools/guest-build.sh -vm VM -dir NAME probes    # M1.0 probes
 ```
 
 Without `-vm`, the script uses the user's VM.
+
+## Test the core
+
+Run these commands in the repository root on the Mac.
+
+```
+make test                 # c89 -pedantic -Werror build, libc symbol check, runner, ASan+UBSan runner
+make refcheck             # every fixture against tmux (needs tmux 3.x)
+make obj/libnt.dylib && tools/fuzzref.py -n 400 -s 1     # differential fuzz against tmux
+tools/guest-build.sh -vm VM -dir NAME core               # the same runner with guest cc
+```
+
+The runner prints one `FAIL` line for each failure, then `PASS n FAIL m`.
+The Mac and the guest run the same checks, so the counts must be the same.
+`obj/run_tests -d NAME` prints the core dump of one fixture. `obj/run_tests -p` measures speed.
+
+Fixture rules:
+
+- A hand fixture (`NAME.vt`) holds text with C escapes and `%size`, `%resize` and `%reply` lines.
+  Write its `NAME.dump` from the expected screen, then run `make refcheck` on it.
+- A recorded fixture comes from `tools/scrub.py`. Never commit a raw recording.
+- Write a new `NAME.dump` with `obj/run_tests -f test/fixtures -u NAME` only after `make refcheck` agrees.
+- When a fixture differs from tmux on purpose, add the reason to `test/REFGAPS.txt`.
 
 ## Record a program
 

@@ -1,0 +1,4 @@
+# htop on the Mac for 3 s, then q (tools/macrec.py)
+sleep 3000
+send q
+end 2000

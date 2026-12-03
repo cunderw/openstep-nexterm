@@ -1,0 +1,56 @@
+# NeXTerm Mac tests. The guest build of the same sources: tools/guest-build.sh core.
+#
+#   make test       c89 pedantic build (-Werror), the runner, a libc symbol check
+#                   against the guest's sys.nm, then an ASan+UBSan build and run
+#   make refcheck   every fixture's text rows against tmux (tools/refcheck.py)
+#   make clean
+
+CC      = clang
+# -Wno-deprecated-declarations: the macOS SDK marks sprintf deprecated, and the
+# guest libc has no snprintf, so the runner keeps sprintf with bounded formats.
+CFLAGS  = -std=c89 -pedantic -Wall -Wextra -Werror -Wno-deprecated-declarations -O1 -fno-stack-protector -Icore
+SANFLAGS = -std=c89 -pedantic -Wall -Wextra -Werror -Wno-deprecated-declarations -O1 -g -Icore \
+           -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
+CORE    = core/ntutf8.c core/ntwidth.c core/ntenc.c core/ntparse.c core/ntscreen.c \
+          core/ntscroll.c core/ntkeys.c core/ntreply.c core/ntdump.c
+HDRS    = core/nt.h core/ntint.h core/ntwidth_tab.h core/ntenc_tab.h
+OBJDIR  = obj
+SYSNM  ?= /Volumes/MacStorage/VMs/NextStep/openstep-dev/openstep-xtools/sysroot/sys.nm
+
+.PHONY: test refcheck clean symcheck
+
+test: $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san symcheck
+	$(OBJDIR)/run_tests -f test/fixtures
+	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 $(OBJDIR)/run_tests_san -f test/fixtures
+
+$(OBJDIR)/run_tests: $(CORE) $(HDRS) test/run_tests.c
+	@mkdir -p $(OBJDIR)
+	$(CC) $(CFLAGS) -o $@ $(CORE) test/run_tests.c
+
+$(OBJDIR)/run_tests_san: $(CORE) $(HDRS) test/run_tests.c
+	@mkdir -p $(OBJDIR)
+	$(CC) $(SANFLAGS) -o $@ $(CORE) test/run_tests.c
+
+# Every libc symbol that the core needs must exist in the guest libc (sys.nm).
+symcheck: $(CORE) $(HDRS)
+	@mkdir -p $(OBJDIR)/sym
+	@for f in $(CORE); do $(CC) $(CFLAGS) -c -o $(OBJDIR)/sym/$$(basename $$f .c).o $$f || exit 1; done
+	@if [ ! -f "$(SYSNM)" ]; then echo "symcheck: SKIP (no $(SYSNM); set SYSNM)"; exit 0; fi; \
+	 nm -u $(OBJDIR)/sym/*.o | grep '^_' | sort -u > $(OBJDIR)/sym/undef.txt; \
+	 nm -g $(OBJDIR)/sym/*.o | awk '$$2 ~ /^[TDBSC]$$/ {print $$3}' | sort -u > $(OBJDIR)/sym/defined.txt; \
+	 bad=0; for s in $$(cat $(OBJDIR)/sym/undef.txt); do \
+	   grep -qx "$$s" $(OBJDIR)/sym/defined.txt && continue; \
+	   grep -qw "$$s" "$(SYSNM)" || { echo "symcheck: $$s is not in the guest libc"; bad=1; }; \
+	 done; \
+	 [ $$bad = 0 ] && echo "symcheck: OK (every libc symbol of the core is in sys.nm)"; exit $$bad
+
+refcheck: $(OBJDIR)/run_tests
+	python3 tools/refcheck.py
+
+# For tools/fuzzref.py (ctypes).
+$(OBJDIR)/libnt.dylib: $(CORE) $(HDRS)
+	@mkdir -p $(OBJDIR)
+	$(CC) $(CFLAGS) -shared -o $@ $(CORE)
+
+clean:
+	rm -f $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san $(OBJDIR)/libnt.dylib $(OBJDIR)/sym/*.o $(OBJDIR)/sym/*.txt

@@ -1,0 +1,4 @@
+# DECSTBM 2;4: LF at the bottom margin and RI at the top margin scroll only the region
+%size 10 6
+0\r\n1\r\n2\r\n3\r\n4\r\n5
+\e[2;4r\e[4;1H\n\n\e[2;1H\eM\e[r

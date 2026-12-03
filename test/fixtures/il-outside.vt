@@ -1,0 +1,3 @@
+# IL and DL with the cursor outside the region do nothing (VT102, xterm)
+%size 10 5
+r0\r\nr1\r\nr2\r\nr3\e[3;4r\e[1;1H\e[2L\e[5;1H\e[1M

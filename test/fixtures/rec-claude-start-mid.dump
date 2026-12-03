@@ -1,0 +1,118 @@
+size 80x24 cursor 13,2 hidden alt=0 modes=?7;?1004;?2004
+title a bcdefg hijk
+row 0 |╭─── lmnopq rstu vwxyzabc ─────────────────────────────────────────────────────╮|
+row 1 |│                                                    │ defg hij klmnopq        │|
+row 2 |│                rstuvwx yzab cdefghi                │ jklmnop                 │|
+row 3 |│                                                    │ qrs tuvwx yz abcdef g … │|
+row 4 |│                       ▐▛███▜▌                      │ hijkl mno pqrs tuvwxyz… │|
+row 5 |│                      ▝▜█████▛▘                     │ ─────────────────────── │|
+row 6 |│                        ▘▘ ▝▝                       │ abcdef ghijklmn         │|
+row 7 |│        opqr stu vwx yzabcdef · ghijkl mno ·        │ pq rstuvw xyzabcde      │|
+row 8 |│        fghijklmnopqrstuvwx yzabcdefghij            │                         │|
+row 9 |│                         klm                        │                         │|
+row 10 |╰──────────────────────────────────────────────────────────────────────────────╯|
+row 11 |                                                                                |
+row 12 |────────────────────────────────────────────────────────────────────────────────|
+row 13 |❯ nop qrstuvwxy zabcdefghij                                                     |
+row 14 |────────────────────────────────────────────────────────────────────────────────|
+row 15 |  k lmn opqrstuvw                                            ◉ xyzab · cdefghi  |
+row 16 |                                                                                |
+row 17 |                                                                                |
+row 18 |                                                                                |
+row 19 |                                                                                |
+row 20 |                                                                                |
+row 21 |                                                                                |
+row 22 |                                                                                |
+row 23 |                                                                                |
+attr 0 0-3 fg=#D77757
+attr 0 4-4 default
+attr 0 5-15 fg=#D77757
+attr 0 16-16 default
+attr 0 17-24 fg=#666666
+attr 0 25-25 default
+attr 0 26-79 fg=#D77757
+attr 1 0-0 fg=#D77757
+attr 1 1-52 default
+attr 1 53-53 fg=#D77757 faint
+attr 1 54-54 default
+attr 1 55-71 fg=#D77757 bold
+attr 1 72-78 default
+attr 1 79-79 fg=#D77757
+attr 2 0-0 fg=#D77757
+attr 2 1-16 default
+attr 2 17-36 bold
+attr 2 37-52 default
+attr 2 53-53 fg=#D77757 bold faint
+attr 2 54-54 default
+attr 2 55-61 fg=#D77757 bold faint
+attr 2 62-78 default
+attr 2 79-79 fg=#D77757
+attr 3 0-0 fg=#D77757
+attr 3 1-52 default
+attr 3 53-53 fg=#D77757 faint
+attr 3 54-78 default
+attr 3 79-79 fg=#D77757
+attr 4 0-0 fg=#D77757
+attr 4 1-22 default
+attr 4 23-24 fg=#D77757
+attr 4 25-29 fg=#D77757 bg=#000000
+attr 4 30-30 fg=#D77757
+attr 4 31-52 default
+attr 4 53-53 fg=#D77757 faint
+attr 4 54-78 default
+attr 4 79-79 fg=#D77757
+attr 5 0-0 fg=#D77757
+attr 5 1-22 default
+attr 5 23-24 fg=#D77757
+attr 5 25-29 fg=#D77757 bg=#000000
+attr 5 30-31 fg=#D77757
+attr 5 32-52 default
+attr 5 53-53 fg=#D77757 faint
+attr 5 54-54 default
+attr 5 55-77 fg=#D77757
+attr 5 78-78 default
+attr 5 79-79 fg=#D77757
+attr 6 0-0 fg=#D77757
+attr 6 1-22 default
+attr 6 23-31 fg=#D77757
+attr 6 32-52 default
+attr 6 53-53 fg=#D77757 faint
+attr 6 54-54 default
+attr 6 55-69 fg=#D77757 bold
+attr 6 70-78 default
+attr 6 79-79 fg=#D77757
+attr 7 0-0 fg=#D77757
+attr 7 1-8 default
+attr 7 9-45 fg=#666666
+attr 7 46-52 default
+attr 7 53-53 fg=#D77757 faint
+attr 7 54-54 default
+attr 7 55-72 fg=#666666
+attr 7 73-78 default
+attr 7 79-79 fg=#D77757
+attr 8 0-0 fg=#D77757
+attr 8 1-8 default
+attr 8 9-40 fg=#666666
+attr 8 41-52 default
+attr 8 53-53 fg=#D77757 faint
+attr 8 54-78 default
+attr 8 79-79 fg=#D77757
+attr 9 0-0 fg=#D77757
+attr 9 1-25 default
+attr 9 26-28 fg=#666666
+attr 9 29-52 default
+attr 9 53-53 fg=#D77757 faint
+attr 9 54-78 default
+attr 9 79-79 fg=#D77757
+attr 10 0-79 fg=#D77757
+attr 12 0-79 fg=#999999
+attr 13 0-1 default
+attr 13 2-2 inverse
+attr 13 3-26 faint
+attr 13 27-79 default
+attr 14 0-79 fg=#999999
+attr 15 0-1 default
+attr 15 2-16 fg=#666666
+attr 15 17-60 default
+attr 15 61-77 fg=#666666
+attr 15 78-79 default

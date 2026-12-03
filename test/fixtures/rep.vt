@@ -1,0 +1,3 @@
+# REP repeats the last graphic character, also across a wrap
+%size 10 2
+a\e[3b─\e[2b\e[5b

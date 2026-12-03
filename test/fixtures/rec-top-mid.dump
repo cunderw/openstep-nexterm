@@ -1,0 +1,25 @@
+size 80x24 cursor 4,0 visible alt=1 modes=?7;?25
+row 0 |abcd efgh   ijxl  mnop qrst  uvyza  bcdef  ghiji                       jklmnopk |
+row 1 |rs tuvwxyzabc d efghijkl m nopqrstu                                             |
+row 2 |vwx yzabcde  lmnf ghijk  opql mnopq  rstr stuvwxy uvwxz abcd                    |
+row 3 |efghijk lmno pqrs yzabc defg hij klmnop qrstu vwxyza bcde fghij klm no          |
+row 4 |                                                                                |
+row 5 |  nop qrstuvwx yzabc def ghij  klm nopqr stuvw   xyza   bcde   fghi jklmnop     |
+row 6 |  qrs tuvw     xyz     a    b    c    de    fg   hijk   lmno   pqrs tuvwxyzabcd |
+row 7 |  efg hijk     lmn     o    p    q    rs    tu   vwxy   zabc   defg hijklmnopqr |
+row 8 |  stu vwxy     zab     c    d    e    fg    hi   jklm   nopq   rstu vwxyza      |
+row 9 |  bcd efgh     ijk     l    m    n    op    qr   stuv   wxyz   abcd efghijk lm  |
+row 10 |  nop qrst     uvw     x    y    z    ab    cd   efgh   ijkl   mnop qrstuvw xyz |
+row 11 |  abc defg     hij     k    l    m    no    pq   rstu   vwxy   zabc defghijklmn |
+row 12 |    o pqrs     tuv     w    x    y    za    bc   defg   hijk   lmno pqrstuvwxyz |
+row 13 |  abc defg     hij    pk    l    q    no    pq   rstu   vwxy   zabc d efghijk l |
+row 14 |  mno pqrs     tuv     w    x    y    za    bc   defg   hijk   lmno pqrstuvwxyz |
+row 15 |  rst de       u      hi    j    k lvwxy  zabc   defg   yzab   cdef hijklmnopqr |
+row 16 |  stu vw       xy     zb    c    a bcdef  ghij   klmn   mnop   qrst opqrstuvwxy |
+row 17 |  zab efgh     ijk     l    m    n    op    qr   stuv   wxyz   abcd ecdefgh     |
+row 18 |  ijk nopq     rst    lm    v    n    xy    za   bcde   fghi   jklm opqrst      |
+row 19 |   uv abcd     efg     h    i    j    kl    mn   opqr   stuv   wxyz wxyzabcdef  |
+row 20 |  ghi nopq     rst     u    v    w    xy    za   bcde   fghi   jklm jklmnopqrst |
+row 21 |                                                                                |
+row 22 |                                                                                |
+row 23 |                                                                                |

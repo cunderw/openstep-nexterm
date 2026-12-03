@@ -1,0 +1,3 @@
+# DECRC on the alternate screen uses the saved cursor of that screen (xterm keeps one per screen)
+%size 10 3
+abcde\e7\e[?1049h\e8X

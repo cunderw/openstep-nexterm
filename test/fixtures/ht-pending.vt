@@ -1,0 +1,4 @@
+# HT and CHT at the last column keep the pending wrap (xterm, tmux): the next character wraps
+%size 10 4
+abcdefghij\tX\r\n
+abcdefghij\e[IY

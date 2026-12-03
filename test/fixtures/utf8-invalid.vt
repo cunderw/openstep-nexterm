@@ -1,0 +1,4 @@
+# Invalid UTF-8: each bad byte or cut sequence becomes U+FFFD; a sequence may span feeds
+%size 10 2
+a\xbdb\xe2\x94c\xff\xc3
+\xa9

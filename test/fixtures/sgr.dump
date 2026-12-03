@@ -1,0 +1,15 @@
+size 12x3 cursor 0,11 visible alt=0 modes=?7;?25
+row 0 |ABCDEFGHIJK |
+row 1 |            |
+row 2 |            |
+attr 0 0-0 fg=1 bold
+attr 0 1-1 fg=200 underline
+attr 0 2-2 fg=200 bg=#010203 underline
+attr 0 3-3 fg=#0A141E
+attr 0 4-4 fg=9
+attr 0 5-5 faint italic inverse strike
+attr 0 6-6 dunderline
+attr 0 7-7 underline
+attr 0 8-8 default
+attr 0 9-9 fg=13 bg=13
+attr 0 10-11 default

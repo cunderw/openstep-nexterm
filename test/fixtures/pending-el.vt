@@ -1,0 +1,5 @@
+# EL clears the pending wrap in every mode (xterm): X lands in the last column
+%size 10 4
+abcdefghij\e[KX\r\n
+abcdefghij\e[1KX\r\n
+abcdefghij\e[2KX

@@ -21,3 +21,4 @@ test/probes/hello/derived_src/
 *.raw
 *.raw.log
 *.raw.timing
+__pycache__/
