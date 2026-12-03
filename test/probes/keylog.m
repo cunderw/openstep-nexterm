@@ -100,7 +100,7 @@ static void logEvent(const char *what, NSEvent *e)
     if (access(quitFile, 0) == 0) {
         unlink(quitFile);
         fprintf(logf, "quit\n");
-        fclose(logf);
+        fflush(logf);   /* not fclose: events can still come before terminate: exits */
         [NSApp terminate:nil];
     }
 }
