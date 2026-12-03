@@ -5,6 +5,7 @@
 #   -vm VM     build VM name (vms/VM in openstep-qemu-env). Without -vm: the user's VM.
 #   -dir NAME  guest directory /me/nexterm-NAME (default: the base name of this repo or worktree)
 #   TARGET     tools  builds tools/ntrec and tools/nxlaunch
+#              probes builds the M1.0 probes in test/probes (keylog, fontenc, Hello.app)
 #              core   (M1.2) builds and runs test/run_tests
 #              app    (M1.3) builds NeXTerm.app with app.make
 #
@@ -23,7 +24,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     -vm) VM=$2; shift 2;;
     -dir) NAME=$2; shift 2;;
-    -*) echo "usage: $0 [-vm VM] [-dir NAME] tools|core|app" >&2; exit 64;;
+    -*) echo "usage: $0 [-vm VM] [-dir NAME] tools|probes|core|app" >&2; exit 64;;
     *) break;;
   esac
 done
@@ -34,8 +35,9 @@ Q=${NEXTERM_QEMU_ENV:-$REPO/../openstep-qemu-env}
 
 case "$TARGET" in
   tools) BUILD='cd tools && cc -O -o ntrec ntrec.c ../app/ntpty.c -I../app && cc -O -o nxlaunch nxlaunch.c && chmod 755 ntrec nxlaunch && echo BUILD-OK';;
+  probes) BUILD='cd test/probes && cc -O -o keylog keylog.m -framework AppKit -framework Foundation && cc -O -o fontenc fontenc.m -framework AppKit -framework Foundation && (cd hello && gnumake) && ls -R hello/Hello.app && echo BUILD-OK';;
   core|app) echo "guest-build: target '$TARGET' comes in a later milestone" >&2; exit 64;;
-  *) echo "usage: $0 [-vm VM] [-dir NAME] tools|core|app" >&2; exit 64;;
+  *) echo "usage: $0 [-vm VM] [-dir NAME] tools|probes|core|app" >&2; exit 64;;
 esac
 
 GD=/me/nexterm-$NAME

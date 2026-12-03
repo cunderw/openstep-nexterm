@@ -1,13 +1,19 @@
-# Claude Code: start, one short prompt, exit with Control-C twice. User's VM only.
-# The prompt marker U+276F is E2 9D AF in UTF-8.
-expect \xe2\x9d\xaf 300
-idle 3000 120
+# Claude Code: start, one short prompt, exit with Control-C twice. User's VM only. Run in /me.
+# In the home folder Claude Code shows the folder trust dialog on every start (it does not save
+# trust for the home folder), so accept it with Return first. The dialog also draws U+276F,
+# so wait for "shortcuts" (main screen footer) before typing.
+# U+23FA (E2 8F BA) marks the reply. Ink draws a space as CSI 1 C, so expect single words.
+expect folder 300
+idle 1500 60
+send \r
+expect shortcuts 120
+idle 2000 120
 send say hi
 sleep 1500
 send \r
-sleep 5000
-idle 8000 240
+expect \xe2\x8f\xba 900
+idle 5000 300
 send \x03
-sleep 1500
-send \x03
-exit 60
+sleep 2000
+send-alive \x03
+exit 30

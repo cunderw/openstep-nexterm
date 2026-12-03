@@ -1,0 +1,15 @@
+{
+    DYNAMIC_CODE_GEN = YES;
+    FILESTABLE = {
+        FRAMEWORKS = (AppKit.framework, Foundation.framework);
+        OTHER_LINKED = (hello.m);
+        OTHER_SOURCES = (Makefile);
+    };
+    LANGUAGE = English;
+    MAKEFILEDIR = "$(NEXT_ROOT)/NextDeveloper/Makefiles/pb_makefiles";
+    NEXTSTEP_BUILDTOOL = /bin/gnumake;
+    NEXTSTEP_INSTALLDIR = /LocalApps;
+    PROJECTNAME = Hello;
+    PROJECTTYPE = Application;
+    PROJECTVERSION = 2.8;
+}

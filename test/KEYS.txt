@@ -1,0 +1,95 @@
+NeXTerm M1.0: key events in OPENSTEP 4.2 (Intel) through QEMU
+================================================================
+
+Date: 2026-12-03. Build VM nexterm1 (overlay on openstep42-base.img), QEMU ps2-kbd.
+Probe: test/probes/keylog.m, started with tools/nxlaunch as user "me".
+Input: openstep-qemu-env "vm.py -vm nexterm1 key NAME" (QEMU HMP sendkey), one key each 0.35 s.
+The table gives the keyDown event (or the flagsChanged event when no keyDown came).
+"chars" is [event characters], "ign" is [event charactersIgnoringModifiers], both as UTF-16 hex.
+"flags" is [event modifierFlags]. Bit names: SHF 1<<17, CAPS 1<<16 (NSAlphaShiftKeyMask),
+CTL 1<<18, ALT 1<<19 (Alternate), CMD 1<<20, NUM 1<<21, HELP 1<<22, FN 1<<23.
+The low byte (0x80, 0x81, 0x82, 0xA0, 0xC0) is device-dependent. Mask it off.
+
+Trap: keyboard focus
+--------------------
+An app that nxlaunch starts draws its window as the key window (black title bar),
+but key events do not reach it. All 60 keys of the first pass went to another app.
+After one mouse click in the window (QMP absolute move and click), every key arrived.
+The GUI test tool must click in the NeXTerm window before it sends keys.
+
+Results
+-------
+QEMU key       code  flags       chars  ign    notes
+a              30    0x00000080  0061   0061
+shift-a        30    SHF CAPS    0041   0041   Shift also sets bit 16 (CAPS). Test SHF only.
+up             100   NUM FN      F700   F700   NSUpArrowFunctionKey
+down           101   NUM FN      F701   F701
+left           102   NUM FN      F702   F702
+right          103   NUM FN      F703   F703
+home           108   FN          F729   F729   NSHomeFunctionKey
+end            109   FN          F72B   F72B   NSEndFunctionKey
+pgup           106   FN          F72C   F72C   NSPageUpFunctionKey
+pgdn           107   FN          F72D   F72D   NSPageDownFunctionKey
+insert         104   FN          F727   F727   NSInsertFunctionKey
+delete         105   FN          F728   F728   NSDeleteFunctionKey (forward delete)
+f1             59    HELP        -      -      flagsChanged only. F1 is the Help modifier, not a key.
+f2..f12        60-68,87,88  FN   F705..F70F    F2 = F705 ... F12 = F70F (NSF2FunctionKey ...)
+esc            1     -           001B   001B
+ret            28    -           000D   000D
+tab            15    -           0009   0009
+backspace      14    -           007F   007F   Backspace gives DEL (0x7F)
+kp_enter       98    NUM         0003   0003   keypad Enter gives ETX (0x03), not CR
+kp_1, kp_8     79,72 NUM         0031,0038     keypad digits with NUM
+ctrl-a         30    CTL         0001   0061
+ctrl-c         46    CTL         0003   0063
+ctrl-d         32    CTL         0004   0064
+ctrl-z         44    CTL         001A   007A
+ctrl-spc       57    CTL         0000   0020   NUL
+ctrl-[         26    CTL         001B   005B
+ctrl-\         43    CTL         001C   005C
+ctrl-]         27    CTL         001D   005D
+ctrl-minus     12    CTL         001F   002D
+ctrl-6         7     CTL         0036   0036   no control character (xterm gives 0x1E)
+ctrl-2         3     CTL         0032   0032   no control character (xterm gives NUL)
+ctrl-/         53    CTL         002F   002F   no control character (xterm gives 0x1F)
+shift-up       100   SHF NUM FN  F700   F700
+ctrl-up        100   CTL NUM FN  F700   F700
+ctrl-left      102   CTL NUM FN  F702   F702
+shift-tab      15    SHF         0019   0019   BackTab arrives as 0x19 (EM), not as Tab plus Shift
+alt-f          33    CMD         0066   0066   QEMU "alt" (left Alt) is Command. Sent to performKeyEquivalent:
+alt-b, alt-x   48,45 CMD         0062,0078     the same
+alt-left       102   CMD NUM FN  F702   F702   performKeyEquivalent:
+alt-up         -     CMD         -      -      flagsChanged only. Command-Up did not reach the app.
+alt_r-f        33    ALT         0192   0066   QEMU "alt_r" (right Alt) is Alternate. chars is Unicode (f-hook)
+meta_l-f, meta_r-f, meta_l-c, meta_l-x   -  0066,0066,0063,0078   no modifier: the Windows keys do nothing
+shift-f1       -     SHF HELP    -      -      flagsChanged only
+ctrl-f1        -     CTL HELP    -      -      flagsChanged only
+menu           -     -           -      -      no event
+
+Facts for the key encoder
+-------------------------
+- Arrows, Home, End, Page Up, Page Down, Insert, Delete and F2-F12 arrive as the
+  OpenStep function-key characters U+F700-U+F8FF. Map them to xterm sequences.
+- F1 is the Help modifier. NeXTerm cannot get F1 as a key. Do not promise F1 to programs.
+- Control letters arrive already converted (chars 0x01-0x1A). Control with 2, 6 and / does not
+  convert. The encoder must make NUL, 0x1E and 0x1F from charactersIgnoringModifiers.
+- Shift-Tab arrives as 0x19. Send CSI Z.
+- Keypad Enter arrives as 0x03. Send CR (or SS3 M in keypad application mode).
+- Backspace arrives as 0x7F. Send 0x7F.
+- Alternate (right Alt) gives Unicode characters from the NeXT keymap (Alternate-f gives U+0192).
+  For "Alternate as Meta", use charactersIgnoringModifiers and send ESC plus that character.
+- Command (left Alt in QEMU) goes to performKeyEquivalent:. Keep Command for menu shortcuts.
+
+Which Mac key gives Alternate
+-----------------------------
+Measured: the QEMU key "alt_r" sets NSAlternateKeyMask. QEMU "alt" (left) sets NSCommandKeyMask.
+QEMU "meta_l" and "meta_r" set nothing.
+Derived, not measured: the user's VM runs "-display cocoa" (run-patched.sh) with no key options.
+QEMU's Cocoa front end maps the Mac left Option key to "alt", the Mac right Option key to "alt_r",
+and the Mac Command keys to "meta_l" and "meta_r". So:
+- Mac right Option  = OPENSTEP Alternate (Meta for NeXTerm).
+- Mac left Option   = OPENSTEP Command (menu shortcuts).
+- Mac Command       = nothing in the guest (QEMU uses it for its own shortcuts).
+A check by hand on the Mac keyboard would confirm the derived lines.
+
+Raw log: test/fixtures/local/keylog-raw.log (git-ignored; it holds no private data).

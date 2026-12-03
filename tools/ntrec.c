@@ -21,7 +21,9 @@
  *
  * Script verbs, one per line ('#' starts a comment line):
  *   sleep MS              wait MS milliseconds (output is still read)
- *   send TEXT             write TEXT; escapes \e \r \n \t \b \\ \xHH
+ *   send TEXT             write TEXT; escapes \e \r \n \t \b \s \\ \xHH
+ *                         (status 2 if the child has exited)
+ *   send-alive TEXT       as send, but skip it if the child has exited
  *   expect TEXT SECS      wait until TEXT is in the output after the last
  *                         match; on timeout ntrec stops with status 2
  *   idle MS SECS          wait until no output came for MS milliseconds;
@@ -466,11 +468,12 @@ int main(int argc, char **argv)
         if (strcmp(verb, "sleep") == 0) {
             logEv("sleep %s%ld", "", atol(arg));
             pumpFor(atol(arg));
-        } else if (strcmp(verb, "send") == 0) {
+        } else if (strcmp(verb, "send") == 0 || strcmp(verb, "send-alive") == 0) {
             char *t = malloc(strlen(arg) + 1);
             strcpy(t, arg);
             n = unescape(t);
-            if (childDone) { logEv("send after child exit (line %s%ld)", "", (long)i); status = 2; }
+            if (childDone && verb[4] == '-') logEv("send-alive skipped: child exited (line %s%ld)", "", (long)i);
+            else if (childDone) { logEv("send after child exit (line %s%ld)", "", (long)i); status = 2; }
             else sendBytes(t, n, "script");
             free(t);
         } else if (strcmp(verb, "expect") == 0 || strcmp(verb, "idle") == 0) {
