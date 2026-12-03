@@ -1,0 +1,213 @@
+/*
+ * NTSession.m: pty spawn (ntpty.c), and reads in the AppKit run loop.
+ *
+ * readInBackgroundAndNotify crashes on a pty (spike 3). So the session asks
+ * for waitForDataInBackgroundAndNotify, then reads the non-blocking master
+ * until EWOULDBLOCK, at most 64 KB for each notification.
+ * A read of -1 with EIO (or 0) means that the child has gone.
+ */
+#import "NTSession.h"
+#include <libc.h>
+#include <sys/time.h>
+#include <sys/wait.h>
+#include <pwd.h>
+#include <errno.h>
+#include <signal.h>
+#include <string.h>
+#include "ntpty.h"
+
+#define READ_CAP 65536
+
+extern char **environ;
+
+double NTNow(void)
+{
+    struct timeval tv;
+    gettimeofday(&tv, 0);
+    return tv.tv_sec + tv.tv_usec / 1e6;
+}
+
+/* Environment for the child: ours first, then the app's own without the ones we set. */
+static char **childEnv(struct passwd *pw, const char *shell)
+{
+    static const char *drop[] = { "TERM=", "TERMCAP=", "COLORTERM=", "TERM_PROGRAM=", "HOME=",
+        "USER=", "LOGNAME=", "SHELL=", "PATH=", "LINES=", "COLUMNS=", "NEXTERM_", 0 };
+    static char *env[256];
+    static char home[1100], user[300], logname[300], sh[1100];
+    char **e;
+    int n = 0, i, skip;
+
+    sprintf(home, "HOME=%.1000s", pw ? pw->pw_dir : "/");
+    sprintf(user, "USER=%.250s", pw ? pw->pw_name : "me");
+    sprintf(logname, "LOGNAME=%.250s", pw ? pw->pw_name : "me");
+    sprintf(sh, "SHELL=%.1000s", shell);
+    env[n++] = "TERM=xterm-256color";
+    env[n++] = "COLORTERM=truecolor";
+    env[n++] = "TERM_PROGRAM=NeXTerm";
+    env[n++] = home;
+    env[n++] = user;
+    env[n++] = logname;
+    env[n++] = sh;
+    env[n++] = "PATH=/usr/local/bin:/bin:/usr/bin:/usr/ucb:/usr/etc";
+    for (e = environ; *e && n < 250; e++) {
+        for (skip = 0, i = 0; drop[i]; i++)
+            if (strncmp(*e, drop[i], strlen(drop[i])) == 0) skip = 1;
+        if (!skip) env[n++] = *e;
+    }
+    env[n] = 0;
+    return env;
+}
+
+@interface NTSession (Private)
+- (void)flush;
+@end
+
+@implementation NTSession
+
+- (id)initWithCols:(int)c rows:(int)r client:(id)cl
+{
+    [super init];
+    term = nt_new(c, r);
+    master = -1;
+    client = cl;
+    pending = [[NSMutableData alloc] init];
+    if (!term) { [self release]; return nil; }
+    return self;
+}
+
+- (void)dealloc
+{
+    [self hangup];
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [handle release];
+    [pending release];
+    if (master >= 0) close(master);
+    nt_free(term);
+    [super dealloc];
+}
+
+- (BOOL)start:(NSString **)why
+{
+    struct passwd *pw = getpwuid(getuid());
+    static char shell[1024], argv0[1100];
+    const char *base;
+    char *argv[2];
+
+    strcpy(shell, (pw && pw->pw_shell && pw->pw_shell[0]) ? pw->pw_shell : "/bin/sh");
+    base = strrchr(shell, '/');
+    sprintf(argv0, "-%s", base ? base + 1 : shell);   /* a login shell */
+    argv[0] = argv0;
+    argv[1] = 0;
+    if (pw && pw->pw_dir) chdir(pw->pw_dir);
+    signal(SIGPIPE, SIG_IGN);
+    master = nt_pty_spawn(nt_rows(term), nt_cols(term), shell, argv, childEnv(pw, shell), &pid, 0);
+    if (master < 0) {
+        if (why) *why = @"No free pseudo-terminal (all 32 ptys are in use).";
+        return NO;
+    }
+    handle = [[NSFileHandle alloc] initWithFileDescriptor:master closeOnDealloc:NO];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(dataReady:)
+        name:NSFileHandleDataAvailableNotification object:handle];
+    [handle waitForDataInBackgroundAndNotify];
+    return YES;
+}
+
+- (nt_term *)term { return term; }
+- (BOOL)ended { return ended; }
+- (unsigned long)bytesIn { return bytesIn; }
+- (unsigned long)readCalls { return readCalls; }
+- (double)lastDataTime { return lastDataTime; }
+
+- (void)childGone
+{
+    if (ended) return;
+    ended = 1;
+    if (pid > 0) {
+        union wait st;
+        wait4(pid, &st, WNOHANG, 0);
+    }
+    [flushTimer invalidate];
+    flushTimer = nil;
+    [client sessionDidEnd:self];
+}
+
+- (void)sendReplies
+{
+    char buf[512];
+    int n;
+    while ((n = nt_reply(term, buf, sizeof(buf))) > 0) [self write:buf length:n];
+}
+
+- (void)dataReady:(NSNotification *)note
+{
+    static char buf[16384];
+    int r, total = 0;
+
+    if (ended) return;
+    for (;;) {
+        r = read(master, buf, sizeof(buf));
+        readCalls++;
+        if (r > 0) {
+            nt_feed(term, buf, r);
+            bytesIn += r;
+            total += r;
+            if (total >= READ_CAP) break;
+            continue;
+        }
+        if (r < 0 && errno == EWOULDBLOCK) break;
+        if (r < 0 && errno == EINTR) continue;
+        if (total > 0) [client sessionDidReceiveData:self];
+        [self childGone];
+        return;
+    }
+    if (total > 0) {
+        lastDataTime = NTNow();
+        [self sendReplies];
+        [client sessionDidReceiveData:self];
+    }
+    if (!ended) [handle waitForDataInBackgroundAndNotify];
+}
+
+- (void)flush
+{
+    int r;
+    while ([pending length] > 0) {
+        r = write(master, [pending bytes], [pending length]);
+        if (r > 0) {
+            char *p = [pending mutableBytes];
+            int left = [pending length] - r;
+            memmove(p, p + r, left);
+            [pending setLength:left];
+            continue;
+        }
+        if (r < 0 && errno == EINTR) continue;
+        break;   /* EWOULDBLOCK: try again on the timer */
+    }
+    if ([pending length] == 0) { [flushTimer invalidate]; flushTimer = nil; }
+    else if (!flushTimer)
+        flushTimer = [NSTimer scheduledTimerWithTimeInterval:0.01 target:self
+            selector:@selector(flushTick:) userInfo:nil repeats:YES];
+}
+
+- (void)flushTick:(NSTimer *)t { if (!ended) [self flush]; }
+
+- (void)write:(const char *)buf length:(int)n
+{
+    if (ended || master < 0 || n <= 0) return;
+    [pending appendBytes:buf length:n];
+    [self flush];
+}
+
+- (void)resizeCols:(int)c rows:(int)r
+{
+    if (c == nt_cols(term) && r == nt_rows(term)) return;
+    if (nt_resize(term, c, r) != 0) return;
+    if (master >= 0) nt_pty_resize(master, r, c);
+}
+
+- (void)hangup
+{
+    if (!ended && pid > 0) kill(pid, SIGHUP);
+}
+
+@end

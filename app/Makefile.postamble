@@ -1,0 +1,2 @@
+# Find the core sources (CORE_CFILES) in CORE_DIR.
+VPATH += $(CORE_DIR)

@@ -1,0 +1,9 @@
+# smoke: the login shell starts, one command runs, and the dump shows it.
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+send echo hello-""nexterm\r
+wait-text hello-nexterm 10
+wait-idle 500
+dump smoke.dump
+quit
