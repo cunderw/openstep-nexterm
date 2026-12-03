@@ -208,7 +208,7 @@ unsigned int nt_cursor_rgb(nt_term *t);
 
 /* ------------------------------------------------------------- scrollback */
 
-/* Lines kept above the main screen. Default 1000. 0 turns it off. */
+/* Lines kept above the main screen. Default 10,000. 0 turns it off. */
 int nt_set_history(nt_term *t, int lines);
 int nt_history_count(nt_term *t);
 /*

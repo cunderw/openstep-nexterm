@@ -11,6 +11,8 @@
 #define NT_TITLE_MAX    256
 #define NT_TITLE_STACK  10
 #define NT_REPLY_MAX    4096
+#define NT_HIST_DEFAULT 10000   /* scrollback lines of nt_new */
+#define NT_HIST_STEP    1000    /* the ring grows by this many lines when it is full */
 
 /* Parser states (VT500 state machine after Paul Williams). */
 enum {
@@ -98,9 +100,9 @@ struct nt_term {
     /* scrollback ring */
     nt_cell *hist;              /* hist_cap * hist_w cells */
     int *hist_len;              /* cells used per line */
-    int hist_cap, hist_w, hist_head, hist_count;
-    int hist_want;
-    unsigned char *hist_wrap;   /* one per slot: the line continues on the next (M2.1) */
+    int hist_cap, hist_w, hist_head, hist_count;   /* hist_cap: slots allocated now */
+    int hist_want;              /* the set length; the ring grows to it in NT_HIST_STEP steps */
+    unsigned char *hist_wrap;   /* one per slot: the line continues on the next line */
     unsigned long hist_pushed;  /* net lines into the scrollback (nt_history_pushed) */
 
     /* selection, in line space (ntselect.c) */
@@ -148,8 +150,9 @@ void nt__decaln(nt_term *t);
 
 /* ntscroll.c */
 int nt__hist_alloc(nt_term *t, int cap, int width);
-void nt__hist_push(nt_term *t, const nt_cell *cells, int n);
-int nt__hist_pop(nt_term *t, nt_cell *cells, int n);
+/* wrap: the line continues on the line after it. Pop gives the flag in *wrap (may be 0). */
+void nt__hist_push(nt_term *t, const nt_cell *cells, int n, int wrap);
+int nt__hist_pop(nt_term *t, nt_cell *cells, int n, int *wrap);
 void nt__hist_clear(nt_term *t);
 
 /* ntselect.c (ntscreen.c calls these) */

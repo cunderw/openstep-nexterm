@@ -72,3 +72,12 @@ pending-ed cursor
 alt-twice 0 ?1049h on the alternate screen: xterm (charproc.c, as Ghostty switchScreenMode
 alt-twice cursor follows it) saves the cursor in the alternate slot and clears the screen
   again on every set, as the core does. tmux ignores the second ?1049h.
+
+combine 3 Hangul LV syllable + trailing consonant T: the core composes the LVT
+  syllable (U+AC00 + U+11A8 is U+AC01, NFC). tmux 3.7c drops the T jamo and keeps U+AC00.
+combine 4 A mark with no precomposed form: the core drops it (nt_cell holds one code
+  point). tmux keeps the mark after the base.
+
+il-col 1 IL and DL inside the scroll region: VT510, xterm and the core move the
+il-col 3 cursor to column 0. tmux keeps the cursor column, so X and Y print at
+il-col cursor column 7.
