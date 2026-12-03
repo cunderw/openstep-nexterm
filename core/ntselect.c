@@ -72,7 +72,7 @@ static int cell_class(nt_term *t, int x, int line)
 }
 
 /* Step one cell left (dir < 0) or right inside a logical line. 0 at its end. */
-static int step(nt_term *t, int *x, int *line, int dir)
+static int step1(nt_term *t, int *x, int *line, int dir)
 {
     int n;
 
@@ -101,10 +101,37 @@ static int step(nt_term *t, int *x, int *line, int dir)
     return 0;
 }
 
+/* As step1, and pass over the cell that a wrapped wide character left (it is not text). */
+static int step(nt_term *t, int *x, int *line, int dir)
+{
+    const nt_cell *c;
+    int n;
+
+    if (!step1(t, x, line, dir))
+        return 0;
+    c = cells_of(t, *line, &n);
+    if (c && *x < n && nt__sel_edge_cell(t, *line, c, n, *x))
+        return step1(t, x, line, dir);
+    return 1;
+}
+
+/* Widen the ends so that both halves of a wide character at either end are inside. */
+static void widen(nt_term *t, int *x0, int l0, int *x1, int l1)
+{
+    const nt_cell *c;
+    int n;
+
+    c = cells_of(t, l0, &n);
+    if (*x0 > 0 && *x0 < n && c[*x0].width == 0 && c[*x0 - 1].width == 2)
+        (*x0)--;
+    c = cells_of(t, l1, &n);
+    if (*x1 >= 0 && *x1 + 1 < n && c[*x1].width == 2)
+        (*x1)++;
+}
+
 /* The unit at cell (x, line): its first and last cell. */
 static void unit_span(nt_term *t, int x, int line, int unit, int *x0, int *l0, int *x1, int *l1)
 {
-    const nt_cell *c;
     int n, k, cx, cl;
 
     *x0 = *x1 = x;
@@ -133,13 +160,7 @@ static void unit_span(nt_term *t, int x, int line, int unit, int *x0, int *l0, i
             *l1 = cl;
         }
     }
-    /* Both halves of a wide character at either end. */
-    c = cells_of(t, *l0, &n);
-    if (*x0 > 0 && *x0 < n && c[*x0].width == 0 && c[*x0 - 1].width == 2)
-        (*x0)--;
-    c = cells_of(t, *l1, &n);
-    if (*x1 >= 0 && *x1 + 1 < n && c[*x1].width == 2)
-        (*x1)++;
+    widen(t, x0, *l0, x1, *l1);
 }
 
 /* (x0, l0) comes before (x1, l1) in reading order. */
@@ -250,6 +271,8 @@ void nt_sel_set(nt_term *t, int x0, int line0, int x1, int line1)
 {
     int k;
 
+    clamp(t, &x0, &line0);
+    clamp(t, &x1, &line1);
     if (before(x1, line1, x0, line0)) {
         k = x0;
         x0 = x1;
@@ -258,8 +281,7 @@ void nt_sel_set(nt_term *t, int x0, int line0, int x1, int line1)
         line0 = line1;
         line1 = k;
     }
-    clamp(t, &x0, &line0);
-    clamp(t, &x1, &line1);
+    widen(t, &x0, line0, &x1, line1);
     t->sel_unit = NT_SEL_CHAR;
     t->sel_x0 = t->sel_ax0 = x0;
     t->sel_l0 = t->sel_al0 = line0;
@@ -314,7 +336,7 @@ int nt_sel_text(nt_term *t, char *buf, int size)
     sel_out o;
     const nt_cell *c;
     char u[8];
-    int line, n, x, xs, xe, blanks, wrapped;
+    int line, n, x, xs, xe, blanks, joins, keep;
 
     o.buf = buf;
     o.size = size;
@@ -327,13 +349,18 @@ int nt_sel_text(nt_term *t, char *buf, int size)
             xe = n - 1;     /* a scrollback line: only its first n cells are valid */
         if (xs > 0 && xs < n && c[xs].width == 0 && c[xs - 1].width == 2)
             xs--;           /* a start on the right half covers the character */
-        wrapped = line < t->sel_l1 && nt_line_wrapped(t, line);
+        joins = nt_line_wrapped(t, line);   /* the line goes on in line + 1 */
+        /* Blanks at the end of this part are text when the line goes on after them. */
+        keep = joins;
+        if (line == t->sel_l1)
+            for (x = xe + 1; x < n && !keep; x++)
+                keep = c[x].width != 0 && c[x].ch != 0 && c[x].ch != ' ';
         blanks = 0;
         for (x = xs; x <= xe; x++) {
             if (c[x].width == 0)
                 continue;   /* a right half: the left half gave the character */
             if (c[x].ch == 0 || c[x].ch == ' ') {
-                if (!(wrapped && nt__sel_edge_cell(t, line, c, n, x)))
+                if (!(joins && nt__sel_edge_cell(t, line, c, n, x)))
                     blanks++;
                 continue;
             }
@@ -341,13 +368,13 @@ int nt_sel_text(nt_term *t, char *buf, int size)
                 put(&o, " ", 1);
             put(&o, u, nt_utf8_encode(c[x].ch, u));
         }
-        /* Trailing blanks are cut at a line end; at a wrap they are text. */
-        if (wrapped) {
+        /* Trailing blanks of a line are cut; inside a line or at a wrap they are text. */
+        if (keep) {
             for (; blanks > 0; blanks--)
                 put(&o, " ", 1);
-        } else if (line < t->sel_l1) {
-            put(&o, "\n", 1);
         }
+        if (line < t->sel_l1 && !joins)
+            put(&o, "\n", 1);
     }
     if (size > 0)
         buf[o.len < size ? o.len : size - 1] = 0;

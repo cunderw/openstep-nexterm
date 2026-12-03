@@ -51,10 +51,25 @@ static void sel_wide(void)
     nt_sel_extend(t, 2, 0);
     text_is("sel end on left half", t, "ab\xe4\xb8\x80");
     /* A wide character that did not fit in the last column wrapped; the cell it left is not text. */
-    feed(t, "\033[2;1Hxxxxxxxxx\xe4\xb8\x80");
+    feed(t, "\033[2;1Hxxxxxxxxx\xe4\xb8\x80z");
     nt_sel_set(t, 0, 1, 1, 2);
     /* Naive: the left-over last cell gives a space ("xxxxxxxxx \xe4\xb8\x80"). */
     text_is("sel wide wrap edge", t, "xxxxxxxxx\xe4\xb8\x80");
+    /* Naive: WORD reads the left-over cell as a blank and stops there ("xxxxxxxxx"). */
+    nt_sel_start(t, 3, 1, NT_SEL_WORD);
+    text_is("sel word over the wrap edge", t, "xxxxxxxxx\xe4\xb8\x80z");
+    CHECK("sel word over the wrap edge ends", ends_are(t, 0, 1, 2, 2));
+    nt_sel_start(t, 0, 2, NT_SEL_WORD);
+    text_is("sel word over the wrap edge back", t, "xxxxxxxxx\xe4\xb8\x80z");
+    /* nt_sel_set ends on a wide character cover both halves in nt_sel_get and nt_sel_has.
+       Naive: the raw ends come back (2,0 .. 2,0), so the right half does not draw selected. */
+    nt_sel_set(t, 2, 0, 2, 0);
+    CHECK("sel set end on left half widens", ends_are(t, 2, 0, 3, 0) && nt_sel_has(t, 3, 0));
+    nt_sel_set(t, 3, 0, 4, 0);
+    CHECK("sel set start on right half widens", ends_are(t, 2, 0, 4, 0));
+    /* Two ends above the oldest line clamp onto one line. Naive: they come out inverted. */
+    nt_sel_set(t, 5, -50, 2, -40);
+    CHECK("sel set clamp keeps order", ends_are(t, 2, 0, 5, 0));
     nt_free(t);
 }
 
@@ -105,6 +120,54 @@ static void sel_blanks(void)
     n = nt_sel_text(t, buf, 4);
     CHECK("sel text short buffer", n == 5 && memcmp(buf, "ab\n", 4) == 0);
     nt_free(t);
+
+    /* Blanks at the end of the selection that do not trail the line stay.
+       Naive: every blank at the selection end is cut ("foo bar" 0..3 gives "foo"). */
+    t = nt_new(10, 3);
+    feed(t, "foo bar");
+    nt_sel_set(t, 0, 0, 3, 0);
+    text_is("sel end on an inner blank", t, "foo ");
+    nt_sel_set(t, 3, 0, 3, 0);
+    text_is("sel one inner blank", t, " ");
+    nt_sel_set(t, 0, 0, 8, 0);
+    text_is("sel end in trailing blanks", t, "foo bar");
+    nt_free(t);
+    /* The printed space in the last column of a wrapped row ends the selection. */
+    t = nt_new(10, 3);
+    feed(t, "xxxxxxfoo bar");
+    nt_sel_set(t, 6, 0, 9, 0);
+    text_is("sel end on a space at a wrap", t, "foo ");
+    nt_free(t);
+}
+
+/* Every delimiter ends a word and is a unit of its own; other symbols are word characters. */
+static void sel_delims(void)
+{
+    static const char delims[] = "\"'()[]{}<>|;,`";
+    nt_term *t = nt_new(20, 2);
+    char line[16], buf[32];
+    int i, bad = 0;
+
+    for (i = 0; delims[i]; i++) {
+        line[0] = 'a';
+        line[1] = 'b';
+        line[2] = delims[i];
+        memcpy(line + 3, "cd\r\n", 5);
+        feed(t, "\033[H\033[2J");
+        feed(t, line);
+        nt_sel_start(t, 0, 0, NT_SEL_WORD);
+        nt_sel_text(t, buf, sizeof(buf));
+        bad += strcmp(buf, "ab") != 0;
+        nt_sel_start(t, 2, 0, NT_SEL_WORD);
+        nt_sel_text(t, buf, sizeof(buf));
+        bad += buf[0] != delims[i] || buf[1] != 0;
+    }
+    feed(t, "\033[H\033[2Ja~b@c:d.e/f-g_h=i+j%k");
+    nt_sel_start(t, 0, 0, NT_SEL_WORD);
+    nt_sel_text(t, buf, sizeof(buf));
+    /* Naive: a short delimiter set (the word runs on), or a long one (":" or "." ends it). */
+    CHECK("sel all 14 delimiters", bad == 0 && strcmp(buf, "a~b@c:d.e/f-g_h=i+j%k") == 0);
+    nt_free(t);
 }
 
 /* WORD and LINE units. */
@@ -120,6 +183,7 @@ static void sel_units(void)
     /* Naive: the delimiter set lacks ';' and '(', so the word is "/usr/lib;(cd". */
     nt_sel_start(t, 13, 0, NT_SEL_WORD);
     text_is("sel word stops at ( and ;", t, "cd");
+    sel_delims();
     /* A URL that wraps. Naive: the word stops at the row end ("http://e.com/a/b"). */
     feed(t, "see http://e.com/a/b/c ok");
     nt_sel_start(t, 18, 1, NT_SEL_WORD);
