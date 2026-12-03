@@ -10,9 +10,6 @@
 #include <stdlib.h>
 #include "ntint.h"
 
-/* ntselect.c */
-int nt__sel_edge_cell(nt_term *t, int line, const nt_cell *c, int n, int x);
-
 #define FAR (1 << 30)   /* a column after the end of every line */
 
 typedef struct {

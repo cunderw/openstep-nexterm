@@ -155,6 +155,20 @@ static void find_wide_history(void)
     nt_free(t);
 }
 
+/* A hit across a wrap in the scrollback (the M2.1 wrap flag). */
+static void find_history_wrap(void)
+{
+    nt_term *t = nt_new(10, 3);
+
+    nt_set_history(t, 100);
+    feed(t, "abcdefghijneedle\r\n\r\n\r\n\r\n");
+    /* Naive: the scrollback has no wrap flag, so "jnee" across the wrap is missed. */
+    CHECK("find across a wrap in the scrollback", nt_history_count(t) == 3 &&
+          hit_at(t, "jnee", 0, 0, 0, 9, -3, 2, -2) &&
+          hit_at(t, "jnee", NT_FIND_BACK, 0, 0, 9, -3, 2, -2));
+    nt_free(t);
+}
+
 void unit_search(void)
 {
     find_order();
@@ -163,4 +177,5 @@ void unit_search(void)
     find_history();
     find_short_history();
     find_wide_history();
+    find_history_wrap();
 }

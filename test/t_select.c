@@ -392,6 +392,23 @@ static void sel_short_history(void)
     nt_free(t);
 }
 
+/* A wrapped line in the scrollback joins as on the screen (the M2.1 wrap flag). */
+static void sel_history_wrap(void)
+{
+    nt_term *t = nt_new(10, 3);
+
+    nt_set_history(t, 100);
+    feed(t, "abcdefghijneedle\r\n\r\n\r\n\r\n");
+    /* Naive: the scrollback has no wrap flag, so a "\n" splits the line ("abcdefghij\nneedle"). */
+    nt_sel_set(t, 0, -3, 5, -2);
+    text_is("sel history wrap joins", t, "abcdefghijneedle");
+    /* Naive: LINE in the scrollback takes one row only ("needle"). */
+    nt_sel_start(t, 2, -2, NT_SEL_LINE);
+    text_is("sel history wrap line", t, "abcdefghijneedle");
+    CHECK("sel history wrap line ends", nt_history_count(t) == 3 && ends_are(t, 0, -3, 9, -2));
+    nt_free(t);
+}
+
 void unit_select(void)
 {
     sel_wide();
@@ -403,4 +420,5 @@ void unit_select(void)
     sel_region();
     sel_resets();
     sel_short_history();
+    sel_history_wrap();
 }

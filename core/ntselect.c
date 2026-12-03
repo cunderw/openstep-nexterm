@@ -13,9 +13,6 @@
  */
 #include "ntint.h"
 
-/* ntsearch.c uses it too (no prototype in ntint.h: M2.2 does not own that file). */
-int nt__sel_edge_cell(nt_term *t, int line, const nt_cell *c, int n, int x);
-
 /* Cells of line L, or 0 with *n = 0. */
 static const nt_cell *cells_of(nt_term *t, int line, int *n)
 {
