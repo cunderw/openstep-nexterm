@@ -1,0 +1,6 @@
+# ?1049: save the cursor, clear the alternate screen; leaving restores the main screen and the cursor
+%size 10 4
+main1\r\nmain2\e[?1049h
+alt
+\e[?1049l
+X

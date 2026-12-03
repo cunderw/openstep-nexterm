@@ -1,0 +1,5 @@
+size 10x4 cursor 0,2 visible alt=0 modes=?7;?25
+row 0 | x二ab三四|
+row 1 |abcdefghi |
+row 2 |一        |
+row 3 |一一      |

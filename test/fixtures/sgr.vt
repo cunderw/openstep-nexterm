@@ -1,0 +1,4 @@
+# SGR: 16, 256 and truecolor (semicolon and colon forms), attributes on and off
+%size 12 3
+\e[1;31mA\e[0;4;38;5;200mB\e[48;2;1;2;3mC\e[0m\e[38:2::10:20:30mD\e[38:5:9mE
+\e[0;7;3;9;2mF\e[22;27;23;29;21mG\e[0;4:3mH\e[4:0mI\e[0;95;105mJ\e[mK

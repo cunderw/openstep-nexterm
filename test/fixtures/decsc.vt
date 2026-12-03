@@ -1,0 +1,3 @@
+# DECSC and DECRC save and restore the position and the pen
+%size 10 3
+\e[31m\e[2;3H\e7\e[0m\e[1;1Hab\e8cd\e[0m

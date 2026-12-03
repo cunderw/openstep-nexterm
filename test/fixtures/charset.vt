@@ -1,0 +1,4 @@
+# DEC special graphics in G0 and G1, SO and SI
+%size 10 3
+\e(0lqqk\r\nx  x\r\nmqqj\e(B
+q\x0e\e)0q\x0fq

@@ -1,0 +1,5 @@
+# Titles, the title stack, unknown sequences (never printed), CAN aborts a CSI
+%size 20 2
+\e]0;one\a\e[22;0t\e]2;two\e\\\e[23;0t
+\e[?999h\e]777;foo\a\eP1$r0m\e\\\e_apc\e\\\e^pm\e\\\eXsos\e\\ok
+\e[1;\x18X

@@ -1,0 +1,5 @@
+# Wide characters: a wide character at the last column wraps; overwriting a half clears the other half
+%size 10 4
+一二ab三四\r\n
+abcdefghi一\r\n
+一一\e[1;2Hx

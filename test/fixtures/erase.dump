@@ -1,0 +1,7 @@
+size 10x4 cursor 3,2 visible alt=0 modes=?7;?25
+row 0 |abcd      |
+row 1 |     fghij|
+row 2 |          |
+row 3 |ab        |
+attr 3 0-1 default
+attr 3 2-9 bg=4

@@ -1,0 +1,5 @@
+size 10x4 cursor 3,1 visible alt=0 modes=?7;?25
+row 0 |          |
+row 1 |c         |
+row 2 |d         |
+row 3 |          |

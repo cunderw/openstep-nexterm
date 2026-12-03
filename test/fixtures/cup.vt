@@ -1,0 +1,3 @@
+# CUP to the corners and out of range (vttest 1: cursor movements)
+%size 10 5
+\e[2J\e[1;1HA\e[1;10HB\e[5;1HC\e[5;10HD\e[3;5HE\e[99;99HF\e[0;0HG

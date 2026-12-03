@@ -1,0 +1,5 @@
+# Shrink cuts a full line (no reflow, as xterm)
+%size 10 4
+1\r\n2\r\n3\r\n4abcdefghi
+%resize 6 3
+%resize 12 5

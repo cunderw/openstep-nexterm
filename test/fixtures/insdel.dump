@@ -1,0 +1,6 @@
+size 10x5 cursor 0,0 visible alt=0 modes=?7;?25
+row 0 |abefghij  |
+row 1 |ab   fghij|
+row 2 |abXYcdefgh|
+row 3 |          |
+row 4 |          |

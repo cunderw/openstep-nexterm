@@ -1,0 +1,6 @@
+# The reply directive: CPR after a move, DA1
+%size 10 3
+\e[2;4H\e[6n
+%reply \e[2;4R
+\e[c
+%reply \e[?62;22c

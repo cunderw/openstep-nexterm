@@ -1,0 +1,9 @@
+# ICH, DCH, ECH, IRM, IL, DL (vttest 8: insert and delete)
+%size 10 5
+abcdefghij\r\n
+abcdefghij\r\n
+abcdefghij\r\n
+abcdefghij\r\n
+line5
+\e[1;3H\e[2@\e[2;3H\e[2P\e[3;3H\e[3X\e[4h\e[4;3HXY\e[4l\e[5;1H\e[1L
+\e[1;1H\e[1M

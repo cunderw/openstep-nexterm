@@ -1,0 +1,4 @@
+# EL 0/1/2 and ED 0 with a background colour (BCE)
+%size 10 4
+abcdefghij\r\nabcdefghij\r\nabcdefghij\r\nabcdefghij
+\e[1;5H\e[K\e[2;5H\e[1K\e[3;5H\e[2K\e[44m\e[4;3H\e[0J\e[0m

@@ -1,0 +1,5 @@
+# Shrink with the cursor on the last row (top line goes to the scrollback), then grow (it comes back)
+%size 10 4
+1\r\n2\r\n3\r\n4
+%resize 6 3
+%resize 12 5

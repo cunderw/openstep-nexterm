@@ -6,7 +6,8 @@
 #   -dir NAME  guest directory /me/nexterm-NAME (default: the base name of this repo or worktree)
 #   TARGET     tools  builds tools/ntrec and tools/nxlaunch
 #              probes builds the M1.0 probes in test/probes (keylog, fontenc, Hello.app)
-#              core   (M1.2) builds and runs test/run_tests
+#              core   builds test/run_tests from core/ with cc -Wall, runs it, and prints
+#                     its "PASS n FAIL m" line (BUILD-OK only when FAIL is 0)
 #              app    (M1.3) builds NeXTerm.app with app.make
 #
 # NEXTERM_QEMU_ENV names the openstep-qemu-env checkout (default: ../openstep-qemu-env next to the repo).
@@ -36,7 +37,8 @@ Q=${NEXTERM_QEMU_ENV:-$REPO/../openstep-qemu-env}
 case "$TARGET" in
   tools) BUILD='cd tools && cc -O -o ntrec ntrec.c ../app/ntpty.c -I../app && cc -O -o nxlaunch nxlaunch.c && chmod 755 ntrec nxlaunch && echo BUILD-OK';;
   probes) BUILD='cd test/probes && cc -O -o keylog keylog.m -framework AppKit -framework Foundation && cc -O -o fontenc fontenc.m -framework AppKit -framework Foundation && (cd hello && gnumake) && ls -R hello/Hello.app && echo BUILD-OK';;
-  core|app) echo "guest-build: target '$TARGET' comes in a later milestone" >&2; exit 64;;
+  core) BUILD='cc -Wall -O -Icore -o test/run_tests core/ntutf8.c core/ntwidth.c core/ntenc.c core/ntparse.c core/ntscreen.c core/ntscroll.c core/ntkeys.c core/ntreply.c core/ntdump.c test/run_tests.c && echo COMPILED && test/run_tests -f test/fixtures && echo BUILD-OK';;
+  app) echo "guest-build: target '$TARGET' comes in a later milestone" >&2; exit 64;;
   *) echo "usage: $0 [-vm VM] [-dir NAME] tools|probes|core|app" >&2; exit 64;;
 esac
 

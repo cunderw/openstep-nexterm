@@ -1,0 +1,24 @@
+# REFGAPS.txt: known differences between the core and tmux (the refcheck reference).
+#
+# Format: NAME KEY REASON. KEY is a row number, "cursor" or "*" (the whole fixture).
+# tools/refcheck.py reads the first two words of each line that does not start with
+# "#" or a space. A listed difference is a reference gap, not a core bug.
+# The core follows xterm (TERM=xterm-256color). tmux 3.7c differs in these places.
+
+pending-bs 0 BS during a pending wrap: xterm and the VT100 move to column cols-2; tmux moves to cols-1.
+
+tabs 1 tmux capture-pane prints one HT for a tab span, and refcheck expands it with
+  the default stops (every 8 columns). Row 1 uses stops set with TBC and HTS, so
+  the capture cannot show them. Row 0 (default stops) matches.
+
+charset 0 tmux keeps DEC special graphics as ASCII letters with a charset flag, and
+charset 1 capture-pane prints the letters (lqqk). The core stores the Unicode box
+charset 2 characters that the letters stand for.
+
+rep 0 REP: xterm repeats the last character through its print path, so the
+rep 1 repetition wraps, and a second REP repeats again. tmux cuts REP at the right
+rep cursor margin and ignores a second REP. ncurses (nano) uses REP only inside a line.
+
+resize-cut 3 The core cuts a line when the width shrinks (plan: no reflow, as xterm).
+resize-cut cursor tmux keeps the cells past the narrower width and shows them again
+  when the pane grows, and it keeps the pending wrap.
