@@ -14,8 +14,10 @@
  *     (then Foo.app/Foo is run).
  *     -u USER     desktop user (default: me)
  *     -o LOG      stdout+stderr of the program (default: /dev/null)
- *     -p PIDFILE  write the program pid to PIDFILE
- *     -f          foreground: do not detach, wait and return exit status
+ *     -p PIDFILE  write the program pid to PIDFILE (written to PIDFILE.tmp,
+ *                 then renamed, so a reader never sees a partial file)
+ *     -f          foreground: do not detach, wait and return exit status.
+ *                 nxlaunch removes PIDFILE when the program ends.
  *   nxlaunch -k PIDFILE [-t SECS]
  *     send SIGTERM to the pid in PIDFILE, wait up to SECS (default 5)
  *     then SIGKILL. Prints "stopped PID" or "killed PID".
@@ -115,6 +117,25 @@ static int becomeUser(struct passwd *pw)
     return 0;
 }
 
+/* Write pid to path atomically: PATH.tmp, then rename. Runs as root. */
+static int writePidfile(const char *path, int pid)
+{
+    char tmp[1100];
+    FILE *f;
+
+    sprintf(tmp, "%.1000s.tmp", path);
+    unlink(tmp);
+    f = fopen(tmp, "w");
+    if (f == NULL) { perror(tmp); return -1; }
+    fprintf(f, "%d\n", pid);
+    if (fclose(f) != 0 || rename(tmp, path) < 0) {
+        perror(path);
+        unlink(tmp);
+        return -1;
+    }
+    return 0;
+}
+
 static int killFromPidfile(const char *path, int secs)
 {
     FILE *f = fopen(path, "r");
@@ -154,7 +175,7 @@ static void usage(void)
 int main(int argc, char **argv)
 {
     const char *user = "me", *log = "/dev/null", *pidfile = NULL, *killfile = NULL;
-    int fg = 0, secs = 5, i = 1, ws, fd, child;
+    int fg = 0, secs = 5, i = 1, ws, fd, child = 0;
     struct passwd *pw;
     static char prog[1024];
 
@@ -195,34 +216,58 @@ int main(int argc, char **argv)
     if (ws <= 0) { fprintf(stderr, "nxlaunch: %s has no desktop login\n", user); return 1; }
 
     if (pidfile) unlink(pidfile);
+    fflush(stdout);
+    fflush(stderr);
     if (!fg) {
         /* Leave the caller's process group and tty, so the agent cannot kill us. */
-        if (fork() != 0) {
-            /* Parent: give the grandchild time to write the pidfile. */
-            for (i = 0; pidfile && i < 50 && access(pidfile, 0) < 0; i++) usleep(100000);
-            if (pidfile) {
+        child = fork();
+        if (child < 0) { perror("nxlaunch: fork"); return 1; }
+        if (child > 0) {
+            /* Parent: the first child exits at once, with status 1 if its fork failed. */
+            union wait st;
+            int pid = 0;
+            while (wait4(child, &st, 0, NULL) < 0 && errno == EINTR) ;
+            if (!WIFEXITED(st) || st.w_retcode != 0) return 1;
+            if (pidfile == NULL) { printf("launched (Workspace %d)\n", ws); return 0; }
+            /* Give the grandchild time to write the pidfile. */
+            for (i = 0; i < 50 && access(pidfile, 0) < 0; i++) usleep(100000);
+            {
                 FILE *f = fopen(pidfile, "r");
-                int pid = 0;
                 if (f) { fscanf(f, "%d", &pid); fclose(f); }
-                printf("launched %d (Workspace %d)\n", pid, ws);
-            } else {
-                printf("launched (Workspace %d)\n", ws);
             }
+            if (pid <= 0) {
+                fprintf(stderr, "nxlaunch: no pid in %s: the program did not start\n", pidfile);
+                return 1;
+            }
+            printf("launched %d (Workspace %d)\n", pid, ws);
             return 0;
         }
         setpgrp(0, getpid());     /* OPENSTEP libc has no setsid() */
         fd = open("/dev/tty", O_RDWR);
         if (fd >= 0) { ioctl(fd, TIOCNOTTY, 0); close(fd); }
-        if (fork() != 0) _exit(0);
+        child = fork();
+        if (child < 0) { perror("nxlaunch: fork"); _exit(1); }
+        if (child > 0) _exit(0);
     }
 
-    if (pidfile) {
-        FILE *f;
-        unlink(pidfile);
-        f = fopen(pidfile, "w");
-        if (f) { fprintf(f, "%d\n", getpid()); fclose(f); }
-    }
     if (joinSession(ws) < 0) _exit(1);
+    if (fg) {
+        /* The parent stays root, writes the program pid and waits. */
+        child = fork();
+        if (child < 0) { perror("nxlaunch: fork"); return 1; }
+        if (child > 0) {
+            union wait st;
+            if (pidfile && writePidfile(pidfile, child) < 0) {
+                kill(child, SIGTERM);
+                return 1;
+            }
+            while (wait4(child, &st, 0, NULL) < 0 && errno == EINTR) ;
+            if (pidfile) unlink(pidfile);
+            return WIFEXITED(st) ? st.w_retcode : 128 + st.w_termsig;
+        }
+    } else if (pidfile && writePidfile(pidfile, getpid()) < 0) {
+        _exit(1);
+    }
     if (becomeUser(pw) < 0) _exit(1);
 
     fd = open("/dev/null", O_RDONLY);
@@ -235,20 +280,6 @@ int main(int argc, char **argv)
     signal(SIGHUP, SIG_DFL);
     signal(SIGTERM, SIG_DFL);
 
-    if (fg) {
-        child = fork();
-        if (child == 0) {
-            argv[i] = prog;
-            execve(prog, argv + i, env);
-            perror(prog);
-            _exit(127);
-        } else if (child > 0) {
-            union wait st;
-            while (wait4(child, &st, 0, NULL) < 0 && errno == EINTR) ;
-            return WIFEXITED(st) ? st.w_retcode : 128 + st.w_termsig;
-        }
-        return 1;
-    }
     argv[i] = prog;
     execve(prog, argv + i, env);
     perror(prog);
