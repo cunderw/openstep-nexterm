@@ -2,6 +2,7 @@
  * NTTestHook.m: see NTTestHook.h for the verbs and files.
  */
 #import "NTTestHook.h"
+#import <AppKit/dpsclient.h>
 #include <libc.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -150,6 +151,7 @@ static const struct { const char *name; int key; } keyNames[] = {
 - (void)stopLater
 {
     [timer invalidate];
+    [timer release];
     timer = nil;
     [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0.3];
 }
@@ -201,7 +203,7 @@ static const struct { const char *name; int key; } keyNames[] = {
     NTTermView *v = [wc view];
     char buf[1024];
     sprintf(buf, "core %s\nbytes %lu\nreads %lu\nframes %lu\nscroll_copies %lu\n"
-            "draw_ms_total %.1f\ndraw_ms_max %.1f\nlast_wait_ms %.0f\n",
+            "draw_client_ms_total %.1f\ndraw_client_ms_max %.1f\nlast_wait_ms %.0f\n",
             NT_VERSION, [s bytesIn], [s readCalls], [v frames], [v copyFrames],
             [v drawTotalMs], [v drawMaxMs], lastWaitMs);
     {
@@ -247,7 +249,9 @@ static const struct { const char *name; int key; } keyNames[] = {
     verbBuf[n] = 0;
     verb = verbBuf;
     rest = line + n;
-    while (*rest == ' ') rest++;
+    /* send and paste keep the spaces after the one that ends the verb */
+    if (strcmp(verb, "send") == 0 || strcmp(verb, "paste") == 0) { if (*rest == ' ') rest++; }
+    else while (*rest == ' ') rest++;
     verbStart = NTNow();
 
     if (strcmp(verb, "send") == 0) {
@@ -335,7 +339,10 @@ static const struct { const char *name; int key; } keyNames[] = {
     if (finished) return;
     if (state == W_TEXT) {
         if ([self screenHas:waitText]) {
-            lastWaitMs = (now - verbStart) * 1000.0;
+            /* the time until the window server has drawn it, not only the core */
+            [[wc view] drawFrameNow];
+            PSWait();
+            lastWaitMs = (NTNow() - verbStart) * 1000.0;
             sprintf(msg, "wait-text found after %.0f ms", lastWaitMs);
             [self log:msg];
             state = W_NONE;
@@ -370,6 +377,7 @@ static const struct { const char *name; int key; } keyNames[] = {
         [self log:"hook.quit seen"];
         if (!finished) [self fail:"stopped by hook.quit before the verbs ended"];
         [timer invalidate];
+        [timer release];
         timer = nil;
         [NSApp terminate:nil];
         return;
@@ -385,8 +393,8 @@ static const struct { const char *name; int key; } keyNames[] = {
     sprintf(buf, "pid %d\nwindow %d %d %d %d\nscreen %d %d\n", getpid(), (int)f.origin.x,
             (int)f.origin.y, (int)f.size.width, (int)f.size.height, (int)s.size.width, (int)s.size.height);
     [self fileNamed:"hook.ready" text:buf];
-    timer = [NSTimer scheduledTimerWithTimeInterval:TICK target:self selector:@selector(tick:)
-        userInfo:nil repeats:YES];
+    timer = [[NSTimer scheduledTimerWithTimeInterval:TICK target:self selector:@selector(tick:)
+        userInfo:nil repeats:YES] retain];
     if (nlines < 0) { [self fail:"cannot read the command file"]; return; }
     if (getenv("NEXTERM_TEST_PROBE")) {
         state = W_PROBE;

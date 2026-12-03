@@ -127,6 +127,7 @@ static char **childEnv(struct passwd *pw, const char *shell)
         wait4(pid, &st, WNOHANG, 0);
     }
     [flushTimer invalidate];
+    [flushTimer release];
     flushTimer = nil;
     [client sessionDidEnd:self];
 }
@@ -183,10 +184,10 @@ static char **childEnv(struct passwd *pw, const char *shell)
         if (r < 0 && errno == EINTR) continue;
         break;   /* EWOULDBLOCK: try again on the timer */
     }
-    if ([pending length] == 0) { [flushTimer invalidate]; flushTimer = nil; }
-    else if (!flushTimer)
-        flushTimer = [NSTimer scheduledTimerWithTimeInterval:0.01 target:self
-            selector:@selector(flushTick:) userInfo:nil repeats:YES];
+    if ([pending length] == 0) { [flushTimer invalidate]; [flushTimer release]; flushTimer = nil; }
+    else if (!flushTimer)   /* retained: we invalidate it later through this pointer */
+        flushTimer = [[NSTimer scheduledTimerWithTimeInterval:0.01 target:self
+            selector:@selector(flushTick:) userInfo:nil repeats:YES] retain];
 }
 
 - (void)flushTick:(NSTimer *)t { if (!ended) [self flush]; }

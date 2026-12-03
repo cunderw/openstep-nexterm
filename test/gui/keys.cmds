@@ -1,0 +1,23 @@
+# keys: real keys through QEMU (keys.keys): history arrows, Control-C, and an Alternate (Meta) word move.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send echo first-""cmd\r
+wait-text first-cmd 10
+send clear\r
+wait-idle 800
+# keys.keys: up up Return runs the echo again from the history
+wait-text first-cmd 60
+wait-idle 500
+send clear\r
+wait-idle 800
+# keys.keys: sleep 60, Control-C, then echo after-""int
+wait-text after-int 20
+wait-idle 500
+send clear\r
+wait-idle 800
+# keys.keys: "echo abc def", Alternate-b (word left), "X", Return
+wait-text abc Xdef 30
+wait-idle 500
+dump keys.dump
+quit

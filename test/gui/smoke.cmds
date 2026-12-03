@@ -1,6 +1,6 @@
 # smoke: the login shell starts, one command runs, and the dump shows it.
 wait-idle 1500
-send PS1='$ '; clear\r
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
 send echo hello-""nexterm\r
 wait-text hello-nexterm 10

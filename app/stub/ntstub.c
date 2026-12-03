@@ -780,7 +780,6 @@ int nt_to_nextstep(unsigned int cp)
     if (cp < 0x80) return (int)cp;
     switch (cp) {
     case 0x00A9: return 0xA0;
-    case 0x00E9: return 0xD6;
     case 0x00B5: return 0x9D;
     case 0x00DF: return 0xFB;
     }

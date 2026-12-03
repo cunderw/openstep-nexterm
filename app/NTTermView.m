@@ -64,8 +64,9 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     for (i = 0; i < advLen; i++) adv[i] = cw;
     altIsMeta = YES;
     [self allocateGState];
-    blinkTimer = [NSTimer scheduledTimerWithTimeInterval:0.5 target:self
-        selector:@selector(blinkTick:) userInfo:nil repeats:YES];
+    /* Timers that we invalidate later through a pointer are retained. */
+    blinkTimer = [[NSTimer scheduledTimerWithTimeInterval:0.5 target:self
+        selector:@selector(blinkTick:) userInfo:nil repeats:YES] retain];
     return self;
 }
 
@@ -73,7 +74,9 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 {
     int i;
     [blinkTimer invalidate];
+    [blinkTimer release];
     [frameTimer invalidate];
+    [frameTimer release];
     for (i = 0; i < 4; i++) [fonts[i] release];
     free(adv);
     [super dealloc];
@@ -211,12 +214,13 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     double t0 = NTNow(), dt;
 
     [frameTimer invalidate];
+    [frameTimer release];
     frameTimer = nil;
     if (nt_mode(t, NT_MODE_SYNC)) {
         if (syncStart == 0) syncStart = t0;
         if (t0 - syncStart < SYNC_HOLD) {
-            frameTimer = [NSTimer scheduledTimerWithTimeInterval:SYNC_HOLD - (t0 - syncStart) + 0.001
-                target:self selector:@selector(frameTick:) userInfo:nil repeats:NO];
+            frameTimer = [[NSTimer scheduledTimerWithTimeInterval:SYNC_HOLD - (t0 - syncStart) + 0.001
+                target:self selector:@selector(frameTick:) userInfo:nil repeats:NO] retain];
             return;
         }
     }
@@ -246,6 +250,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 
 - (void)frameTick:(NSTimer *)tm
 {
+    [frameTimer release];
     frameTimer = nil;
     [self drawFrameNow];
 }
@@ -253,8 +258,8 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (void)scheduleFrame
 {
     if (!frameTimer)
-        frameTimer = [NSTimer scheduledTimerWithTimeInterval:FRAME_DELAY target:self
-            selector:@selector(frameTick:) userInfo:nil repeats:NO];
+        frameTimer = [[NSTimer scheduledTimerWithTimeInterval:FRAME_DELAY target:self
+            selector:@selector(frameTick:) userInfo:nil repeats:NO] retain];
 }
 
 /* Draw the cursor row again (focus or blink change). Pending output goes first,

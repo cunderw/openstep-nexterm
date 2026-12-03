@@ -75,7 +75,9 @@ int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
             ioctl(slave, TIOCSETP, &sg);
         }
         if (ioctl(slave, TIOCLGET, &local) == 0) {
-            local |= LPASS8;
+            /* 8-bit input and output in cooked mode (UTF-8): LPASS8 alone leaves
+               output at 7 bits ("stty everything" shows -pass8out). */
+            local |= LPASS8 | LPASS8OUT;
             ioctl(slave, TIOCLSET, &local);
         }
         nt_pty_resize(slave, rows, cols);
