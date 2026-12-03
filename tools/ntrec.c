@@ -17,7 +17,9 @@
  *         OSC 10/11/12, window size 14t/18t, XTGETTCAP, DECRQSS).
  *         CPR (CSI 6n) gets no answer: ntrec does not track the cursor.
  *     -w  seconds to wait for the child after the script ends (default 10)
- *     -m  hard limit for the whole run in seconds (default 600)
+ *     -m  hard limit for the whole run in seconds (default 600). Every wait
+ *         and every blocked write stops at the limit; ntrec then logs
+ *         "limit", stops the child (up to 5 s more) and exits with status 2.
  *
  * Script verbs, one per line ('#' starts a comment line):
  *   sleep MS              wait MS milliseconds (output is still read)
@@ -63,6 +65,10 @@ static char *obuf;
 static long olen, ocap, omark;
 static long lastOutMs;
 
+/* The -m deadline in ms since t0. limitHit is set when a wait or write stops at it. */
+static long deadlineMs;
+static int limitHit;
+
 static long nowMs(void)
 {
     struct timeval t;
@@ -78,13 +84,27 @@ static void logEv(const char *fmt, const char *a, long n)
     fflush(logf);
 }
 
+/* Return end, or the -m deadline if that comes first. */
+static long clampEnd(long end)
+{
+    if (end > deadlineMs) end = deadlineMs;
+    return end;
+}
+
+/* True once the -m deadline has passed. */
+static int overLimit(void)
+{
+    if (nowMs() >= deadlineMs) limitHit = 1;
+    return limitHit;
+}
+
 static void sendBytes(const char *s, int n, const char *why)
 {
     int off = 0, k;
     while (off < n) {
         k = write(master, s + off, n - off);
         if (k < 0) {
-            if (errno == EWOULDBLOCK || errno == EINTR) { usleep(10000); continue; }
+            if ((errno == EWOULDBLOCK || errno == EINTR) && !overLimit()) { usleep(10000); continue; }
             logEv("write error (%s) %ld", why, (long)errno);
             return;
         }
@@ -275,7 +295,9 @@ static int pump(long ms)
             addOut(buf, k);
             lastOutMs = nowMs();
             fprintf(timf, "%ld %d\n", lastOutMs, k);
+            fflush(timf);
             scan((unsigned char *)buf, k);
+            if (overLimit()) return 0;  /* a child that never stops writing */
             continue;
         }
         if (k < 0 && (errno == EWOULDBLOCK || errno == EAGAIN)) return 0;
@@ -288,7 +310,7 @@ static int pump(long ms)
 
 static int pumpFor(long ms)
 {
-    long end = nowMs() + ms;
+    long end = clampEnd(nowMs() + ms);
     while (nowMs() < end) {
         if (pump(end - nowMs() > 100 ? 100 : end - nowMs()) < 0) return -1;
     }
@@ -455,6 +477,7 @@ int main(int argc, char **argv)
 
     signal(SIGPIPE, SIG_IGN);
     gettimeofday(&t0, NULL);
+    deadlineMs = maxSecs * 1000L;
     master = nt_pty_spawn(rows, cols, argv[prog], argv + prog, env, &childPid, line);
     if (master < 0) { fprintf(stderr, "ntrec: no free pty\n"); return 1; }
     fprintf(logf, "start %s pid %d tty %s size %dx%d term %s answer %d\n",
@@ -464,7 +487,7 @@ int main(int argc, char **argv)
     for (i = 0; i < nlines && status == 0; i++) {
         char *verb = lines[i], *arg = strchr(verb, ' ');
         if (arg) *arg++ = 0; else arg = "";
-        if (nowMs() > maxSecs * 1000L) { logEv("limit %s %ld s reached", "-m", (long)maxSecs); status = 2; break; }
+        if (overLimit()) break;
         if (strcmp(verb, "sleep") == 0) {
             logEv("sleep %s%ld", "", atol(arg));
             pumpFor(atol(arg));
@@ -482,7 +505,7 @@ int main(int argc, char **argv)
             if (sp == NULL) { logEv("bad line %s%ld", verb, (long)i); status = 1; break; }
             *sp = 0;
             secs = atol(sp + 1);
-            end = nowMs() + secs * 1000L;
+            end = clampEnd(nowMs() + secs * 1000L);
             if (verb[0] == 'e') {
                 n = unescape(arg);
                 while ((at = findText(arg, n)) < 0 && nowMs() < end && !childDone) pump(100);
@@ -512,7 +535,7 @@ int main(int argc, char **argv)
             sprintf(line, "%dx%d", cols, rows);
             logEv("resize %s", line, 0L);
         } else if (strcmp(verb, "exit") == 0) {
-            long end = nowMs() + atol(arg) * 1000L;
+            long end = clampEnd(nowMs() + atol(arg) * 1000L);
             while (!childDone && nowMs() < end) pump(100);
             if (childDone) logEv("exit ok (line %s%ld)", "", (long)i);
             else {
@@ -525,9 +548,15 @@ int main(int argc, char **argv)
             status = 1;
         }
     }
-    if (status == 0) {
-        long end = nowMs() + waitSecs * 1000L;
+    if (status == 0 && !overLimit()) {
+        long end = clampEnd(nowMs() + waitSecs * 1000L);
         while (!childDone && nowMs() < end) pump(100);
+        if (!childDone) overLimit();
+    }
+    /* A wait that timed out at the deadline also counts as the limit. */
+    if (limitHit || (status == 2 && overLimit())) {
+        logEv("limit %s %ld s reached", "-m", (long)maxSecs);
+        status = 2;
     }
     finish(status);
     return status;
