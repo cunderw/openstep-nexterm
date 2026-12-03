@@ -256,6 +256,73 @@ static void mouse_checks(void)
     IS(M(t, P, 0, 10, 4, 0), "\033[<0;11;5M");
     end("mouse: a report larger than size gives nothing (catches a cut sequence)");
     nt_free(t);
+
+    /* Choice 1: ?9 sends no modifiers (xterm X10 mode). */
+    begin();
+    t = term("\033[?9h");
+    IS(M(t, P, 0, 0, 0, NT_MOD_SHIFT | NT_MOD_CTRL), "\033[M !!");
+    end("?9: no modifier bits (catches modifiers in an X10 press)");
+    nt_free(t);
+
+    /* Choice 2: when several modes are set, the one that reports the most wins. */
+    begin();
+    t = term("\033[?9h\033[?1000h");
+    IS(M(t, P, 0, 9, 4, 0), "\033[M *%");
+    IS(M(t, R, 0, 9, 4, 0), "\033[M#*%");
+    end("?9 + ?1000: the release is sent (catches ?9 that hides the ?1000 release)");
+    nt_free(t);
+
+    begin();
+    t = term("\033[?1000h\033[?1002h");
+    IS(M(t, P, 0, 5, 5, 0), "\033[M &&");
+    IS(M(t, D, 0, 5, 6, 0), "\033[M@&'");
+    IS(M(t, R, 0, 5, 6, 0), "\033[M#&'");
+    end("?1000 + ?1002: the drag is sent (catches ?1000 that hides the ?1002 drag)");
+    nt_free(t);
+
+    /* Choice 3: x and y are clamped to the screen. */
+    begin();
+    t = nt_new(80, 24);
+    feed(t, "\033[?1000h");
+    IS(M(t, P, 0, -5, -5, 0), "\033[M !!");
+    IS(M(t, P, 0, 500, 500, 0), "\033[M p8");
+    IS(M(t, P, 0, 79, 23, 0), "\033[M p8");
+    end("clamp: (-5,-5) is the first cell, (500,500) the last (catches a missing clamp)");
+    nt_free(t);
+
+    /* Choice 4: a button outside 0..2 gives nothing (no wheel in v1). */
+    begin();
+    t = term("\033[?1000h");
+    NONE(M(t, P, 3, 1, 1, 0));
+    NONE(M(t, P, -1, 1, 1, 0));
+    NONE(M(t, R, 3, 1, 1, 0));
+    IS(M(t, P, 2, 1, 1, 0), "\033[M\"\"\"");
+    end("button 3 and -1 give nothing (catches a report with button 3 or a negative button)");
+    nt_free(t);
+
+    /* Choice 6: ?1005 reaches 2015 columns (value 2047); above that gives nothing. */
+    begin();
+    t = nt_new(2100, 2);
+    feed(t, "\033[?1000h\033[?1005h");
+    IS(M(t, P, 0, 2013, 0, 0), "\033[M \337\276!");
+    IS(M(t, P, 0, 2014, 0, 0), "\033[M \337\277!");
+    NONE(M(t, P, 0, 2015, 0, 0));
+    NONE(M(t, P, 0, 2099, 1, 0));
+    end("?1005: column 2015 is the last (bytes DF BF), 2016 gives nothing (catches a wrong limit)");
+    nt_free(t);
+
+    /* A drag needs a button down (xterm ?1002): t->mouse_btn. */
+    begin();
+    t = term("\033[?1002h");
+    NONE(M(t, D, 0, 5, 6, 0));
+    IS(M(t, P, 0, 5, 5, 0), "\033[M &&");
+    IS(M(t, D, 0, 5, 6, 0), "\033[M@&'");
+    IS(M(t, R, 0, 5, 6, 0), "\033[M#&'");
+    NONE(M(t, D, 0, 6, 6, 0));
+    IS(M(t, P, 2, 7, 7, 0), "\033[M\"((");
+    IS(M(t, D, 2, 8, 7, 0), "\033[MB)(");
+    end("drag: no report with no button down or after a release (catches a drag without a press)");
+    nt_free(t);
 }
 
 static void paste_checks(void)
@@ -293,6 +360,14 @@ static void paste_checks(void)
     PASTE("a\033[201~b\033[200~c", "\033[200~a[201~b[200~c\033[201~");
     end("paste: an ESC[201~ in the text does not end the paste early");
     feed(t, "\033[?2004l");
+
+    /* Choice 5: a buffer that is too small gives nothing, not a cut paste. */
+    begin();
+    n = nt_paste(t, "a\nb", 3, out, 2);
+    truth(n == 0, "paste into size 2");
+    n = nt_paste(t, "a\nb", 3, out, 3);
+    truth(n == 3 && memcmp(out, "a\rb", 3) == 0, "paste into size 3");
+    end("paste: a buffer that is too small gives nothing (catches a cut paste)");
 
     /* 64 KB under ?2004 into a buffer of exactly len + 12 (ASan guards the end). */
     len = 65536;

@@ -3,7 +3,8 @@
  *
  * Mouse modes: ?1002 and ?1003 report press, drag and release; ?1000 press and
  * release; ?9 presses only. When several are set, the one that reports the most
- * wins. ?9 sends no modifiers (as xterm's X10 mode).
+ * wins. ?9 sends no modifiers (as xterm's X10 mode). A drag needs a button down
+ * (t->mouse_btn, set by a press, cleared by a release), as in xterm.
  */
 #include "ntint.h"
 
@@ -77,7 +78,7 @@ int nt_mouse(nt_term *t, int event, int button, int x, int y, int mods, char *bu
             return 0;
         break;
     case NT_MOUSE_DRAG:
-        if (!drag || (x == t->mouse_x && y == t->mouse_y))
+        if (!drag || t->mouse_btn < 0 || (x == t->mouse_x && y == t->mouse_y))
             return 0;
         break;
     default:
