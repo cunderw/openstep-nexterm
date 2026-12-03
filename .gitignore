@@ -18,3 +18,6 @@ test/probes/keylog
 test/probes/fontenc
 test/probes/hello/obj-*/
 test/probes/hello/derived_src/
+*.raw
+*.raw.log
+*.raw.timing
