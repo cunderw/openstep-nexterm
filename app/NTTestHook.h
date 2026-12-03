@@ -18,6 +18,14 @@
  *
  * Verbs: send TEXT, key NAME [MODS], wait-idle MS, wait-text TEXT SECS, resize COLS ROWS,
  * paste TEXT, dump PATH, stats PATH, quit. TEXT takes C escapes (\r \n \t \e \\ \xHH \NNN).
+ * Close tests:
+ *   expect-pending   fail unless the session holds bytes that the pty input queue did not take
+ *   close            close the window as the close box does. The app then stays up (test mode
+ *                    only) and the hook lets go of the window controller, so it can be freed.
+ *                    After close, only pause, wait-gone, expect-closed and quit are allowed.
+ *   wait-gone SECS   wait until the shell process of the closed window is gone (kill 0 gives ESRCH)
+ *   expect-closed    fail unless the master fd of the closed window is closed
+ *   pause SECS       wait SECS
  * A wait that reaches its deadline FAILS the test. mouse, newtab and split fail as
  * "not in this build" (M2, M3).
  */
@@ -26,7 +34,8 @@
 
 @interface NTTestHook : NSObject
 {
-    NTWindowController *wc;
+    NTWindowController *wc;      /* retained; nil after the close verb */
+    int closedByVerb, gonePid, closedFd;
     char **lines;
     int nlines, pc, state, finished;
     char path[1024], dir[1024];
@@ -38,4 +47,6 @@
 - (void)begin;
 - (void)sessionData;
 - (void)sessionEnded;
+/* YES after the close verb: the app must not quit when its last window closes. */
+- (BOOL)keepsAppAlive;
 @end

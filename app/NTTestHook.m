@@ -9,6 +9,8 @@
 #include <string.h>
 #include <errno.h>
 #include <ctype.h>
+#include <signal.h>
+#include <fcntl.h>
 
 @interface NTTestHook (Private)
 - (void)check;
@@ -16,7 +18,7 @@
 - (void)fail:(const char *)reason;
 @end
 
-enum { W_NONE, W_PROBE, W_IDLE, W_TEXT };
+enum { W_NONE, W_PROBE, W_IDLE, W_TEXT, W_GONE, W_PAUSE };
 
 #define PROBE_SECS 120.0
 #define TICK 0.02
@@ -72,7 +74,7 @@ static const struct { const char *name; int key; } keyNames[] = {
     int cap = 64;
 
     [super init];
-    wc = c;
+    wc = [c retain];
     strncpy(path, file, sizeof(path) - 1);
     if (d && d[0]) strncpy(dir, d, sizeof(dir) - 1);
     else {
@@ -124,8 +126,11 @@ static const struct { const char *name; int key; } keyNames[] = {
 - (char *)dumpText
 {
     nt_term *t = [[wc session] term];
-    int n = nt_dump(t, 0, 0) + 1;
-    char *buf = (char *)malloc(n);
+    int n;
+    char *buf;
+    if (!t) return strcpy((char *)malloc(32), "(the window is closed)\n");
+    n = nt_dump(t, 0, 0) + 1;
+    buf = (char *)malloc(n);
     nt_dump(t, buf, n);
     return buf;
 }
@@ -254,7 +259,47 @@ static const struct { const char *name; int key; } keyNames[] = {
     else while (*rest == ' ') rest++;
     verbStart = NTNow();
 
-    if (strcmp(verb, "send") == 0) {
+    if (!wc && strcmp(verb, "pause") != 0 && strcmp(verb, "wait-gone") != 0 &&
+        strcmp(verb, "expect-closed") != 0 && strcmp(verb, "quit") != 0) {
+        [self fail:"the window is closed: only pause, wait-gone, expect-closed and quit are allowed"];
+        return NO;
+    }
+    if (strcmp(verb, "expect-pending") == 0) {
+        unsigned int p = [[wc session] pendingBytes];
+        if (p == 0) { [self fail:"no pending bytes: the pty input queue is not full"]; return NO; }
+        sprintf(msg, "pending %u bytes", p);
+        [self log:msg];
+    } else if (strcmp(verb, "close") == 0) {
+        gonePid = [[wc session] pid];
+        closedFd = [[wc session] masterFd];
+        closedByVerb = 1;
+        sprintf(msg, "close: shell pid %d, master fd %d", gonePid, closedFd);
+        [self log:msg];
+        [[wc window] performClose:nil];
+        if ([[wc window] isVisible]) { [self fail:"the window did not close"]; return NO; }
+        [wc release];   /* the app delegate frees the controller when this event ends */
+        wc = nil;
+    } else if (strcmp(verb, "wait-gone") == 0) {
+        double secs = atof(rest);
+        if (secs <= 0 || gonePid <= 0) { [self fail:"wait-gone needs SECS and a close before it"]; return NO; }
+        deadline = verbStart + secs;
+        state = W_GONE;
+        [self check];
+    } else if (strcmp(verb, "expect-closed") == 0) {
+        if (!closedByVerb || closedFd < 0) { [self fail:"expect-closed needs a close before it"]; return NO; }
+        if (fcntl(closedFd, F_GETFD, 0) != -1 || errno != EBADF) {
+            sprintf(msg, "master fd %d of the closed window is still open", closedFd);
+            [self fail:msg];
+            return NO;
+        }
+        sprintf(msg, "master fd %d is closed", closedFd);
+        [self log:msg];
+    } else if (strcmp(verb, "pause") == 0) {
+        double secs = atof(rest);
+        if (secs <= 0) { [self fail:"pause needs SECS > 0"]; return NO; }
+        deadline = verbStart + secs;
+        state = W_PAUSE;
+    } else if (strcmp(verb, "send") == 0) {
         char *s = strcpy((char *)malloc(strlen(rest) + 1), rest);
         n = unescape(s);
         [[wc session] write:s length:n];
@@ -363,6 +408,19 @@ static const struct { const char *name; int key; } keyNames[] = {
                     idleSecs * 1000, now - verbStart);
             [self fail:msg];
         }
+    } else if (state == W_GONE) {
+        if (kill(gonePid, 0) < 0 && errno == ESRCH) {
+            sprintf(msg, "wait-gone: pid %d gone after %.0f ms", gonePid, (now - verbStart) * 1000.0);
+            [self log:msg];
+            state = W_NONE;
+            [self step];
+        } else if (now > deadline) {
+            sprintf(msg, "wait-gone timeout: shell pid %d still in the process table after %.1f s",
+                    gonePid, now - verbStart);
+            [self fail:msg];
+        }
+    } else if (state == W_PAUSE) {
+        if (now >= deadline) { state = W_NONE; [self step]; }
     } else if (state == W_PROBE && now > deadline) {
         [self fail:"probe key timeout: no key reached the view"];
     }
@@ -427,5 +485,7 @@ static const struct { const char *name; int key; } keyNames[] = {
 {
     if (!finished) [self fail:"the shell exited before the verbs ended"];
 }
+
+- (BOOL)keepsAppAlive { return closedByVerb != 0; }
 
 @end

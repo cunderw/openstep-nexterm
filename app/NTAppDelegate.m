@@ -66,7 +66,7 @@
 {
     [[wc retain] autorelease];
     [controllers removeObject:wc];
-    if ([controllers count] == 0)
+    if ([controllers count] == 0 && ![hook keepsAppAlive])
         [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0.5];
 }
 

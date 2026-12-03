@@ -1,0 +1,17 @@
+# closeign: as closehup, but the shell and sleep ignore SIGHUP. Only the close of the master fd
+# ends the shell: bash reads EOF after sleep 20 exits. Run it with -keys test/gui/closeign.keys.
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+send trap '' HUP; sleep 20\r
+wait-idle 1000
+dump closeign.dump
+# 2400 bytes: more than the pty input queue holds (TTYHOG 1024)
+send #fill-01-abcdefghijklmnopqrstuvwxyz0123\r#fill-02-abcdefghijklmnopqrstuvwxyz0123\r#fill-03-abcdefghijklmnopqrstuvwxyz0123\r#fill-04-abcdefghijklmnopqrstuvwxyz0123\r#fill-05-abcdefghijklmnopqrstuvwxyz0123\r#fill-06-abcdefghijklmnopqrstuvwxyz0123\r#fill-07-abcdefghijklmnopqrstuvwxyz0123\r#fill-08-abcdefghijklmnopqrstuvwxyz0123\r#fill-09-abcdefghijklmnopqrstuvwxyz0123\r#fill-10-abcdefghijklmnopqrstuvwxyz0123\r#fill-11-abcdefghijklmnopqrstuvwxyz0123\r#fill-12-abcdefghijklmnopqrstuvwxyz0123\r#fill-13-abcdefghijklmnopqrstuvwxyz0123\r#fill-14-abcdefghijklmnopqrstuvwxyz0123\r#fill-15-abcdefghijklmnopqrstuvwxyz0123\r#fill-16-abcdefghijklmnopqrstuvwxyz0123\r#fill-17-abcdefghijklmnopqrstuvwxyz0123\r#fill-18-abcdefghijklmnopqrstuvwxyz0123\r#fill-19-abcdefghijklmnopqrstuvwxyz0123\r#fill-20-abcdefghijklmnopqrstuvwxyz0123\r
+send #fill-21-abcdefghijklmnopqrstuvwxyz0123\r#fill-22-abcdefghijklmnopqrstuvwxyz0123\r#fill-23-abcdefghijklmnopqrstuvwxyz0123\r#fill-24-abcdefghijklmnopqrstuvwxyz0123\r#fill-25-abcdefghijklmnopqrstuvwxyz0123\r#fill-26-abcdefghijklmnopqrstuvwxyz0123\r#fill-27-abcdefghijklmnopqrstuvwxyz0123\r#fill-28-abcdefghijklmnopqrstuvwxyz0123\r#fill-29-abcdefghijklmnopqrstuvwxyz0123\r#fill-30-abcdefghijklmnopqrstuvwxyz0123\r#fill-31-abcdefghijklmnopqrstuvwxyz0123\r#fill-32-abcdefghijklmnopqrstuvwxyz0123\r#fill-33-abcdefghijklmnopqrstuvwxyz0123\r#fill-34-abcdefghijklmnopqrstuvwxyz0123\r#fill-35-abcdefghijklmnopqrstuvwxyz0123\r#fill-36-abcdefghijklmnopqrstuvwxyz0123\r#fill-37-abcdefghijklmnopqrstuvwxyz0123\r#fill-38-abcdefghijklmnopqrstuvwxyz0123\r#fill-39-abcdefghijklmnopqrstuvwxyz0123\r#fill-40-abcdefghijklmnopqrstuvwxyz0123\r
+send #fill-41-abcdefghijklmnopqrstuvwxyz0123\r#fill-42-abcdefghijklmnopqrstuvwxyz0123\r#fill-43-abcdefghijklmnopqrstuvwxyz0123\r#fill-44-abcdefghijklmnopqrstuvwxyz0123\r#fill-45-abcdefghijklmnopqrstuvwxyz0123\r#fill-46-abcdefghijklmnopqrstuvwxyz0123\r#fill-47-abcdefghijklmnopqrstuvwxyz0123\r#fill-48-abcdefghijklmnopqrstuvwxyz0123\r#fill-49-abcdefghijklmnopqrstuvwxyz0123\r#fill-50-abcdefghijklmnopqrstuvwxyz0123\r#fill-51-abcdefghijklmnopqrstuvwxyz0123\r#fill-52-abcdefghijklmnopqrstuvwxyz0123\r#fill-53-abcdefghijklmnopqrstuvwxyz0123\r#fill-54-abcdefghijklmnopqrstuvwxyz0123\r#fill-55-abcdefghijklmnopqrstuvwxyz0123\r#fill-56-abcdefghijklmnopqrstuvwxyz0123\r#fill-57-abcdefghijklmnopqrstuvwxyz0123\r#fill-58-abcdefghijklmnopqrstuvwxyz0123\r#fill-59-abcdefghijklmnopqrstuvwxyz0123\r#fill-60-abcdefghijklmnopqrstuvwxyz0123\r
+expect-pending
+close
+wait-gone 45
+expect-closed
+pause 2

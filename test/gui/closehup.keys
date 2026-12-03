@@ -1,0 +1,4 @@
+# Keys for closehup.cmds: after the hook passes (the window is closed, the app stays up in test mode),
+# check that no child of the app is a zombie.
+wait-log PASS (running 60
+check-children

@@ -14,6 +14,8 @@
 #                  drag X1 Y1 X2 Y2     press the left button at X1,Y1, move to X2,Y2, release
 #                                       (screen pixels, top-left origin; the window frame is in hook.ready)
 #                  pause SECS
+#                  check-children       save "ps -axl" to OUT/ps.txt and fail when a child of the app
+#                                       is a zombie (STAT Z, <defunct> or <exiting>)
 #   -timeout S   deadline for the hook result (default 300)
 #   -out DIR     local folder for logs and dumps (default test/gui/out/TEST)
 #
@@ -27,7 +29,9 @@
 # nexterm-spike/m10/tools.tar with vm/import -vm VM), /etc/termcap with xterm-256color
 # (m10/termcap.user), and /usr/local/bin/bash as the login shell of "me"
 # (niutil -createprop . /users/me shell /usr/local/bin/bash).
-# A non-empty app.log (the app's stderr) fails the test.
+# A non-empty app.log (the app's stderr) fails the test. So does a new FREED or objc line in
+# /usr/adm/messages (the runtime logs a message to a freed object there), and a command file
+# with no checked dump.
 #
 # NEXTERM_QEMU_ENV names the openstep-qemu-env checkout (default: ../openstep-qemu-env next to the repo).
 set -u
@@ -134,6 +138,8 @@ stop_app() {
 g "if [ ! -d $T ]; then mkdir $T; fi; chmod 777 $T; rm -f $T/hook.* $T/*.dump $T/*.stats $T/app.log $T/app.pid; [ -x $APP/NeXTerm ] && [ -x $NXL ] && echo HAVE-APP" > "$OUT/precheck.txt"
 grep -q "HAVE-APP" "$OUT/precheck.txt" || { cat "$OUT/precheck.txt"; echo "GUITEST-FAIL $TEST: app or nxlaunch missing in $VM:$GD (build first)"; exit 1; }
 g put "$CMDS" "$T/test.cmds" >/dev/null
+syslog_count() { g 'egrep -c "FREED|objc" /usr/adm/messages' | tr -dc '0-9'; }
+SYSLOG0=$(syslog_count)
 g "chmod 666 $T/test.cmds; NEXTERM_TEST=$T/test.cmds NEXTERM_TEST_DIR=$T NEXTERM_TEST_PROBE=1 $NXL -u me -o $T/app.log -p $T/app.pid $APP" > "$OUT/launch.txt"
 say "launched in $VM: $(tr '\n' ' ' < "$OUT/launch.txt")"
 
@@ -186,6 +192,15 @@ if [ -z "$FAILWHY" ] && [ -n "$KEYS" ]; then
       key) vmpy key $arg;;
       drag) set -- $arg; qmp "$SW" "$SH" "$1" "$2" drag "$3" "$4" >/dev/null;;
       pause) wait1 "$arg";;
+      check-children)
+        APID=$(g "cat $T/app.pid" | tr -dc '0-9')
+        g "ps -axl" > "$OUT/ps.txt"
+        awk -v p="$APID" 'NR == 1 || $4 == p' "$OUT/ps.txt" > "$OUT/ps-children.txt"
+        say "keys: children of app pid $APID: $(($(wc -l < "$OUT/ps-children.txt") - 1))"
+        if [ -z "$APID" ]; then fail "keys: check-children: no app.pid"; break; fi
+        if awk 'NR > 1 && ($11 ~ /Z/ || /<defunct>|<exiting>/)' "$OUT/ps-children.txt" | grep . ; then
+          fail "keys: check-children: a zombie child of the app (see $OUT/ps-children.txt)"; break
+        fi;;
       *) fail "keys: unknown action '$act'"; break;;
     esac
     say "keys: $line"
@@ -212,6 +227,16 @@ stop_app
 for f in hook.log hook.result hook.probe hook.fail.dump app.log; do
   g get "$T/$f" "$OUT/$f" >/dev/null 2>&1
 done
+
+SYSLOG1=$(syslog_count)
+if [ -n "$SYSLOG0" ] && [ -n "$SYSLOG1" ] && [ "$SYSLOG1" -gt "$SYSLOG0" ]; then
+  g "egrep 'FREED|objc' /usr/adm/messages | tail -$((SYSLOG1 - SYSLOG0))" > "$OUT/syslog-new.txt"
+  say "new FREED/objc lines in /usr/adm/messages:"; cat "$OUT/syslog-new.txt"
+  [ -n "$FAILWHY" ] || fail "the runtime logged a FREED/objc line ($SYSLOG0 before, $SYSLOG1 after)"
+elif [ -z "$SYSLOG0" ] || [ -z "$SYSLOG1" ]; then
+  [ -n "$FAILWHY" ] || fail "cannot count FREED/objc lines in /usr/adm/messages"
+fi
+say "syslog FREED/objc lines: $SYSLOG0 before, $SYSLOG1 after"
 
 if [ -s "$OUT/app.log" ]; then
   say "app.log (the app's stderr):"; head -20 "$OUT/app.log"
@@ -241,6 +266,10 @@ fi
 if [ -n "$FAILWHY" ]; then
   [ -f "$OUT/hook.fail.dump" ] && { say "screen at the failure:"; head -30 "$OUT/hook.fail.dump"; }
   echo "GUITEST-FAIL $TEST: $FAILWHY"
+  exit 1
+fi
+if [ "$CHECKED" -eq 0 ]; then
+  echo "GUITEST-FAIL $TEST: no dump checked (a test needs at least one dump verb with an expected file); logs in $OUT"
   exit 1
 fi
 if [ "$UNCHECKED" -gt 0 ]; then

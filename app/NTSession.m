@@ -114,6 +114,9 @@ static char **childEnv(struct passwd *pw, const char *shell)
 
 - (nt_term *)term { return term; }
 - (BOOL)ended { return ended; }
+- (int)pid { return pid; }
+- (int)masterFd { return master; }
+- (unsigned int)pendingBytes { return [pending length]; }
 - (unsigned long)bytesIn { return bytesIn; }
 - (unsigned long)readCalls { return readCalls; }
 - (double)lastDataTime { return lastDataTime; }

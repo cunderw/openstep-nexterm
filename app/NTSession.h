@@ -32,6 +32,9 @@
 - (void)resizeCols:(int)c rows:(int)r;
 - (void)hangup;
 - (BOOL)ended;
+- (int)pid;
+- (int)masterFd;
+- (unsigned int)pendingBytes;   /* bytes waiting for room in the pty input queue */
 - (unsigned long)bytesIn;
 - (unsigned long)readCalls;
 - (double)lastDataTime;
