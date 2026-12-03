@@ -479,7 +479,7 @@ int main(int argc, char **argv)
     gettimeofday(&t0, NULL);
     deadlineMs = maxSecs * 1000L;
     master = nt_pty_spawn(rows, cols, argv[prog], argv + prog, env, &childPid, line);
-    if (master < 0) { fprintf(stderr, "ntrec: no free pty\n"); return 1; }
+    if (master < 0) { fprintf(stderr, "ntrec: %s\n", master == NT_PTY_NOFORK ? "fork failed" : "no free pty"); return 1; }
     fprintf(logf, "start %s pid %d tty %s size %dx%d term %s answer %d\n",
             argv[prog], childPid, line, cols, rows, term, answer);
     fflush(logf);

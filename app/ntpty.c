@@ -5,7 +5,9 @@
  *   int nt_pty_spawn(rows, cols, path, argv, envp, &pid, slavename)
  *     Opens the first free /dev/pty[p-z][0-f] master (non-blocking),
  *     forks, makes the slave the child's controlling tty, sets the window
- *     size, dup2s it to 0/1/2 and execs path. Returns the master fd or -1.
+ *     size, dup2s it to 0/1/2 and execs path. Returns the master fd,
+ *     NT_PTY_NOPTY (-1) when no pty is free, or NT_PTY_NOFORK (-2) when fork
+ *     fails (errno is kept).
  *   int nt_pty_resize(master, rows, cols)   TIOCSWINSZ on the master.
  */
 #include <libc.h>
@@ -43,7 +45,7 @@ int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
             if (master >= 0) break;
         }
     }
-    if (master < 0) return -1;
+    if (master < 0) return NT_PTY_NOPTY;
     strcpy(spath, mpath);
     spath[5] = 't';
     if (slaveName) strcpy(slaveName, spath);
@@ -53,7 +55,7 @@ int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
     nt_pty_resize(master, rows, cols);
 
     pid = fork();
-    if (pid < 0) { close(master); return -1; }
+    if (pid < 0) { int e = errno; close(master); errno = e; return NT_PTY_NOFORK; }
     if (pid == 0) {
         int fd, slave, grp, i, local;
         struct sgttyb sg;
@@ -75,7 +77,9 @@ int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
             ioctl(slave, TIOCSETP, &sg);
         }
         if (ioctl(slave, TIOCLGET, &local) == 0) {
-            local |= LPASS8;
+            /* 8-bit input and output in cooked mode (UTF-8): LPASS8 alone leaves
+               output at 7 bits ("stty everything" shows -pass8out). */
+            local |= LPASS8 | LPASS8OUT;
             ioctl(slave, TIOCLSET, &local);
         }
         nt_pty_resize(slave, rows, cols);

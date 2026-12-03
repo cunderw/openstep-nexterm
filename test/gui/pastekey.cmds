@@ -1,0 +1,21 @@
+# pastekey: the paste verb with ?2004 set (markers, no ESC from the text) and the key verb (up, Control-C), under cat -v.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send printf '\\e[?2004h'; cat -v\r
+wait-idle 1000
+paste hello\eworld\n
+wait-text ^[[200~helloworld 10
+# let cat write its line first: the tty echo and cat's output share the screen
+wait-idle 1000
+key up
+key return
+wait-text ^[[201~^[[A 10
+wait-idle 500
+key c ctrl
+wait-idle 1000
+send printf '\\e[?2004l'; echo after-""keys\r
+wait-text after-keys 10
+wait-idle 500
+dump pastekey.dump
+quit

@@ -1,0 +1,505 @@
+/*
+ * NTTestHook.m: see NTTestHook.h for the verbs and files.
+ */
+#import "NTTestHook.h"
+#import <AppKit/dpsclient.h>
+#include <libc.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <ctype.h>
+#include <signal.h>
+#include <sys/wait.h>
+#include <fcntl.h>
+
+@interface NTTestHook (Private)
+- (void)check;
+- (void)step;
+- (void)fail:(const char *)reason;
+@end
+
+enum { W_NONE, W_PROBE, W_IDLE, W_TEXT, W_GONE, W_PAUSE };
+
+#define PROBE_SECS 120.0
+#define TICK 0.02
+
+/* Decode C escapes in place. Returns the length. */
+static int unescape(char *s)
+{
+    char *o = s, *p = s;
+    while (*p) {
+        if (*p != '\\' || !p[1]) { *o++ = *p++; continue; }
+        p++;
+        switch (*p) {
+        case 'r': *o++ = '\r'; p++; break;
+        case 'n': *o++ = '\n'; p++; break;
+        case 't': *o++ = '\t'; p++; break;
+        case 'e': *o++ = 27; p++; break;
+        case 'a': *o++ = 7; p++; break;
+        case 'b': *o++ = 8; p++; break;
+        case 'x': {
+            int v = 0, i;
+            p++;
+            for (i = 0; i < 2 && isxdigit(*p); i++, p++)
+                v = v * 16 + (isdigit(*p) ? *p - '0' : (tolower(*p) - 'a' + 10));
+            *o++ = (char)v;
+            break;
+        }
+        default:
+            if (*p >= '0' && *p <= '7') {
+                int v = 0, i;
+                for (i = 0; i < 3 && *p >= '0' && *p <= '7'; i++, p++) v = v * 8 + (*p - '0');
+                *o++ = (char)v;
+            } else *o++ = *p++;
+        }
+    }
+    *o = 0;
+    return o - s;
+}
+
+static const struct { const char *name; int key; } keyNames[] = {
+    { "up", NT_KEY_UP }, { "down", NT_KEY_DOWN }, { "right", NT_KEY_RIGHT }, { "left", NT_KEY_LEFT },
+    { "home", NT_KEY_HOME }, { "end", NT_KEY_END }, { "pgup", NT_KEY_PGUP }, { "pgdn", NT_KEY_PGDN },
+    { "insert", NT_KEY_INSERT }, { "delete", NT_KEY_DELETE }, { "backspace", NT_KEY_BACKSPACE },
+    { "tab", NT_KEY_TAB }, { "backtab", NT_KEY_BACKTAB }, { "return", NT_KEY_RETURN },
+    { "enter", NT_KEY_KP_ENTER }, { "escape", NT_KEY_ESCAPE }, { 0, 0 } };
+
+@implementation NTTestHook
+
+- (id)initWithFile:(const char *)file controller:(NTWindowController *)c
+{
+    FILE *f;
+    char buf[4096], *e;
+    const char *d = getenv("NEXTERM_TEST_DIR");
+    int cap = 64;
+
+    [super init];
+    wc = [c retain];
+    strncpy(path, file, sizeof(path) - 1);
+    if (d && d[0]) strncpy(dir, d, sizeof(dir) - 1);
+    else {
+        strncpy(dir, file, sizeof(dir) - 1);
+        e = strrchr(dir, '/');
+        if (e) *e = 0; else strcpy(dir, ".");
+    }
+    lines = (char **)malloc(sizeof(char *) * cap);
+    f = fopen(path, "r");
+    if (f) {
+        while (fgets(buf, sizeof(buf), f)) {
+            e = buf + strlen(buf);
+            while (e > buf && (e[-1] == '\n' || e[-1] == '\r')) *--e = 0;
+            if (nlines == cap) { cap *= 2; lines = (char **)realloc(lines, sizeof(char *) * cap); }
+            lines[nlines++] = strcpy((char *)malloc(strlen(buf) + 1), buf);
+        }
+        fclose(f);
+    } else nlines = -1;
+    t0 = NTNow();
+    return self;
+}
+
+- (void)fileNamed:(const char *)name text:(const char *)text
+{
+    char p[1100], tmp[1100];
+    FILE *f;
+    sprintf(p, "%s/%s", dir, name);
+    sprintf(tmp, "%s.tmp", p);
+    f = fopen(tmp, "w");
+    if (!f) return;
+    fputs(text, f);
+    fclose(f);
+    chmod(tmp, 0666);
+    rename(tmp, p);
+}
+
+- (void)log:(const char *)what
+{
+    char p[1100];
+    FILE *f;
+    sprintf(p, "%s/hook.log", dir);
+    f = fopen(p, "a");
+    if (!f) return;
+    fprintf(f, "%8.3f %s\n", NTNow() - t0, what);
+    fclose(f);
+    chmod(p, 0666);
+}
+
+- (char *)dumpText
+{
+    nt_term *t = [[wc session] term];
+    int n;
+    char *buf;
+    if (!t) return strcpy((char *)malloc(32), "(the window is closed)\n");
+    n = nt_dump(t, 0, 0) + 1;
+    buf = (char *)malloc(n);
+    nt_dump(t, buf, n);
+    return buf;
+}
+
+- (int)writeDump:(const char *)p
+{
+    char *buf = [self dumpText];
+    FILE *f = fopen(p, "w");
+    if (!f) { free(buf); return -1; }
+    fputs(buf, f);
+    fclose(f);
+    chmod(p, 0666);
+    free(buf);
+    return 0;
+}
+
+- (void)absPath:(const char *)p into:(char *)res
+{
+    if (p[0] == '/') strcpy(res, p);
+    else sprintf(res, "%s/%s", dir, p);
+}
+
+- (void)stopLater
+{
+    [timer invalidate];
+    [timer release];
+    timer = nil;
+    [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0.3];
+}
+
+- (void)fail:(const char *)reason
+{
+    char msg[1500], p[1100];
+    if (finished) return;
+    finished = 1;
+    sprintf(msg, "FAIL line %d: %.600s: %.700s\n", pc, pc > 0 && pc <= nlines ? lines[pc - 1] : "", reason);
+    [self log:msg];
+    sprintf(p, "%s/hook.fail.dump", dir);
+    [self writeDump:p];
+    [self fileNamed:"hook.result" text:msg];
+    fprintf(stderr, "nexterm test: %s", msg);
+    [self stopLater];
+}
+
+- (void)pass:(BOOL)quit
+{
+    if (finished) return;
+    finished = 1;
+    [self log:quit ? "PASS (quit)" : "PASS (running until hook.quit)"];
+    [self fileNamed:"hook.result" text:"PASS\n"];
+    if (quit) [self stopLater];
+}
+
+- (BOOL)screenHas:(const char *)text
+{
+    nt_term *t = [[wc session] term];
+    char row[4 * 1024 + 8];
+    int y, x, n;
+    for (y = 0; y < nt_rows(t); y++) {
+        const nt_cell *r = nt_row(t, y);
+        for (n = 0, x = 0; x < nt_cols(t) && n < (int)sizeof(row) - 5; x++) {
+            if (r[x].width == 0) continue;
+            if (r[x].ch == 0) row[n++] = ' ';
+            else n += nt_utf8_encode(r[x].ch, row + n);
+        }
+        row[n] = 0;
+        if (strstr(row, text)) return YES;
+    }
+    return NO;
+}
+
+- (void)writeStats:(const char *)p
+{
+    NTSession *s = [wc session];
+    NTTermView *v = [wc view];
+    char buf[1024];
+    sprintf(buf, "core %s\nbytes %lu\nreads %lu\nframes %lu\nscroll_copies %lu\n"
+            "draw_client_ms_total %.1f\ndraw_client_ms_max %.1f\nlast_wait_ms %.0f\n",
+            NT_VERSION, [s bytesIn], [s readCalls], [v frames], [v copyFrames],
+            [v drawTotalMs], [v drawMaxMs], lastWaitMs);
+    {
+        FILE *f = fopen(p, "w");
+        if (f) { fputs(buf, f); fclose(f); chmod(p, 0666); }
+    }
+}
+
+- (void)sendKey:(char *)args
+{
+    char *name = strtok(args, " "), *mods = strtok(0, " ");
+    nt_term *t = [[wc session] term];
+    char buf[64];
+    int i, key = -1, m = 0, n;
+    unsigned int ch = 0;
+
+    if (!name) { [self fail:"key needs a name"]; return; }
+    if (mods) {
+        if (strstr(mods, "shift")) m |= NT_MOD_SHIFT;
+        if (strstr(mods, "ctrl")) m |= NT_MOD_CTRL;
+        if (strstr(mods, "meta")) m |= NT_MOD_META;
+    }
+    for (i = 0; keyNames[i].name; i++) if (strcmp(name, keyNames[i].name) == 0) key = keyNames[i].key;
+    if (key < 0 && name[0] == 'f' && atoi(name + 1) >= 1 && atoi(name + 1) <= 20) key = NT_KEY_F1 + atoi(name + 1) - 1;
+    if (key < 0 && strlen(name) == 1) { key = NT_KEY_CHAR; ch = (unsigned char)name[0]; }
+    if (key < 0 && strcmp(name, "space") == 0) { key = NT_KEY_CHAR; ch = ' '; }
+    if (key < 0) { [self fail:"unknown key name"]; return; }
+    n = nt_key(t, key, ch, m, buf, sizeof(buf));
+    if (n > 0) [[wc session] write:buf length:n];
+}
+
+/* Run one line. Returns NO when the test has stopped. */
+- (BOOL)exec:(char *)line
+{
+    char *verb, *rest, verbBuf[64], msg[700];
+    int n;
+
+    while (*line == ' ' || *line == '\t') line++;
+    if (!*line || *line == '#') return YES;
+    sprintf(msg, "line %d: %.600s", pc, line);
+    [self log:msg];
+    for (n = 0; line[n] && line[n] != ' ' && n < 63; n++) verbBuf[n] = line[n];
+    verbBuf[n] = 0;
+    verb = verbBuf;
+    rest = line + n;
+    /* send and paste keep the spaces after the one that ends the verb */
+    if (strcmp(verb, "send") == 0 || strcmp(verb, "paste") == 0) { if (*rest == ' ') rest++; }
+    else while (*rest == ' ') rest++;
+    verbStart = NTNow();
+
+    if (!wc && strcmp(verb, "pause") != 0 && strcmp(verb, "wait-gone") != 0 &&
+        strcmp(verb, "expect-closed") != 0 && strcmp(verb, "expect-reaped") != 0 &&
+        strcmp(verb, "quit") != 0) {
+        [self fail:"the window is closed: only pause, wait-gone, expect-closed, expect-reaped and quit are allowed"];
+        return NO;
+    }
+    if (strcmp(verb, "expect-pending") == 0) {
+        unsigned int p = [[wc session] pendingBytes];
+        if (p == 0) { [self fail:"no pending bytes: the pty input queue is not full"]; return NO; }
+        sprintf(msg, "pending %u bytes", p);
+        [self log:msg];
+    } else if (strcmp(verb, "close") == 0) {
+        gonePid = [[wc session] pid];
+        closedFd = [[wc session] masterFd];
+        closedByVerb = 1;
+        sprintf(msg, "close: shell pid %d, master fd %d", gonePid, closedFd);
+        [self log:msg];
+        [[wc window] performClose:nil];
+        if ([[wc window] isVisible]) { [self fail:"the window did not close"]; return NO; }
+        [wc release];   /* the app delegate frees the controller when this event ends */
+        wc = nil;
+    } else if (strcmp(verb, "wait-gone") == 0) {
+        double secs = atof(rest);
+        if (secs <= 0 || gonePid <= 0) { [self fail:"wait-gone needs SECS and a close before it"]; return NO; }
+        deadline = verbStart + secs;
+        state = W_GONE;
+        [self check];
+    } else if (strcmp(verb, "expect-closed") == 0) {
+        if (!closedByVerb || closedFd < 0) { [self fail:"expect-closed needs a close before it"]; return NO; }
+        if (fcntl(closedFd, F_GETFD, 0) != -1 || errno != EBADF) {
+            sprintf(msg, "master fd %d of the closed window is still open", closedFd);
+            [self fail:msg];
+            return NO;
+        }
+        sprintf(msg, "master fd %d is closed", closedFd);
+        [self log:msg];
+    } else if (strcmp(verb, "expect-reaped") == 0) {
+        union wait st;
+        int r;
+        if (gonePid <= 0) { [self fail:"expect-reaped needs a close before it"]; return NO; }
+        r = wait4(gonePid, &st, WNOHANG, 0);
+        if (r == gonePid) sprintf(msg, "shell pid %d was a zombie: the app did not reap it", gonePid);
+        else if (r == 0) sprintf(msg, "shell pid %d has not exited", gonePid);
+        else if (r < 0 && errno != ECHILD) sprintf(msg, "wait4 on pid %d: errno %d", gonePid, errno);
+        else msg[0] = 0;
+        if (msg[0]) { [self fail:msg]; return NO; }
+        sprintf(msg, "shell pid %d was reaped by the app", gonePid);
+        [self log:msg];
+    } else if (strcmp(verb, "pause") == 0) {
+        double secs = atof(rest);
+        if (secs <= 0) { [self fail:"pause needs SECS > 0"]; return NO; }
+        deadline = verbStart + secs;
+        state = W_PAUSE;
+    } else if (strcmp(verb, "send") == 0) {
+        char *s = strcpy((char *)malloc(strlen(rest) + 1), rest);
+        n = unescape(s);
+        [[wc session] write:s length:n];
+        free(s);
+    } else if (strcmp(verb, "paste") == 0) {
+        char *s = strcpy((char *)malloc(strlen(rest) + 1), rest), *o, *p;
+        nt_term *t = [[wc session] term];
+        n = unescape(s);
+        for (o = p = s; p < s + n; p++) if (*p != 27) *o++ = *p;   /* no ESC in a paste */
+        if (nt_mode(t, NT_MODE_BRACKET_PASTE)) [[wc session] write:"\033[200~" length:6];
+        [[wc session] write:s length:o - s];
+        if (nt_mode(t, NT_MODE_BRACKET_PASTE)) [[wc session] write:"\033[201~" length:6];
+        free(s);
+    } else if (strcmp(verb, "key") == 0) {
+        char tmp[256];
+        strncpy(tmp, rest, 255); tmp[255] = 0;
+        [self sendKey:tmp];
+    } else if (strcmp(verb, "wait-idle") == 0) {
+        int ms = atoi(rest);
+        if (ms <= 0) { [self fail:"wait-idle needs MS > 0"]; return NO; }
+        idleSecs = ms / 1000.0;
+        deadline = verbStart + (idleSecs * 10 > 30 ? idleSecs * 10 : 30);
+        state = W_IDLE;
+    } else if (strcmp(verb, "wait-text") == 0) {
+        char *sp = strrchr(rest, ' ');
+        double secs = sp ? atof(sp + 1) : 0;
+        if (!sp || secs <= 0) { [self fail:"wait-text needs TEXT SECS"]; return NO; }
+        n = sp - rest;
+        if (n > (int)sizeof(waitText) - 1) n = sizeof(waitText) - 1;
+        memcpy(waitText, rest, n);
+        waitText[n] = 0;
+        unescape(waitText);
+        deadline = verbStart + secs;
+        state = W_TEXT;
+        [self check];
+    } else if (strcmp(verb, "resize") == 0) {
+        int c = 0, r = 0;
+        if (sscanf(rest, "%d %d", &c, &r) != 2 || c < 1 || r < 1) { [self fail:"resize needs COLS ROWS"]; return NO; }
+        [wc setCols:c rows:r];
+        if (nt_cols([[wc session] term]) != c || nt_rows([[wc session] term]) != r) {
+            sprintf(msg, "window resize gave %dx%d, not %dx%d", nt_cols([[wc session] term]),
+                    nt_rows([[wc session] term]), c, r);
+            [self fail:msg];
+            return NO;
+        }
+    } else if (strcmp(verb, "dump") == 0) {
+        char p[1100];
+        [[wc view] drawFrameNow];
+        [self absPath:rest into:p];
+        if ([self writeDump:p]) { sprintf(msg, "cannot write %.600s: errno %d", p, errno); [self fail:msg]; return NO; }
+    } else if (strcmp(verb, "stats") == 0) {
+        char p[1100];
+        [self absPath:rest into:p];
+        [self writeStats:p];
+    } else if (strcmp(verb, "quit") == 0) {
+        [self pass:YES];
+        return NO;
+    } else if (strcmp(verb, "mouse") == 0 || strcmp(verb, "newtab") == 0 || strcmp(verb, "split") == 0) {
+        [self fail:"verb not in this build (M2/M3)"];
+        return NO;
+    } else {
+        [self fail:"unknown verb"];
+        return NO;
+    }
+    return !finished;
+}
+
+- (void)step
+{
+    while (!finished && state == W_NONE && pc < nlines) {
+        char *line = lines[pc++];
+        if (![self exec:line]) return;
+    }
+    if (!finished && state == W_NONE && pc >= nlines) [self pass:NO];
+}
+
+- (void)check
+{
+    double now = NTNow();
+    char msg[700];
+
+    if (finished) return;
+    if (state == W_TEXT) {
+        if ([self screenHas:waitText]) {
+            /* the time until the window server has drawn it, not only the core */
+            [[wc view] drawFrameNow];
+            PSWait();
+            lastWaitMs = (NTNow() - verbStart) * 1000.0;
+            sprintf(msg, "wait-text found after %.0f ms", lastWaitMs);
+            [self log:msg];
+            state = W_NONE;
+            [self step];
+        } else if (now > deadline) {
+            sprintf(msg, "wait-text timeout: \"%.400s\" not on the screen after %.1f s", waitText, now - verbStart);
+            [self fail:msg];
+        }
+    } else if (state == W_IDLE) {
+        double last = [[wc session] lastDataTime];
+        if (last < verbStart) last = verbStart;
+        if (now - last >= idleSecs) {
+            lastWaitMs = (now - verbStart) * 1000.0;
+            state = W_NONE;
+            [self step];
+        } else if (now > deadline) {
+            sprintf(msg, "wait-idle timeout: output did not stop for %.0f ms in %.0f s",
+                    idleSecs * 1000, now - verbStart);
+            [self fail:msg];
+        }
+    } else if (state == W_GONE) {
+        if (kill(gonePid, 0) < 0 && errno == ESRCH) {
+            sprintf(msg, "wait-gone: pid %d gone after %.0f ms", gonePid, (now - verbStart) * 1000.0);
+            [self log:msg];
+            state = W_NONE;
+            [self step];
+        } else if (now > deadline) {
+            sprintf(msg, "wait-gone timeout: shell pid %d still in the process table after %.1f s",
+                    gonePid, now - verbStart);
+            [self fail:msg];
+        }
+    } else if (state == W_PAUSE) {
+        if (now >= deadline) { state = W_NONE; [self step]; }
+    } else if (state == W_PROBE && now > deadline) {
+        [self fail:"probe key timeout: no key reached the view"];
+    }
+}
+
+- (void)tick:(NSTimer *)tm
+{
+    char p[1100];
+    sprintf(p, "%s/hook.quit", dir);
+    if (access(p, 0) == 0) {
+        unlink(p);
+        [self log:"hook.quit seen"];
+        if (!finished) [self fail:"stopped by hook.quit before the verbs ended"];
+        [timer invalidate];
+        [timer release];
+        timer = nil;
+        [NSApp terminate:nil];
+        return;
+    }
+    [self check];
+}
+
+- (void)begin
+{
+    NSRect f = [[wc window] frame], s = [[NSScreen mainScreen] frame];
+    char buf[256];
+
+    sprintf(buf, "pid %d\nwindow %d %d %d %d\nscreen %d %d\n", getpid(), (int)f.origin.x,
+            (int)f.origin.y, (int)f.size.width, (int)f.size.height, (int)s.size.width, (int)s.size.height);
+    [self fileNamed:"hook.ready" text:buf];
+    timer = [[NSTimer scheduledTimerWithTimeInterval:TICK target:self selector:@selector(tick:)
+        userInfo:nil repeats:YES] retain];
+    if (nlines < 0) { [self fail:"cannot read the command file"]; return; }
+    if (getenv("NEXTERM_TEST_PROBE")) {
+        state = W_PROBE;
+        deadline = NTNow() + PROBE_SECS;
+        [[wc view] setProbeTarget:self];
+        [self log:"waiting for the probe key"];
+        return;
+    }
+    [self step];
+}
+
+- (void)probeKeyArrived:(NSString *)what
+{
+    char buf[200];
+    if (finished || state != W_PROBE) return;
+    sprintf(buf, "probe key %.150s", [what cString]);
+    [self log:buf];
+    strcat(buf, "\n");
+    [self fileNamed:"hook.probe" text:buf];
+    state = W_NONE;
+    [self step];
+}
+
+- (void)sessionData
+{
+    if (state == W_TEXT) [self check];
+}
+
+- (void)sessionEnded
+{
+    if (!finished) [self fail:"the shell exited before the verbs ended"];
+}
+
+- (BOOL)keepsAppAlive { return closedByVerb != 0; }
+
+@end

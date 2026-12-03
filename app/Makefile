@@ -1,0 +1,32 @@
+# NeXTerm.app: built with pb_makefiles/app.make on the guest (gnumake). No nib.
+# Written in the form that Project Builder writes for PB.project.
+NAME = NeXTerm
+PROJECTVERSION = 2.8
+PROJECT_TYPE = Application
+LANGUAGE = English
+CLASSES = NTAppDelegate.m NTSession.m NTTermView.m NTGlyphs.m NTWindowController.m NTTestHook.m
+HFILES = NTAppDelegate.h NTSession.h NTTermView.h NTGlyphs.h NTWindowController.h NTTestHook.h ntpty.h
+MFILES = main.m
+# The core (C89, shared with the Mac tests). VPATH in Makefile.postamble finds these files in CORE_DIR.
+CORE_DIR = ../core
+CORE_CFILES = ntdump.c ntenc.c ntkeys.c ntparse.c ntreply.c ntscreen.c ntscroll.c ntutf8.c ntwidth.c
+CFILES = ntpty.c $(CORE_CFILES)
+OTHERSRCS = Makefile Makefile.postamble NeXTerm.iconheader
+MAKEFILEDIR = $(NEXT_ROOT)/NextDeveloper/Makefiles/pb_makefiles
+CODE_GEN_STYLE = DYNAMIC
+MAKEFILE = app.make
+NEXTSTEP_INSTALLDIR = /LocalApps
+OTHER_CFLAGS = -Wall -I../core
+LIBS =
+DEBUG_LIBS = $(LIBS)
+PROF_LIBS = $(LIBS)
+FRAMEWORKS = -framework AppKit -framework Foundation
+# Workspace refuses a wrapper whose executable has no __ICON,app section
+# ("Cannot exec ...: (not a valid program)"). The stock application icon until M5.
+ICONSECTIONS = -sectcreate __ICON app /usr/lib/NextStep/Workspace.app/application.tiff
+NEXTSTEP_OBJCPLUS_COMPILER = /usr/bin/cc
+include $(MAKEFILEDIR)/platform.make
+-include Makefile.preamble
+include $(MAKEFILEDIR)/$(MAKEFILE)
+-include Makefile.postamble
+-include Makefile.dependencies

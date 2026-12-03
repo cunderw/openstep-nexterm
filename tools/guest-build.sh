@@ -8,7 +8,7 @@
 #              probes builds the M1.0 probes in test/probes (keylog, fontenc, Hello.app)
 #              core   builds test/run_tests from core/ with cc -Wall, runs it, and prints
 #                     its "PASS n FAIL m" line (BUILD-OK only when FAIL is 0)
-#              app    (M1.3) builds NeXTerm.app with app.make
+#              app    builds app/NeXTerm.app with app.make (gnumake), against ../core
 #
 # NEXTERM_QEMU_ENV names the openstep-qemu-env checkout (default: ../openstep-qemu-env next to the repo).
 # The script prints BUILD-OK or BUILD-FAILED. Its exit status follows that line,
@@ -38,7 +38,9 @@ case "$TARGET" in
   tools) BUILD='cd tools && cc -O -Wall -o ntrec ntrec.c ../app/ntpty.c -I../app && cc -O -Wall -o nxlaunch nxlaunch.c && chmod 755 ntrec nxlaunch && echo BUILD-OK';;
   probes) BUILD='cd test/probes && cc -O -o keylog keylog.m -framework AppKit -framework Foundation && cc -O -o fontenc fontenc.m -framework AppKit -framework Foundation && (cd hello && gnumake) && ls -R hello/Hello.app && echo BUILD-OK';;
   core) BUILD='cc -Wall -O -Icore -o test/run_tests core/ntutf8.c core/ntwidth.c core/ntenc.c core/ntparse.c core/ntscreen.c core/ntscroll.c core/ntkeys.c core/ntreply.c core/ntdump.c test/run_tests.c && echo COMPILED && test/run_tests -f test/fixtures && echo BUILD-OK';;
-  app) echo "guest-build: target '$TARGET' comes in a later milestone" >&2; exit 64;;
+  # root's umask 077 makes NeXTerm.app mode 700; nxlaunch -u me then gets "Permission denied".
+  # The guest egrep has no -i.
+  app) BUILD='cd app && (gnumake > build.log 2>&1; s=$?; chmod -R a+rX NeXTerm.app; egrep warning build.log; exit $s) && echo BUILD-OK';;
   *) echo "usage: $0 [-vm VM] [-dir NAME] tools|probes|core|app" >&2; exit 64;;
 esac
 
