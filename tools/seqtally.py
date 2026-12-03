@@ -11,6 +11,7 @@ The parser is a VT500 state machine (after Paul Williams). It does not treat byt
 0x80-0x9F as C1 controls, because the streams are UTF-8.
 """
 import collections
+import re
 import sys
 import unicodedata
 
@@ -22,6 +23,11 @@ QUERY_CSI = {
 
 C0 = {0x07: "BEL", 0x08: "BS", 0x09: "HT", 0x0A: "LF", 0x0B: "VT", 0x0C: "FF", 0x0D: "CR",
       0x0E: "SO", 0x0F: "SI", 0x00: "NUL"}
+
+
+def digits(s):
+    """True if s is one or more ASCII digits (str.isdigit also accepts other digits)."""
+    return re.fullmatch("[0-9]+", s) is not None
 
 
 def sgr_items(params):
@@ -182,10 +188,11 @@ def finish_csi(params, inter, final, t):
         return
     if final == "H" or final == "f":
         parts = (body.split(";") + ["", ""])[:2]
-        r = int(parts[0] or 1)
-        c = int(parts[1] or 1)
-        t.max_row = max(t.max_row, r)
-        t.max_col = max(t.max_col, c)
+        if all(p == "" or digits(p) for p in parts):
+            t.max_row = max(t.max_row, int(parts[0] or 1))
+            t.max_col = max(t.max_col, int(parts[1] or 1))
+        else:
+            t.add("CUP with non-digit parameters")
     if final == "r" and prefix == "":
         t.stbm[body] += 1
     if final == "p" and inter == "$":
@@ -212,6 +219,9 @@ def finish_string(kind, buf, term, t):
     s = bytes(buf).decode("latin-1")
     if kind == "OSC":
         num = s.split(";", 1)[0]
+        if not digits(num):
+            # Without a number before ';' the "number" can be stream text. Never print it.
+            num = "(no number)"
         rest = s.split(";", 1)[1] if ";" in s else ""
         if rest.endswith("?") or rest == "?" or ";?" in s:
             t.queries["OSC %s;%s" % (num, "?" if rest == "?" else "...?")] += 1
