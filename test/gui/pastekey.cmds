@@ -6,6 +6,8 @@ send printf '\\e[?2004h'; cat -v\r
 wait-idle 1000
 paste hello\eworld\n
 wait-text ^[[200~helloworld 10
+# let cat write its line first: the tty echo and cat's output share the screen
+wait-idle 1000
 key up
 key return
 wait-text ^[[201~^[[A 10
