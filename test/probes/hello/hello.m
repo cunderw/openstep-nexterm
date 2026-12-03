@@ -46,7 +46,8 @@ static const char *quitFile = "/tmp/quit-hello";
 int main(int argc, char **argv)
 {
     NSAutoreleasePool *pool = [[NSAutoreleasePool alloc] init];
-    if (argc > 1) quitFile = argv[1];
+    /* Workspace starts an app with "-MachLaunch N N": take only a non-option argument. */
+    if (argc > 1 && argv[1][0] != '-') quitFile = argv[1];
     [NSApplication sharedApplication];
     [NSApp setDelegate:[[Ctl alloc] init]];
     [NSApp run];
