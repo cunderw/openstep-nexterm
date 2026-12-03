@@ -1,5 +1,6 @@
-# tmux: tmux 2.9a starts, C-b % (real keys, tmux.keys) splits the window, and both panes' text shows.
-# tmux.keys also takes a screenshot of the split. Then both panes exit and the main screen comes back.
+# tmux: tmux 2.9a starts; C-b % and then C-b " (real keys, tmux.keys) split the window into three
+# panes, and the text of all panes shows. tmux.keys also takes a screenshot of the split.
+# Then the panes exit one by one, and the main screen comes back.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -11,12 +12,14 @@ wait-idle 1000
 send echo pane-""one\r
 wait-text pane-one 10
 wait-idle 500
-# tmux.keys: C-b %, then "echo pane-""two" in the new (right) pane
-wait-text pane-two 30
+# tmux.keys: C-b %, "echo pane-""two" in the new right pane, C-b ", "echo pane-""three" below it
+wait-text pane-three 40
 wait-idle 1000
 dump tmux-split.dump
 # tmux.keys: screenshot
 pause 8
+send exit\r
+wait-idle 1000
 send exit\r
 wait-idle 1000
 send exit\r
