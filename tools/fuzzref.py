@@ -16,7 +16,8 @@ after an operation that leaves the cursor in the last column it adds a CR (pendi
 wrap); after IL and DL it adds a CR (cursor column); it sends no IL or DL while a
 scroll region is set, no DECSTBM in origin mode, no DECOM that does not change the
 mode, no DECRC on the alternate screen or after leaving it, no ICH larger than half
-the room left (a tmux bug), and it leaves the alternate screen only when it is in it.
+the room left (a tmux bug), and it enters the alternate screen only when it is not in
+it (alt-twice) and leaves it only when it is in it.
 """
 import ctypes
 import importlib.util
@@ -141,6 +142,8 @@ class Core:
             alt = self.lib.nt_mode(t, 6)
             if o == "\x1b[?1049l" and not alt or o == "\x1b8" and (alt or left_alt):
                 ok = False
+            if o == "\x1b[?1049h" and alt:
+                ok = False
             if o == "\x1b7":
                 left_alt = False
             if o == "\x1b[?1049l":
@@ -176,6 +179,8 @@ class Core:
             o = op(r, cols, rows)
             origin = self.lib.nt_mode(t, 3)
             if o == "\x1b[?1049l" and not self.lib.nt_mode(t, 6):
+                continue
+            if o == "\x1b[?1049h" and self.lib.nt_mode(t, 6):
                 continue
             if o == "\x1b8" and (self.lib.nt_mode(t, 6) or left_alt):
                 continue

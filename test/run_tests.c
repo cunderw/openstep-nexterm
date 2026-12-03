@@ -455,6 +455,26 @@ static void unit_replies(void)
     feed(t, "\033]9;done\033\\\a");
     CHECK("notify and bell", strcmp(nt_notify_text(t), "done") == 0 &&
                              nt_take_events(t) == (NT_EV_NOTIFY | NT_EV_BELL));
+    /* Invalid UTF-8 in OSC text becomes U+FFFD, as on the screen (lone byte, cut, overlong). */
+    feed(t, "\033]0;a\377b\303(\300\257c\342\224\200\007");
+    CHECK("title invalid utf8", strcmp(nt_title(t), "a\357\277\275b\357\277\275(\357\277\275c\342\224\200") == 0);
+    feed(t, "\033]9;\200x\360\237\230\033\\");
+    CHECK("notify invalid utf8", strcmp(nt_notify_text(t), "\357\277\275x\357\277\275") == 0);
+    {
+        char osc[220];
+        const char *tt;
+        int i, ok;
+
+        memcpy(osc, "\033]2;", 4);
+        memset(osc + 4, 0xFF, 200);
+        osc[204] = 7;
+        nt_feed(t, osc, 205);
+        tt = nt_title(t);
+        ok = strlen(tt) == 255;
+        for (i = 0; ok && i < 255; i += 3)
+            ok = memcmp(tt + i, "\357\277\275", 3) == 0;
+        CHECK("title U+FFFD run fits", ok);
+    }
     nt_free(t);
 }
 
@@ -482,7 +502,8 @@ static void unit_keys(void)
     CHECK("key ctrl-a", key_is(t, NT_KEY_CHAR, 'a', NT_MOD_CTRL, "\001"));
     CHECK("key meta-x", key_is(t, NT_KEY_CHAR, 'x', NT_MOD_META, "\033x"));
     CHECK("key utf8", key_is(t, NT_KEY_CHAR, 0xE9, 0, "\xc3\xa9"));
-    CHECK("key small buffer", nt_key(t, NT_KEY_F1 + 4, 0, 0, buf, 2) == 2);
+    CHECK("key small buffer", nt_key(t, NT_KEY_F1 + 4, 0, 0, buf, 4) == 0);
+    CHECK("key exact buffer", nt_key(t, NT_KEY_F1, 0, 0, buf, 3) == 3 && memcmp(buf, "\033OP", 3) == 0);
     feed(t, "\033[?1h\033=");
     CHECK("key app up", key_is(t, NT_KEY_UP, 0, 0, "\033OA"));
     CHECK("key app home", key_is(t, NT_KEY_HOME, 0, 0, "\033OH"));
@@ -512,6 +533,7 @@ static void unit_keys(void)
     CHECK("ns ctrl-/", nskey_is(t, '/', '/', NT_NS_CONTROL, 0, "\037", 1));
     CHECK("ns ctrl-minus", nskey_is(t, 0x1F, '-', NT_NS_CONTROL, 0, "\037", 1));
     CHECK("ns shift-tab", nskey_is(t, 0x19, 0x19, NT_NS_SHIFT, 0, "\033[Z", 3));
+    CHECK("ns ctrl-y", nskey_is(t, 0x19, 'y', NT_NS_CONTROL, 0, "\031", 1));
     CHECK("ns backspace", nskey_is(t, 0x7F, 0x7F, 0, 0, "\177", 1));
     CHECK("ns return", nskey_is(t, 0x0D, 0x0D, 0, 0, "\r", 1));
     CHECK("ns escape", nskey_is(t, 0x1B, 0x1B, 0, 0, "\033", 1));

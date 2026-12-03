@@ -297,6 +297,9 @@ void nt__erase_display(nt_term *t, int how)
 {
     int y;
 
+    /* xterm: ED 0, 1 and 2 clear the pending wrap. ED 3 (scrollback) does not touch the screen. */
+    if (how >= 0 && how <= 2)
+        t->pending = 0;
     switch (how) {
     case 0:
         nt__erase_cells(t, t->cy, t->cx, t->cols - 1);
@@ -327,6 +330,9 @@ void nt__erase_display(nt_term *t, int how)
 
 void nt__erase_line(nt_term *t, int how)
 {
+    /* xterm: every EL mode clears the pending wrap. */
+    if (how >= 0 && how <= 2)
+        t->pending = 0;
     switch (how) {
     case 0:
         nt__erase_cells(t, t->cy, t->cx, t->cols - 1);
@@ -451,8 +457,10 @@ void nt__tab(nt_term *t, int n)
             break;
         }
     }
+    /* At the last column HT does not move and keeps the pending wrap (xterm, tmux). */
+    if (x != t->cx)
+        t->pending = 0;
     t->cx = x;
-    t->pending = 0;
 }
 
 void nt__backtab(nt_term *t, int n)
@@ -513,14 +521,18 @@ void nt__restore_cursor(nt_term *t)
 void nt__alt_screen(nt_term *t, int on, int clear, int save_cursor)
 {
     if (on) {
-        /* Already on the alternate screen: nothing to do (no save, no clear). */
-        if (t->alt)
-            return;
+        /*
+         * xterm (charproc.c): ?1049h saves the cursor of the screen in use and clears
+         * the alternate screen on every set, also when it is already active.
+         * ?47h and ?1047h on the alternate screen do nothing.
+         */
         if (save_cursor)
             nt__save_cursor(t);
-        t->alt = 1;
-        t->modes |= NT_M(NT_MODE_ALT_SCREEN);
-        nt_mark_all_dirty(t);
+        if (!t->alt) {
+            t->alt = 1;
+            t->modes |= NT_M(NT_MODE_ALT_SCREEN);
+            nt_mark_all_dirty(t);
+        }
         if (clear)
             nt__erase_display(t, 2);
     } else {

@@ -342,23 +342,47 @@ static void reply_color(nt_term *t, const char *prefix, unsigned int rgb, int be
     nt__reply_bytes(t, buf, n);
 }
 
-/* Copy UTF-8 text into dst (size NT_TITLE_MAX) without control characters, cut on a character boundary. */
+/*
+ * Copy text into dst (size NT_TITLE_MAX) as valid UTF-8, without control characters,
+ * cut on a character boundary. Invalid UTF-8 becomes U+FFFD, as in the screen decoder
+ * (ntparse.c ground_byte): a bad lead byte, a cut sequence, an overlong form, a surrogate.
+ */
 static void set_text(char *dst, const char *s)
 {
-    int n = 0, i = 0, l;
-    unsigned char c;
+    const unsigned char *p = (const unsigned char *)s;
+    unsigned int c, cp, min;
+    int n = 0, need, l;
+    char u[4];
 
-    while (s[i]) {
-        c = (unsigned char)s[i];
-        l = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : 4;
+    while (*p) {
+        c = *p++;
+        if (c < 0x20 || c == 0x7F)
+            continue;
+        need = 0;
+        min = 0;
+        cp = c;
+        if (c >= 0x80) {
+            if ((c & 0xE0) == 0xC0) {
+                need = 1; cp = c & 0x1F; min = 0x80;
+            } else if ((c & 0xF0) == 0xE0) {
+                need = 2; cp = c & 0x0F; min = 0x800;
+            } else if ((c & 0xF8) == 0xF0) {
+                need = 3; cp = c & 0x07; min = 0x10000;
+            } else {
+                cp = 0xFFFD;
+            }
+            while (need > 0 && (*p & 0xC0) == 0x80) {
+                cp = (cp << 6) | (unsigned int)(*p++ & 0x3F);
+                need--;
+            }
+            if (need > 0 || cp < min || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
+                cp = 0xFFFD;
+        }
+        l = nt_utf8_encode(cp, u);
         if (n + l >= NT_TITLE_MAX)
             break;
-        if (c < 0x20 || c == 0x7F) {
-            i++;
-            continue;
-        }
-        while (l-- > 0 && s[i])
-            dst[n++] = s[i++];
+        memcpy(dst + n, u, (size_t)l);
+        n += l;
     }
     dst[n] = 0;
 }

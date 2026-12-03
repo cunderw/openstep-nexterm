@@ -57,3 +57,18 @@ mac-vim-wide-mid 4 Combining marks (Mn, Me): tmux joins them to the cell before;
 tab-erase 0 An erase over part of the columns that a tab moved across: tmux keeps the
   tab as one wide cell, and the cut cell's padding is skipped by capture-pane, so the
   tmux row text moves left. The core keeps no tab cells, as xterm.
+
+pending-el 0 EL in every mode clears the pending wrap: xterm and the core (Ghostty
+pending-el 1 eraseLine: "All modes will clear the pending wrap state") print the next
+pending-el 2 character in the last column. tmux keeps the pending wrap, so the
+pending-el 3 character wraps and the rows scroll. fuzzref adds a CR after each pending
+pending-el cursor wrap, so only this fixture shows it.
+
+pending-ed 0 ED 0, 1 and 2 clear the pending wrap (xterm), as EL does (see pending-el).
+pending-ed 1 tmux keeps it, so the next character wraps.
+pending-ed 2
+pending-ed cursor
+
+alt-twice 0 ?1049h on the alternate screen: xterm (charproc.c, as Ghostty switchScreenMode
+alt-twice cursor follows it) saves the cursor in the alternate slot and clears the screen
+  again on every set, as the core does. tmux ignores the second ?1049h.

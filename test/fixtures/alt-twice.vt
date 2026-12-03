@@ -1,3 +1,3 @@
-# ?1049h while the alternate screen is already active does not clear it again
+# ?1049h on the alternate screen saves the cursor (alternate slot) and clears it again (xterm)
 %size 6 3
-\e[?1049hsj\e[?1049h
+\e[?1049hsj\e[2;4H\e[?1049h\e[H\e8

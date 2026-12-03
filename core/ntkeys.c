@@ -183,7 +183,8 @@ int nt_key(nt_term *t, int key, unsigned int ch, int mods, char *buf, int size)
         }
         break;
     }
-    return k.n <= size ? k.n : size;
+    /* A cut sequence is a broken key on the pty: send nothing when it does not fit. */
+    return k.n <= size ? k.n : 0;
 }
 
 /* OpenStep function-key characters (NSUpArrowFunctionKey = 0xF700 ...). */
@@ -233,7 +234,8 @@ int nt_key_openstep(nt_term *t, const unsigned short *chars, int nchars,
         return nt_key(t, key, 0, mods, buf, size);
     if (c == 0x03 && c0 == 0x03 && (flags & NT_NS_NUMPAD))
         return nt_key(t, NT_KEY_KP_ENTER, 0, mods, buf, size);
-    if (c == 0x19 || (c == 0x09 && (mods & NT_MOD_SHIFT)))
+    /* Shift-Tab arrives as 0x19 in both strings; Ctrl-Y is 0x19 with 'y' (test/KEYS.txt). */
+    if ((c == 0x19 && c0 == 0x19) || (c == 0x09 && (mods & NT_MOD_SHIFT)))
         return nt_key(t, NT_KEY_BACKTAB, 0, mods, buf, size);
     if (c == 0x7F)
         return nt_key(t, NT_KEY_BACKSPACE, 0, mods, buf, size);

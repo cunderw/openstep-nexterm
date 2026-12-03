@@ -1,0 +1,4 @@
+# ED clears the pending wrap (xterm): X lands in the last column
+%size 10 3
+abcdefghij\e[1JX\r\n
+abcdefghij\e[JX
