@@ -573,6 +573,106 @@ static void unit_damage(void)
     nt_free(t);
 }
 
+/*
+ * Damage model: a fake front end that copies pixels as nt_take_scroll says and
+ * draws only dirty rows, with the cursor drawn on the row it is on. After every
+ * frame its picture (cells plus the drawn cursor) must equal the core screen.
+ */
+#define MW 40
+#define MH 12
+static nt_cell mcell[MH][MW];
+static unsigned char mcur[MH][MW];
+static unsigned int lcg = 1;
+
+static unsigned int rnd(unsigned int n)
+{
+    lcg = lcg * 1103515245U + 12345U;
+    return ((lcg >> 8) & 0xFFFFFU) % n;
+}
+
+static int model_frame(nt_term *t)
+{
+    int top = 0, bot = 0, n, y, x, cx, cy, vis, cols = nt_cols(t), rows = nt_rows(t);
+    const nt_cell *r;
+
+    n = nt_take_scroll(t, &top, &bot);
+    if (n > 0) {
+        for (y = top; y + n <= bot; y++) {
+            memcpy(mcell[y], mcell[y + n], sizeof(mcell[0]));
+            memcpy(mcur[y], mcur[y + n], sizeof(mcur[0]));
+        }
+    } else if (n < 0) {
+        for (y = bot; y + n >= top; y--) {
+            memcpy(mcell[y], mcell[y + n], sizeof(mcell[0]));
+            memcpy(mcur[y], mcur[y + n], sizeof(mcur[0]));
+        }
+    }
+    vis = nt_cursor(t, &cx, &cy);
+    for (y = 0; y < rows; y++) {
+        if (!nt_dirty(t, y))
+            continue;
+        memcpy(mcell[y], nt_row(t, y), (size_t)cols * sizeof(nt_cell));
+        memset(mcur[y], 0, sizeof(mcur[0]));
+        if (vis && y == cy)
+            mcur[y][cx] = 1;
+    }
+    nt_clear_dirty(t);
+    for (y = 0; y < rows; y++) {
+        r = nt_row(t, y);
+        for (x = 0; x < cols; x++) {
+            if (memcmp(&mcell[y][x], &r[x], sizeof(nt_cell)) != 0)
+                return 0;
+            if (mcur[y][x] != (vis && y == cy && x == cx))
+                return 0;
+        }
+    }
+    return 1;
+}
+
+static void unit_damage_model(void)
+{
+    static const char *pool[] = {
+        "abc", "xyzzy", "\xe4\xb8\x80", "\r\n", "\n", "\r", "\033M", "\033D", "\033[S", "\033[2T",
+        "\033[L", "\033[2M", "\033[J", "\033[1K", "\033[3@", "\033[2P", "\033[?25l", "\033[?25h",
+        "\033[?1049h", "\033[?1049l", "\033[r", "\033[A", "\033[5B", "\033[3C", "\033[2 q", "\t",
+        "\033[31mred\033[m", "\033[H", "\033[10;1H", "\033[12;40H", "\033[3;9r", "\033[2;5r"
+    };
+    char seq[32];
+    int run, f, k, ok, bad_frame;
+    nt_term *t;
+
+    for (run = 0; run < 20; run++) {
+        lcg = (unsigned int)run * 7919U + 1U;
+        t = nt_new(MW, MH);
+        memset(mcell, 0, sizeof(mcell));
+        memset(mcur, 0, sizeof(mcur));
+        ok = model_frame(t);
+        bad_frame = ok ? -1 : 0;
+        for (f = 1; f <= 300 && ok; f++) {
+            for (k = (int)rnd(6) + 1; k > 0; k--) {
+                unsigned int i = rnd(sizeof(pool) / sizeof(pool[0]));
+                if (pool[i][0] == '\033' && pool[i][1] == '[' && pool[i][2] == '1' && pool[i][3] == '0') {
+                    sprintf(seq, "\033[%u;%uH", rnd(MH) + 1, rnd(MW) + 1);
+                    feed(t, seq);
+                } else {
+                    feed(t, pool[i]);
+                }
+            }
+            ok = model_frame(t);
+            if (!ok)
+                bad_frame = f;
+        }
+        if (ok) {
+            npass++;
+        } else {
+            char why[80];
+            sprintf(why, "damage model differs (run %d, frame %d)", run, bad_frame);
+            fail("damage model", why, 0, 0);
+        }
+        nt_free(t);
+    }
+}
+
 static void unit_resize(void)
 {
     nt_term *t = nt_new(10, 4);
@@ -618,6 +718,7 @@ static void unit_checks(void)
     unit_replies();
     unit_keys();
     unit_damage();
+    unit_damage_model();
     unit_resize();
 }
 
