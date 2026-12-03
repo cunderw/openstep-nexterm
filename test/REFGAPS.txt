@@ -53,3 +53,7 @@ erase-wide 0 An erase that ends on the left half of a wide character: the core c
 
 mac-vim-wide-mid 4 Combining marks (Mn, Me): tmux joins them to the cell before; the
   M1 core drops them, because nt_cell holds one code point. The columns agree.
+
+tab-erase 0 An erase over part of the columns that a tab moved across: tmux keeps the
+  tab as one wide cell, and the cut cell's padding is skipped by capture-pane, so the
+  tmux row text moves left. The core keeps no tab cells, as xterm.
