@@ -46,6 +46,9 @@
     }
     [controllers addObject:wc];
     [wc release];
+    /* A launch from the Workspace or "open" does not make the window key without this. */
+    [NSApp activateIgnoringOtherApps:YES];
+    [[wc window] makeKeyAndOrderFront:nil];
     if (test && test[0]) {
         hook = [[NTTestHook alloc] initWithFile:test controller:wc];
         [hook begin];

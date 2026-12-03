@@ -36,7 +36,9 @@ Q=${NEXTERM_QEMU_ENV:-$REPO/../openstep-qemu-env}
 case "$TARGET" in
   tools) BUILD='cd tools && cc -O -o ntrec ntrec.c ../app/ntpty.c -I../app && cc -O -o nxlaunch nxlaunch.c && chmod 755 ntrec nxlaunch && echo BUILD-OK';;
   probes) BUILD='cd test/probes && cc -O -o keylog keylog.m -framework AppKit -framework Foundation && cc -O -o fontenc fontenc.m -framework AppKit -framework Foundation && (cd hello && gnumake) && ls -R hello/Hello.app && echo BUILD-OK';;
-  core|app) echo "guest-build: target '$TARGET' comes in a later milestone" >&2; exit 64;;
+  # root's umask 077 makes NeXTerm.app mode 700; nxlaunch -u me then gets "Permission denied".
+  app) BUILD='cd app && (gnumake > build.log 2>&1; s=$?; chmod -R a+rX NeXTerm.app; egrep -i warning build.log; exit $s) && echo BUILD-OK';;
+  core) echo "guest-build: target '$TARGET' comes in a later milestone" >&2; exit 64;;
   *) echo "usage: $0 [-vm VM] [-dir NAME] tools|probes|core|app" >&2; exit 64;;
 esac
 

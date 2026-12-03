@@ -43,6 +43,7 @@ static NSString *utf8String(const char *s)
 - (void)dealloc
 {
     [view detach];
+    [session close];
     [window setDelegate:nil];
     [window release];
     [view release];
@@ -137,7 +138,7 @@ static NSString *utf8String(const char *s)
 - (void)windowWillClose:(NSNotification *)n
 {
     closing = YES;
-    [session hangup];
+    [session close];   /* the flush timer retains the session: stop it before this controller goes */
     [view detach];
     if ([delegate respondsToSelector:@selector(windowControllerDidClose:)])
         [delegate windowControllerDidClose:self];

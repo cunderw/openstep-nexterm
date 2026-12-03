@@ -77,11 +77,10 @@ static char **childEnv(struct passwd *pw, const char *shell)
 
 - (void)dealloc
 {
-    [self hangup];
+    [self close];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [handle release];
     [pending release];
-    if (master >= 0) close(master);
     nt_free(term);
     [super dealloc];
 }
@@ -102,7 +101,11 @@ static char **childEnv(struct passwd *pw, const char *shell)
     signal(SIGPIPE, SIG_IGN);
     master = nt_pty_spawn(nt_rows(term), nt_cols(term), shell, argv, childEnv(pw, shell), &pid, 0);
     if (master < 0) {
-        if (why) *why = @"No free pseudo-terminal (all 32 ptys are in use).";
+        if (why && master == NT_PTY_NOFORK)
+            *why = [NSString stringWithFormat:@"Cannot start the shell: fork failed (%s).", strerror(errno)];
+        else if (why)
+            *why = @"No free pseudo-terminal: every /dev/pty device is in use.";
+        master = -1;
         return NO;
     }
     handle = [[NSFileHandle alloc] initWithFileDescriptor:master closeOnDealloc:NO];
@@ -121,14 +124,19 @@ static char **childEnv(struct passwd *pw, const char *shell)
 - (unsigned long)readCalls { return readCalls; }
 - (double)lastDataTime { return lastDataTime; }
 
+/* Reap every exited child, not only ours: a child that had not finished its exit at an
+   earlier call is reaped at a later one. */
+static void reapChildren(void)
+{
+    union wait st;
+    while (wait4(-1, &st, WNOHANG, 0) > 0) ;
+}
+
 - (void)childGone
 {
     if (ended) return;
     ended = 1;
-    if (pid > 0) {
-        union wait st;
-        wait4(pid, &st, WNOHANG, 0);
-    }
+    reapChildren();
     [flushTimer invalidate];
     [flushTimer release];
     flushTimer = nil;
@@ -212,6 +220,26 @@ static char **childEnv(struct passwd *pw, const char *shell)
 - (void)hangup
 {
     if (!ended && pid > 0) kill(pid, SIGHUP);
+}
+
+- (void)close
+{
+    [flushTimer invalidate];
+    [flushTimer release];
+    flushTimer = nil;
+    [pending setLength:0];
+    client = nil;
+    if (handle)
+        [[NSNotificationCenter defaultCenter] removeObserver:self
+            name:NSFileHandleDataAvailableNotification object:handle];
+    [self hangup];
+    ended = 1;
+    if (master >= 0) {
+        if (handle) [handle closeFile];
+        else close(master);
+        master = -1;
+    }
+    reapChildren();
 }
 
 @end

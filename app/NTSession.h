@@ -31,6 +31,10 @@
 - (void)write:(const char *)buf length:(int)n;
 - (void)resizeCols:(int)c rows:(int)r;
 - (void)hangup;
+/* Ends the session for good: stops the flush timer, drops the pending bytes, forgets the
+   client, hangs up the child, closes the master and reaps exited children. A window must
+   call it at close: the flush timer retains the session. Safe to call more than once. */
+- (void)close;
 - (BOOL)ended;
 - (int)pid;
 - (int)masterFd;
