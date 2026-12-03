@@ -11,6 +11,8 @@
 #                  wait-log TEXT SECS   wait until hook.log in the guest holds TEXT (fails at the deadline)
 #                  type TEXT            vm.py type TEXT (\n = Return)
 #                  key KEY...           vm.py key KEY... (QEMU names: ctrl-c, up, alt_r-b ...)
+#                  drag X1 Y1 X2 Y2     press the left button at X1,Y1, move to X2,Y2, release
+#                                       (screen pixels, top-left origin; the window frame is in hook.ready)
 #                  pause SECS
 #   -timeout S   deadline for the hook result (default 300)
 #   -out DIR     local folder for logs and dumps (default test/gui/out/TEST)
@@ -69,7 +71,8 @@ g() {
   echo "$out"
 }
 vmpy() { (cd "$Q" && python3 ./vm.py -vm "$VM" "$@"); }
-# QMP click at screen pixel X,Y (top-left origin), then one key (QEMU qcode).
+# QMP: "qmp SW SH X Y KEY" clicks at screen pixel X,Y (top-left origin), then sends one key (QEMU qcode).
+# "qmp SW SH X1 Y1 drag X2 Y2" drags with the left button instead.
 qmp() {
   python3 - "$Q/vms/$VM/qmp.sock" "$@" <<'PY'
 import json, socket, sys, time
@@ -84,8 +87,18 @@ def cmd(c, a=None):
         if "return" in r or "error" in r: return r
 f.readline(); cmd("qmp_capabilities")
 def ev(*e): return cmd("input-send-event", {"events": list(e)})
-ev({"type": "abs", "data": {"axis": "x", "value": int(x * 32767 / (sw - 1))}},
-   {"type": "abs", "data": {"axis": "y", "value": int(y * 32767 / (sh - 1))}}); time.sleep(0.2)
+def move(px, py):
+    ev({"type": "abs", "data": {"axis": "x", "value": int(px * 32767 / (sw - 1))}},
+       {"type": "abs", "data": {"axis": "y", "value": int(py * 32767 / (sh - 1))}})
+move(x, y); time.sleep(0.2)
+if key == "drag":
+    x2, y2 = int(sys.argv[7]), int(sys.argv[8])
+    ev({"type": "btn", "data": {"down": True, "button": "left"}}); time.sleep(0.3)
+    for i in range(1, 21):
+        move(x + (x2 - x) * i // 20, y + (y2 - y) * i // 20); time.sleep(0.05)
+    time.sleep(0.3)
+    ev({"type": "btn", "data": {"down": False, "button": "left"}})
+    sys.exit(0)
 ev({"type": "btn", "data": {"down": True, "button": "left"}}); time.sleep(0.1)
 ev({"type": "btn", "data": {"down": False, "button": "left"}}); time.sleep(1.0)
 k = {"type": "qcode", "data": key}
@@ -164,6 +177,7 @@ if [ -z "$FAILWHY" ] && [ -n "$KEYS" ]; then
         [ -n "$ok" ] || { fail "keys: wait-log '$text' not seen in $secs s"; break; };;
       type) vmpy type "$arg";;
       key) vmpy key $arg;;
+      drag) set -- $arg; qmp "$SW" "$SH" "$1" "$2" drag "$3" "$4" >/dev/null;;
       pause) wait1 "$arg";;
       *) fail "keys: unknown action '$act'"; break;;
     esac

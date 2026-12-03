@@ -410,8 +410,9 @@ static const struct { const char *name; int key; } keyNames[] = {
 {
     char buf[200];
     if (finished || state != W_PROBE) return;
-    sprintf(buf, "probe key %.150s\n", [what cString]);
+    sprintf(buf, "probe key %.150s", [what cString]);
     [self log:buf];
+    strcat(buf, "\n");
     [self fileNamed:"hook.probe" text:buf];
     state = W_NONE;
     [self step];
