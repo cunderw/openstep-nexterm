@@ -14,7 +14,7 @@ SANFLAGS = -std=c89 -pedantic -Wall -Wextra -Werror -Wno-deprecated-declarations
 CORE    = core/ntutf8.c core/ntwidth.c core/ntenc.c core/ntparse.c core/ntscreen.c \
           core/ntscroll.c core/ntkeys.c core/ntreply.c core/ntdump.c core/ntselect.c \
           core/ntsearch.c core/ntmouse.c
-HDRS    = core/nt.h core/ntint.h core/ntwidth_tab.h core/ntenc_tab.h
+HDRS    = core/nt.h core/ntint.h core/ntwidth_tab.h core/ntenc_tab.h core/ntcompose_tab.h
 # The runner: run_tests.c and one unit file for each M2 core part.
 TESTS   = test/run_tests.c test/t_hist.c test/t_select.c test/t_search.c test/t_mouse.c
 OBJDIR  = obj
