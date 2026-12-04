@@ -16,7 +16,7 @@
 #define START_ROWS 24
 #define CASCADE 24.0   /* a new window: this much right of and below the key window */
 #define APP_VERSION @"Version 0.4"
-#define INFO_W 340.0
+#define INFO_W 400.0
 #define INFO_H 120.0
 
 /* YES when the first verb (the first line that is not blank or a # comment) of the test
