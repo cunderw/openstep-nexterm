@@ -41,7 +41,12 @@ mouse drag 0 3 1
 mouse up 0 3 1
 copy
 expect-pboard end\npath
-# 7. one click clears the selection; Shift-click extends from that click
+# 7. Select All: every line down to the last one that is not blank (the prompt), the wrap joined
+expect-enabled select-all yes
+select-all
+copy
+expect-pboard wide:\xe4\xb8\xadX end\npath /usr/local/bin/vim-x.y here\n0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789\nlast line\n$
+# 8. one click clears the selection; Shift-click extends from that click
 mouse click 0 0 4
 expect-enabled copy no
 mouse click 0 3 4 shift
