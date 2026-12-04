@@ -93,6 +93,8 @@ Tests (M1): `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top),
 Tests (M2): `scrollback`, `scrollback-real`, `evict`, `altpage`, `scrollwide`, `selview` (scrollback view);
 `select`, `select-real`, `paste`, `services`, `drop`, `mouse`, `vim-mouse` (selection, Copy and Paste, Services, drag, mouse reports);
 `find`, `find-real` (Find panel; `find-real` uses real keys: Command-f, then Return twice). A test with a `NAME.keys` file needs `-keys test/gui/NAME.keys`.
+`tools/secondinstance.sh -vm VM -dir NAME` checks that no freed menu cell stays in the AppKit key equivalent table,
+and that a second instance starts next to a first one.
 GUI tests use the `NeXTermTest` pasteboard, never the general pasteboard.
 `dump-view` files (`*.view`) hold the rows that the view shows and a `sel` line when a selection exists.
 `tmux` and `htop` need the openstep-pkg packages libevent, tmux 2.9a and htop 2.2.0 in the VM.

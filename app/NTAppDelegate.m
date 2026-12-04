@@ -84,6 +84,20 @@
     const char *test = getenv("NEXTERM_TEST");
 
     controllers = [[NSMutableArray alloc] init];
+    /*
+     * AppKit 4.2 bug (tools/secondinstance.sh): each new NSMenu makes a prototype NSMenuCell
+     * with the user-key flag and releases it. -[NSButtonCell dealloc] then calls
+     * setKeyEquivalent:@"", and when no live cell holds "" the DYING cell enters the key
+     * equivalent table. A later prototype at the same address is released twice:
+     * "FREED(id): message _setControlView:" at launch, in some heap layouts only.
+     * A live cell that holds "" before the first NSMenu keeps the dying cells out. It needs
+     * the user-key flag, as the prototypes have it. It is never released.
+     */
+    {
+        id keeper = [[NSClassFromString(@"NSMenuCell") alloc] init];
+        [keeper performSelector:@selector(_useUserKeyEquivalent)];
+        [keeper setKeyEquivalent:@""];
+    }
     [self buildMenu];
     wc = [[NTWindowController alloc] initWithCols:START_COLS rows:START_ROWS delegate:self];
     if (!wc || ![wc start]) {
