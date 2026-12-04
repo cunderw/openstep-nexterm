@@ -2,7 +2,8 @@
 # only makes P2 active: the vim ruler stays 1,1. A second click moves the cursor (ruler 2,6).
 # Then in P2 a double click selects a word (Copy gives "beta") and a file drop types the
 # quoted name, as in the M2 select and drop tests. vim -i NONE: no viminfo, so vim does not put
-# the cursor where an earlier run left it in /tmp/sm.txt.
+# the cursor where an earlier run left it in /tmp/sm.txt. The test waits for vim's file message
+# ("... 29B") before it types :set, or a slow vim draws the message over the typed command.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -11,7 +12,8 @@ wait-idle 1000
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
 send printf 'line one\\nline two\\nline three\\n' > /tmp/sm.txt; vim -i NONE /tmp/sm.txt\r
-wait-idle 3000
+wait-text 29B 15
+wait-idle 500
 send :set mouse=a\r
 wait-idle 1000
 prev-pane
