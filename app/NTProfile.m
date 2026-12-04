@@ -170,8 +170,10 @@ static NSString *checkColor(NSString *k, NSString *v)
             NSEnumerator *ce = [o keyEnumerator];
             NSString *ck;
             while ((ck = [ce nextObject])) {
-                NSString *cv = checkColor(ck, [o objectForKey:ck]);
-                if ([ck isKindOfClass:[NSString class]] && cv) [c setObject:cv forKey:ck];
+                id cv = [o objectForKey:ck];   /* a value that is not a string is skipped */
+                if ([ck isKindOfClass:[NSString class]] && [cv isKindOfClass:[NSString class]] &&
+                    (cv = checkColor(ck, cv)))
+                    [c setObject:cv forKey:ck];
             }
             if ([c count]) [values setObject:c forKey:@"Colors"];
         } else if (isKnownKey(k) && [o isKindOfClass:[NSString class]])
