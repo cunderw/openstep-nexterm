@@ -1,7 +1,8 @@
 # splitdrag (M3.2, with splitdrag.keys): a real divider drag (QMP), 83 px to the right. At the
 # mouse up the split snaps the left pane to whole cells: P1 50 columns (418 px, not 421), P2 26
 # (232 px).
-# stty size in each pane agrees with the layout.
+# stty size in each pane agrees with the layout. Then a drag far to the left stops where P1 keeps
+# its minimum, 20 columns (178 px; splitView:constrainMinCoordinate:...).
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -20,4 +21,10 @@ wait-text 24 50 10
 wait-idle 500
 dump-pane P1 splitdrag-p1.dump
 dump-pane P2 splitdrag-p2.dump
+pause 15
+dump-layout splitdrag-min.layout
+send clear; stty size\r
+wait-text 24 20 10
+wait-idle 500
+dump-pane P1 splitdrag-min-p1.dump
 quit
