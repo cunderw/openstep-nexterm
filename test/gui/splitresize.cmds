@@ -3,7 +3,8 @@
 # first child: the side-by-side split 61 | 55 columns, the stacked splits 20 | 19 rows. stty size
 # in P1, P3 and P4 agrees with the layout, and vim in P2 redraws at 55x20 (its ruler on row 19).
 # This is the first check that windowDidResize: displays when a pane that is not the active one
-# changes size. After the resize the pane moves go by next-pane (tree order P1 P3 P2 P4): a hook
+# changes size: expect-blank reads the drawn pixels of row 15 in P1, P3 and P4 (most of it new
+# window area, which nothing else draws). After the resize the pane moves go by next-pane (tree order P1 P3 P2 P4): a hook
 # pane-click does not work after the resize verb (NTTestHookPanes.m).
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
@@ -27,14 +28,19 @@ wait-idle 1500
 dump-layout splitresize.layout
 send clear; stty size\r
 wait-text 20 61 10
+wait-idle 500
+expect-blank 15 0 60
 next-pane
 send PS1='$ '; clear; stty size\r
 wait-text 19 61 10
+wait-idle 500
+expect-blank 15 0 60
 next-pane
 next-pane
 send PS1='$ '; clear; stty size\r
 wait-text 19 55 10
 wait-idle 500
+expect-blank 15 0 54
 dump-pane P1 splitresize-p1.dump
 dump-pane P2 splitresize-p2.dump
 dump-pane P3 splitresize-p3.dump

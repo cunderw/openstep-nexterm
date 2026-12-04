@@ -108,6 +108,7 @@ static float fixedOf(NSView *v, BOOL vertical)
 
 @interface NTPaneTree (Private)
 - (void)rebuildOrder;
+- (void)releaseFirstResponder;
 - (void)layoutSplit:(NTSplit *)s first:(float)want;
 - (void)forgetDelegates:(NSView *)v;
 - (NTPane *)firstPaneOf:(NSView *)v;
@@ -201,6 +202,15 @@ static float fixedOf(NSView *v, BOOL vertical)
     [(NTSplit *)v setDelegate:nil];
     sub = [v subviews];
     for (i = 0; i < (int)[sub count]; i++) [self forgetDelegates:[sub objectAtIndex:i]];
+}
+
+/* Rule 3: a term view that leaves the window (or moves to a new parent) must not stay the
+   first responder, or it never gets -resignFirstResponder and keeps its focused cursor.
+   The window takes it; the caller then makes the active pane's view the first responder. */
+- (void)releaseFirstResponder
+{
+    NSWindow *w = [rootView window];
+    if (w && [[w firstResponder] isKindOfClass:[NTTermView class]]) [w makeFirstResponder:w];
 }
 
 - (void)redisplay
@@ -327,6 +337,7 @@ static float fixedOf(NSView *v, BOOL vertical)
     if (!q) { [s release]; return nil; }   /* no free pty: makePaneWithFrame: beeped */
     [s setVertical:vert];
     [s setDelegate:self];
+    [self releaseFirstResponder];
     [[p retain] autorelease];
     if ((NSView *)p == rootView) {
         if (parent) [parent replaceSubview:p with:s];
@@ -364,6 +375,7 @@ static float fixedOf(NSView *v, BOOL vertical)
         return;
     }
     /* The other child of p's split takes the split's frame and place. */
+    [self releaseFirstResponder];
     s = (NTSplit *)[p superview];
     [[s retain] autorelease];
     [p removeFromSuperview];

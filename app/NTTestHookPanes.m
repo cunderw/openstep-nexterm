@@ -13,9 +13,10 @@
  *                      the window routes them as a real click (hit test, first responder,
  *                      mouseDown:). Then the hook waits 0.3 s for the events to run.
  *                      Not after the resize verb: once [window setContentSize:] has run,
- *                      OPENSTEP 4.2 gives a synthetic mouse down (posted or through
- *                      -sendEvent:) to the first responder, not to the view under the point
- *                      (measured; a real click still works). Use next-pane and prev-pane then.
+ *                      a synthetic mouse down (posted or through -sendEvent:) does not reach
+ *                      the view under the point on OPENSTEP 4.2, although -hitTest: gives that
+ *                      view (measured; where the event goes is not known). A real click after
+ *                      the resize verb still works. Use next-pane and prev-pane then.
  *   set-divider ID FRACTION
  *                      put the divider of the split whose first child is pane ID at FRACTION
  *                      (0..1) of the room, snapped to whole cells as a divider drag is

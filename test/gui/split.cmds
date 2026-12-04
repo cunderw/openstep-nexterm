@@ -1,7 +1,10 @@
 # split (M3.2): split v, split h in P2, then a click in P1 and split h there: V(H(P1,P4),H(P2,P3)).
 # The first child keeps half of the cells (floor) and its scroller; the new pane takes the rest
 # (dividers 8 px). In each pane "stty size" agrees with the layout, and an echo marker lands in
-# that pane only. wait-idle after each split lets the new shell start before the next resize.
+# that pane only. wait-idle after each split lets the new shell start before the next resize
+# (a resize at once after a split can lose to the child's own TIOCSWINSZ in ntpty.c).
+# Then set-divider P1 0.3 moves the divider of H(P1,P4): 0.3 of 376 px snaps to 7 rows (112 px),
+# and P4 takes 264 px (16 rows).
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -31,4 +34,16 @@ dump-pane P2 split-p2.dump
 dump-pane P3 split-p3.dump
 dump-pane P4 split-p4.dump
 dump-layout split-end.layout
+set-divider P1 0.3
+wait-idle 1000
+dump-layout split-div.layout
+pane-click P1 2 2
+send clear; stty size\r
+wait-text 7 40 10
+pane-click P4 2 2
+send clear; stty size\r
+wait-text 16 40 10
+wait-idle 500
+dump-pane P1 split-div-p1.dump
+dump-pane P4 split-div-p4.dump
 quit

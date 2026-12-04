@@ -1,0 +1,8 @@
+size 40x7 cursor 1,2 visible alt=0 modes=?7;?25
+row 0 |7 40                                    |
+row 1 |$                                       |
+row 2 |                                        |
+row 3 |                                        |
+row 4 |                                        |
+row 5 |                                        |
+row 6 |                                        |
