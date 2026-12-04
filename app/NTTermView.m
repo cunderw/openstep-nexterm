@@ -117,6 +117,11 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     /* A left click in this view made it the first responder: the pane becomes active from a click. */
     activatingClick = ev && [ev type] == NSLeftMouseDown && [ev window] == [self window] &&
         NSPointInRect([self convertPoint:[ev locationInWindow] fromView:nil], [self bounds]);
+    if (activatingClick) {
+        activatingTime = [ev timestamp];
+        activatingWindow = [ev windowNumber];
+        activatingPoint = [ev locationInWindow];
+    }
     [self setFocused:[[self window] isKeyWindow]];
     if ([[self superview] respondsToSelector:@selector(termViewBecameFirstResponder)])
         [[self superview] performSelector:@selector(termViewBecameFirstResponder)];
@@ -130,11 +135,13 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     return YES;
 }
 
-- (BOOL)takeActivatingClick
+- (BOOL)takeActivatingClick:(NSEvent *)ev
 {
-    BOOL was = activatingClick;
+    BOOL same = activatingClick && ev && [ev type] == NSLeftMouseDown &&
+        [ev timestamp] == activatingTime && [ev windowNumber] == activatingWindow &&
+        [ev locationInWindow].x == activatingPoint.x && [ev locationInWindow].y == activatingPoint.y;
     activatingClick = NO;
-    return was;
+    return same;
 }
 - (unsigned long)frames { return frames; }
 - (unsigned long)copyFrames { return copyFrames; }

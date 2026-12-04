@@ -19,7 +19,10 @@
     double syncStart;
     NSTimer *blinkTimer;
     BOOL blinkOff, focused, altIsMeta;
-    BOOL activatingClick;        /* see -takeActivatingClick */
+    BOOL activatingClick;        /* see -takeActivatingClick: ... */
+    double activatingTime;       /* ... the timestamp, */
+    int activatingWindow;        /* ... the window number */
+    NSPoint activatingPoint;     /* ... and the window location of that mouse down */
     id probeTarget;              /* test hook: swallow keys until one arrives */
     /* stats */
     unsigned long frames, fullFrames, copyFrames;
@@ -36,11 +39,17 @@
 - (void)drawFrameNow;            /* draw the dirty rows at once */
 - (void)setFocused:(BOOL)f;
 - (void)setProbeTarget:(id)t;    /* t gets -probeKeyArrived: (NSString *) */
-/* YES once after this view became the first responder from a left mouse down inside it
-   (the window makes the clicked view first responder before its mouseDown:). The input code
-   (M3.2) asks it in mouseDown:, so that a first click in an inactive pane only focuses it.
-   It clears the flag; so does -resignFirstResponder. */
-- (BOOL)takeActivatingClick;
+/* When this view becomes the first responder while [NSApp currentEvent] is a left mouse down
+   inside it (the window makes the clicked view first responder before its mouseDown:), it
+   stores that event's timestamp, window number and location. -takeActivatingClick: gives YES
+   only for that same event, and clears the stored event in every case (so does
+   -resignFirstResponder). The input code (M3.2) asks it in mouseDown: with the event it got,
+   so that the first click in an inactive pane only focuses it. A stale YES cannot swallow a
+   later real click: a later event has another timestamp.
+   The test hook sets it only for a click that goes through the event queue: post the mouse
+   down with [NSApp postEvent:atStart:] (M3.2), with a timestamp no other event of the test has.
+   A direct -mouseDown: call (the M2.5 mouse verb) does not pass becomeFirstResponder. */
+- (BOOL)takeActivatingClick:(NSEvent *)ev;
 /* The pane frees the session: stop the timers and forget the session and the anchor.
    (The blink timer keeps the view alive after its window closes.) */
 - (void)detach;
