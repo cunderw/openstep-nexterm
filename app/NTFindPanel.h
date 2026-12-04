@@ -7,8 +7,10 @@
  * text field call the same actions as the menu items.
  *
  * The search runs in the terminal of the main window (nt_search: scrollback and
- * screen). It starts after the selection, or at the bottom of the screen when there
- * is none: Find Next passes the end of the selection, Find Previous its start. A hit
+ * screen; on the alternate screen, the screen only). It starts after the selection, or
+ * at the bottom of the screen when there is none: Find Next passes the end of the
+ * selection, Find Previous its start. With no selection, Find Next wraps at once, so
+ * its first hit is the oldest one; Find Previous gives the newest one. A hit
  * becomes the selection (it draws inverse) and the view scrolls to it. No hit: a beep
  * and "Not found" in the status field. The selection does not change then.
  *

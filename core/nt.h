@@ -277,6 +277,7 @@ int nt_sel_text(nt_term *t, char *buf, int size);
  * into one logical line, so a hit can cross a wrap. The search starts after
  * cell (from_x, from_line), goes forward (or back with NT_FIND_BACK), and wraps
  * around once. Without NT_FIND_CASE, case folding covers ASCII and Latin-1.
+ * On the alternate screen it covers the screen rows only (lines 0 .. rows-1).
  * Returns 1 on a hit, with its first and last cell in x0,line0 and x1,line1.
  */
 #define NT_FIND_BACK 1

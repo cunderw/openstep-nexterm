@@ -47,8 +47,9 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
 - **Mouse reports.** When a program sets a mouse mode (`?9`, `?1000`, `?1002`, `?1003`), clicks go to the program
   (encodings X10, `?1005` and `?1006`). Shift-click selects text then. With no mouse mode, the right button shows the menu.
 - **Find.** Edit > Find > Find Panel... (Command-f) opens the Find panel: a text field, "Ignore Case" (on at the start),
-  Previous and Next. Find Next (Command-g) and Find Previous (Command-d) search the scrollback and the screen.
-  A search starts after the selection, or at the bottom of the screen when there is no selection. It wraps around once,
+  Previous and Next. Find Next (Command-g) and Find Previous (Command-d) search the scrollback and the screen
+  (on the alternate screen, the screen only). A search starts after the selection, or at the bottom of the screen when
+  there is no selection, so a first Find Next gives the oldest hit and a first Find Previous the newest. It wraps around once,
   and a hit can cross a wrapped line. The hit becomes the selection, and the view scrolls to it. No hit gives a beep and "Not found".
   Enter Selection (Command-e) puts the selected text in the Find field. Jump to Selection (Command-j) scrolls to the selection.
 

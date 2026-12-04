@@ -3,7 +3,7 @@
 # command line holds no hit. After the run, line N is line N - 279 in line space (line 300 is
 # screen row 21, then "fill-done" and the prompt). The needle "  marker" starts with two blanks,
 # so expect-color can read the inverse blanks of a hit (a glyph cell is not one colour).
-# Look: guitest.sh -shot NAME (the panel open, the hit on line 40 inverse at view row 0).
+# Look: guitest.sh -shot NAME (the panel open, the hit in less inverse at row 21).
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -38,6 +38,9 @@ expect-blank 0 7 8
 find-menu Find Next
 expect-find found
 dump-view find-next.view
+# A missing word with Ignore Case on: notfound, and the selection stays.
+find no-such-word
+expect-find notfound
 # Enter Selection takes the selected text; Jump to Selection scrolls from the live screen to it.
 sel-set 0 -239 6 -239
 find-menu Enter Selection
@@ -45,7 +48,19 @@ expect-find-text line 40
 scroller 1
 find-menu Jump to Selection
 dump-view find-jump.view
-# Find Next from "line 40" gives the marker on the same line. The file ends here for the look.
+# Find Next from "line 40" gives the marker on the same line.
 find \x20\x20marker
 expect-find found
 dump-view find-end.view
+# The alternate screen: less shows a file whose rows hold the needle. The view cannot show the
+# main-screen history there, so the search covers the screen rows only: Find Next from no
+# selection (the screen switch cleared it) hits row 21, not marker-40 in the history.
+# (The guest less puts a short file at the bottom: rows 21 and 22, then its "(END)" line.)
+send printf 'alt 1    mar''ker-alt\\nalt 2\\n' > /tmp/nt-find-alt.txt; less /tmp/nt-find-alt.txt\r
+wait-text (END) 20
+wait-idle 500
+find \x20\x20marker
+expect-find found
+dump-view find-alt.view
+expect-color 21 7 8 E5E5E5
+expect-blank 21 5 6

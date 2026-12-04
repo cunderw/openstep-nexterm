@@ -1,9 +1,9 @@
 {
     DYNAMIC_CODE_GEN = YES;
     FILESTABLE = {
-        CLASSES = (NTAppDelegate.m, NTSession.m, NTTermView.m, NTTermViewInput.m, NTGlyphs.m, NTWindowController.m, NTTestHook.m, NTTestHookView.m, NTTestHookInput.m, NTTestHookFind.m, NTFindPanel.m);
+        CLASSES = (NTAppDelegate.m, NTSession.m, NTTermView.m, NTTermViewInput.m, NTGlyphs.m, NTWindowController.m, NTTestHook.m, NTTestHookView.m, NTTestHookInput.m, NTTestHookFind.m, NTFindPanel.m, NTUTF8.m);
         FRAMEWORKS = (AppKit.framework, Foundation.framework);
-        H_FILES = (NTAppDelegate.h, NTSession.h, NTTermView.h, NTGlyphs.h, NTWindowController.h, NTTestHook.h, NTFindPanel.h, ntpty.h);
+        H_FILES = (NTAppDelegate.h, NTSession.h, NTTermView.h, NTGlyphs.h, NTWindowController.h, NTTestHook.h, NTFindPanel.h, NTUTF8.h, ntpty.h);
         OTHER_LINKED = (main.m, ntpty.c);
         OTHER_SOURCES = (Makefile, Makefile.postamble, NeXTerm.iconheader);
     };

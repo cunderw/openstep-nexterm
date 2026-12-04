@@ -81,6 +81,13 @@ static int match_at(find_ctx *f, int x, int line, const nt_cell *c, int n)
     return 1;
 }
 
+/* The first line a search covers: the oldest scrollback line, or row 0 on the alternate
+   screen (its lines are not in the scrollback, and the view cannot show the main history). */
+static int lowest(nt_term *t)
+{
+    return t->alt ? 0 : -t->hist_count;
+}
+
 /* Try every start cell from (ax, al) to (bx, bl), both inclusive, forward or back. */
 static int scan(find_ctx *f, int back, int ax, int al, int bx, int bl)
 {
@@ -88,8 +95,8 @@ static int scan(find_ctx *f, int back, int ax, int al, int bx, int bl)
     const nt_cell *c;
     int line, n, x, xs, xe;
 
-    if (al < -t->hist_count) {
-        al = -t->hist_count;
+    if (al < lowest(t)) {
+        al = lowest(t);
         ax = 0;
     }
     if (bl > t->rows - 1) {
@@ -116,7 +123,7 @@ int nt_search(nt_term *t, const char *utf8, int len, int flags, int from_x, int 
 {
     find_ctx f;
     unsigned int *nd, cp;
-    int i, k, hit, back = (flags & NT_FIND_BACK) != 0, lo = -t->hist_count;
+    int i, k, hit, back = (flags & NT_FIND_BACK) != 0, lo = lowest(t);
 
     if (!utf8 || len <= 0)
         return 0;
