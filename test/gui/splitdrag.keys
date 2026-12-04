@@ -3,11 +3,11 @@
 # pixels. The divider of V(P1,P2) is at x 338..346 of the content (splitdrag-0.layout): its
 # centre is screen x 423; y 275 is the middle of the pane height. Drag it 83 px to the right:
 # the mouse up leaves P1 421 px wide (50 cells and 3 px), and the snap makes it 418.
-wait-log line 14: pause 60
+wait-log line 15: pause 60
 pause 2
 drag 423 275 506 275
 # Then from the snapped divider (content x 418..426, screen x 503) to screen x 150 (content x 69):
 # the snap clamps P1 to its minimum, 178 px.
-wait-log line 24: pause 60
+wait-log line 25: pause 60
 pause 2
 drag 503 275 150 275
