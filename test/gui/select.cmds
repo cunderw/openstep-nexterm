@@ -67,11 +67,19 @@ wait-idle 1500
 mouse click 0 0 0 shift
 copy
 expect-pboard $
-# 11. a non-BMP character (U+1F600, 4 UTF-8 bytes): Copy must not leave the old text
+# 11. a non-BMP character (U+1F600, 4 UTF-8 bytes): Copy puts it on the pasteboard (not the
+#     old text), and Paste gives the same 4 bytes back (cat -v: M-pM-^_M-^XM-^@)
 send printf '\\xf0\\x9f\\x98\\x80 x\\n'\r
 wait-idle 1500
 pboard sentinel-emoji
 mouse click 0 0 1 2
 copy
-expect-pboard EMOJI
+expect-pboard \xf0\x9f\x98\x80
+send stty -echo; cat -v; stty echo\r
+wait-idle 1500
+paste-pb
+send \n
+wait-text M-pM-^_M-^XM-^@ 10
+send \x04
+wait-idle 1000
 quit

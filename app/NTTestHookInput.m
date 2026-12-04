@@ -56,18 +56,20 @@ static NSString *textString(char *s)
     return [str autorelease];
 }
 
-/* str as UTF-8 with C escapes for bytes below 32, for a failure message. */
+/* str for a failure message: ASCII as is, \n, \xHH below 32, \uXXXX above 126.
+   (No UTF-8 encode: the OPENSTEP encoder raises on a surrogate pair.) */
 static void escaped(NSString *str, char *res, int size)
 {
-    NSData *d = str ? [str dataUsingEncoding:NSUTF8StringEncoding] : nil;
-    const unsigned char *p = d ? (const unsigned char *)[d bytes] : 0;
-    int i, n = d ? [d length] : 0, o = 0;
+    int i, n = str ? [str length] : 0, o = 0;
+    unichar c;
 
     if (!str) { strcpy(res, "(none)"); return; }
-    for (i = 0; i < n && o < size - 6; i++) {
-        if (p[i] == '\n') { res[o++] = '\\'; res[o++] = 'n'; }
-        else if (p[i] < 32) o += sprintf(res + o, "\\x%02x", p[i]);
-        else res[o++] = p[i];
+    for (i = 0; i < n && o < size - 8; i++) {
+        c = [str characterAtIndex:i];
+        if (c == '\n') { res[o++] = '\\'; res[o++] = 'n'; }
+        else if (c < 32) o += sprintf(res + o, "\\x%02x", c);
+        else if (c > 126) o += sprintf(res + o, "\\u%04X", c);
+        else res[o++] = (char)c;
     }
     res[o] = 0;
 }
