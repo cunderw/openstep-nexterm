@@ -1,0 +1,32 @@
+# windows (M3.1): newwindow (80x24, cascaded, the key window and the hook's window); text in
+# each window; window 0 again; close window 1 (the close box path); its shell is reaped.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send echo win-""zero\r
+wait-text win-zero 10
+wait-idle 500
+newwindow
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+send echo win-""one\r
+wait-text win-one 10
+wait-idle 500
+dump-layout windows-2.layout
+dump windows-1.dump
+window 0
+send echo again-""zero\r
+wait-text again-zero 10
+wait-idle 500
+dump-layout windows-0.layout
+dump windows-0.dump
+window 1
+close
+wait-gone 10
+window 0
+pause 1
+dump-layout windows-closed.layout
+expect-closed
+expect-reaped
+quit

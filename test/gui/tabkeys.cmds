@@ -1,0 +1,40 @@
+# tabkeys (M3.1, -keys tabkeys.keys): the real Command keys through QEMU (left alt is Command):
+# Command-t, a real click on tab 0, Command-}, Command-{, Command-n, Command-w, Command-W.
+# Each wait below waits for the effect of one key or click (tabkeys.keys sends it when the
+# hook reaches that line), then the layout is dumped.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send echo in-tab-""zero\r
+wait-text in-tab-zero 10
+wait-idle 500
+dump-layout tabkeys-0.layout
+wait-count tabs 2 60
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+send echo in-tab-""one\r
+wait-text in-tab-one 10
+wait-idle 500
+dump-layout tabkeys-t.layout
+wait-text in-tab-zero 60
+wait-idle 500
+dump-layout tabkeys-click.layout
+wait-text in-tab-one 60
+wait-idle 500
+dump-layout tabkeys-next.layout
+wait-text in-tab-zero 60
+wait-idle 500
+dump-layout tabkeys-prev.layout
+wait-count windows 2 60
+pause 2
+dump-layout tabkeys-n.layout
+allow-exit
+wait-count windows 1 60
+pause 2
+dump-layout tabkeys-w.layout
+wait-count windows 0 60
+dump-layout tabkeys-shiftw.layout
+wait-gone 10
+expect-reaped
+quit

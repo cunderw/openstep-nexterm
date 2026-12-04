@@ -1,0 +1,39 @@
+# tabs (M3.1): OSC titles "one" and "two", newtab twice, tab-click 0, next-tab, prev-tab (wraps).
+# Each tab has its own shell: stty size and an echo marker in each, a dump of each tab's pane.
+# The bar appears with the second tab; the window grows by the bar and the rows stay 24.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send printf '\\033]0;one\\007'; echo tab-""zero; stty size\r
+wait-text tab-zero 10
+wait-idle 500
+dump-layout tabs-1.layout
+newtab
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+send printf '\\033]0;two\\007'; echo tab-""one; stty size\r
+wait-text tab-one 10
+wait-idle 500
+dump-layout tabs-2.layout
+dump tabs-t1.dump
+newtab
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+send echo tab-""two; stty size\r
+wait-text tab-two 10
+wait-idle 500
+dump-layout tabs-3.layout
+tab-click 0
+dump-layout tabs-click0.layout
+dump tabs-t0.dump
+next-tab
+dump-layout tabs-next.layout
+prev-tab
+prev-tab
+dump-layout tabs-prev.layout
+dump-pane P1 tabs-p1.dump
+dump-pane P2 tabs-p2.dump
+dump-pane P3 tabs-p3.dump
+quit

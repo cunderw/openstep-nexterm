@@ -1,0 +1,31 @@
+# tabclose (M3.1): three tabs. The shell of tab 1 exits: its tab closes (wait-count tabs 2).
+# The close box of tab 0 closes that tab: one tab is left, the bar goes, and the window is
+# 80x24 again (stty size). Both closed shells are gone, their masters closed, and reaped.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+newtab
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+newtab
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+dump-layout tabclose-3.layout
+tab-click 1
+allow-exit
+send exit\r
+wait-count tabs 2 15
+dump-layout tabclose-2.layout
+tab-click 0 close
+wait-count tabs 1 5
+send stty size\r
+wait-text 24 80 10
+wait-idle 500
+dump-layout tabclose-1.layout
+dump tabclose.dump
+wait-gone 10
+expect-closed
+expect-reaped
+quit

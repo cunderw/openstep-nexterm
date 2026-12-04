@@ -31,6 +31,10 @@ static NSString *utf8String(const char *s)
 - (void)retirePane:(NTPane *)p;
 - (void)showActiveTab;
 - (void)removeEndedPane:(NTPane *)p;
+- (void)syncBar;
+- (void)redrawBar;
+- (void)dropTabAtIndex:(int)i;
+- (void)closeTabAtIndex:(int)i;
 @end
 
 @implementation NTWindowController
@@ -179,7 +183,11 @@ static NSString *utf8String(const char *s)
 
     if ((ev & NT_EV_TITLE) && p == [self activePane]) [self updateTitle];
     if (ev & NT_EV_BELL) NSBeep();
-    if (t && t != [self activeTree]) [t setActivity:YES];   /* the tab mark (M3.1) */
+    /* The tab mark: output or a bell in a tab that is not the active tab. */
+    if (t && t != [self activeTree] && ![t activity]) {
+        [t setActivity:YES];
+        [self redrawBar];
+    } else if ((ev & NT_EV_TITLE) && t && p == [t activePane]) [self redrawBar];   /* the label */
     if ([delegate respondsToSelector:@selector(windowController:sessionDataArrived:)])
         [delegate windowController:self sessionDataArrived:[p session]];
 }
@@ -228,7 +236,7 @@ static NSString *utf8String(const char *s)
     [t setActivity:NO];
     [window makeFirstResponder:[[t activePane] view]];
     [self updateTitle];
-    [window display];
+    [window display];   /* every view, the bar too: the root view's cells draw in full */
 }
 
 - (void)removePane:(NTPane *)p
@@ -250,16 +258,10 @@ static NSString *utf8String(const char *s)
         if (t == [self activeTree]) [window makeFirstResponder:[[t activePane] view]];
         return;
     }
-    /* The tab is empty: drop it, and show a neighbour when it was the active tab.
-       (M3.1: the bar goes when one tab is left.) */
+    /* The tab is empty (its root view left the window): drop it. */
     i = [tabs indexOfObjectIdenticalTo:t];
     [[t retain] autorelease];
-    [tabs removeObjectAtIndex:i];
-    if (i < activeTab) activeTab--;
-    else if (i == activeTab) {
-        if (activeTab >= (int)[tabs count]) activeTab = [tabs count] - 1;
-        [self showActiveTab];
-    }
+    [self dropTabAtIndex:i];
 }
 
 - (void)closeActive:(id)sender
@@ -282,6 +284,7 @@ static NSString *utf8String(const char *s)
     int i, j;
 
     closing = YES;
+    [tabBar setTarget:nil];
     for (i = 0; i < (int)[a count]; i++) {
         NTPaneTree *t = [a objectAtIndex:i];
         for (j = 0; j < [t paneCount]; j++) [self retirePane:[t paneAtIndex:j]];
@@ -328,6 +331,8 @@ static NSString *utf8String(const char *s)
 
     for (i = 0; i < np; i++) { was[2 * i] = [[t paneAtIndex:i] cols]; was[2 * i + 1] = [[t paneAtIndex:i] rows]; }
     for (i = 0; i < (int)[tabs count]; i++) [[tabs objectAtIndex:i] setFrame:area];
+    if ([tabBar superview])
+        [tabBar setFrame:NSMakeRect(0, area.size.height, area.size.width, [NTTabBar barHeight])];
     /* The tree object and its panes are the same: setFrame: adds and drops no pane. */
     for (i = 0; i < np && i < [t paneCount]; i++)
         if ([[t paneAtIndex:i] cols] != was[2 * i] || [[t paneAtIndex:i] rows] != was[2 * i + 1]) changed = 1;
@@ -381,24 +386,145 @@ static NSString *utf8String(const char *s)
 
 /* ------------------------------------------------------------ tabs (M3.1) */
 
-- (void)newTab:(id)sender { NSBeep(); }
-- (void)selectNextTab:(id)sender { NSBeep(); }
-- (void)selectPreviousTab:(id)sender { NSBeep(); }
-- (void)closeTab:(id)sender { NSBeep(); }
-- (void)tabBarClicked:(id)sender { }
+/*
+ * The bar is in the window when the window has two or more tabs. When it comes or goes, the
+ * window grows or shrinks by the bar height and keeps its top edge, so the tab area keeps its
+ * size and no pane changes its rows. Call this after every change of the tab count and before
+ * any tree gets a new frame: a tree frame set between the two would resize the panes twice.
+ */
+- (void)syncBar
+{
+    BOOL want = [self barShown], have = [tabBar superview] != nil;
+    float h = [NTTabBar barHeight];
+    NSRect f;
+
+    if (want == have) return;
+    if (!tabBar) {
+        tabBar = [[NTTabBar alloc] initWithFrame:NSMakeRect(0, 0, 10, h)];
+        [tabBar setTarget:self];
+    }
+    f = [window frame];
+    if (want) {
+        f.origin.y -= h;
+        f.size.height += h;
+        [window setFrame:f display:NO];
+        [[window contentView] addSubview:tabBar];
+    } else {
+        [tabBar removeFromSuperview];
+        f.origin.y += h;
+        f.size.height -= h;
+        [window setFrame:f display:NO];
+    }
+    [self windowDidResize:nil];   /* the bar and every tree get their frames */
+    [window display];             /* the panes moved by the bar height */
+}
+
+- (void)redrawBar
+{
+    if (![tabBar superview] || ![window isVisible]) return;
+    [tabBar display];
+    [window flushWindow];
+}
+
+/* Drop tab i from the list. Its root view is out of the window and its panes are torn down. */
+- (void)dropTabAtIndex:(int)i
+{
+    BOOL wasActive = (i == activeTab);
+
+    [tabs removeObjectAtIndex:i];
+    if (i < activeTab) activeTab--;
+    else if (wasActive && activeTab >= (int)[tabs count]) activeTab = [tabs count] - 1;
+    [self syncBar];
+    if (wasActive) [self showActiveTab];
+    else [self redrawBar];
+}
+
+/* Close every pane of tab i (no confirm before M3.3). The last tab closes the window. */
+- (void)closeTabAtIndex:(int)i
+{
+    NTPaneTree *t;
+    int j;
+
+    if (closing || i < 0 || i >= (int)[tabs count]) return;
+    if ([tabs count] == 1) {
+        [window performClose:nil];
+        return;
+    }
+    t = [[[tabs objectAtIndex:i] retain] autorelease];
+    /* The window does not retain its first responder (rule 3). */
+    if (i == activeTab) [window makeFirstResponder:window];
+    [[t rootView] removeFromSuperview];
+    for (j = 0; j < [t paneCount]; j++) [self retirePane:[t paneAtIndex:j]];
+    [t teardown];
+    [self dropTabAtIndex:i];
+}
+
+/* A new tab with one pane that fills the tab area, after the last tab; it becomes the active tab. */
+- (void)newTab:(id)sender
+{
+    NTPane *p;
+    NTPaneTree *t;
+
+    if (closing) return;
+    /* With one tab the tab area grows by the bar later; its size stays. */
+    p = [self makePaneWithFrame:NSMakeRect(0, 0, [self tabArea].size.width, [self tabArea].size.height)];
+    if (!p) return;
+    t = [[NTPaneTree alloc] initWithPane:p owner:self];
+    [tabs addObject:t];
+    [t release];
+    [self syncBar];
+    [self selectTabAtIndex:[tabs count] - 1];
+}
+
+- (void)selectNextTab:(id)sender
+{
+    int n = [tabs count];
+    if (n < 2) { NSBeep(); return; }
+    [self selectTabAtIndex:(activeTab + 1) % n];
+}
+
+- (void)selectPreviousTab:(id)sender
+{
+    int n = [tabs count];
+    if (n < 2) { NSBeep(); return; }
+    [self selectTabAtIndex:(activeTab + n - 1) % n];
+}
+
+/* The tab bar's close box gives its clicked tab; any other sender closes the active tab. */
+- (void)closeTab:(id)sender
+{
+    [self closeTabAtIndex:sender == tabBar ? [tabBar clickedTab] : activeTab];
+}
+
+- (void)tabBarClicked:(id)sender
+{
+    if ([sender clickedClose]) [self closeTab:sender];
+    else [self selectTabAtIndex:[sender clickedTab]];
+}
 
 - (void)selectTabAtIndex:(int)i
 {
     NTPaneTree *old = [self activeTree];
     id f = [window firstResponder];
 
-    if (i < 0 || i >= (int)[tabs count] || i == activeTab) return;
+    if (closing || i < 0 || i >= (int)[tabs count] || i == activeTab) return;
     if ([f isKindOfClass:[NTTermView class]] && [[f superview] isKindOfClass:[NTPane class]] &&
         [old containsPane:(NTPane *)[f superview]])
         [window makeFirstResponder:window];
     [[old rootView] removeFromSuperview];
     activeTab = i;
     [self showActiveTab];
+}
+
+/* Menu items: the pane items ask the pane code (NTPaneTree.m). Next and Previous Tab stay
+   enabled with one tab (the action beeps), as every other item. */
+- (BOOL)validateMenuItem:(id <NSMenuItem>)item
+{
+    SEL a = [item action];
+    if (a == @selector(splitVertically:) || a == @selector(splitHorizontally:) ||
+        a == @selector(selectNextPane:) || a == @selector(selectPreviousPane:))
+        return [self validatePaneMenuItem:item];
+    return YES;
 }
 
 @end
