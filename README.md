@@ -247,7 +247,8 @@ with nothing between them), `themes`, `colors0` (the profile store, the saved do
 Info panel, M4.2); `prefspanel`, `prefswell`, `prefsbad`, `prefsync`, `prefskeys` (`-keys`), `prefsfield` (`-keys`: Return, Tab and a click in a field) (the Preferences panel, M4.4); `findclose` (`-keys`: Command-w closes the Find panel, M4.4);
 `theme`, `themeall`, `fontsize`, `fontohlfs`, `cursorprof`, `cursordraw`, `cursortext`, `scrollprof`, `bellprof`,
 `cmdprof`, `newsize`, `altmeta`, `splitprof`, `profdel`, `profrename`, `fitmin` (live apply of profile changes, M4.3);
-`prefslive` (a theme from the Preferences panel applies to the open pane, M4.4).
+`prefslive` (a theme from the Preferences panel applies to the open pane, M4.4); `rawthen` (the tty in raw mode
+and back, then `ls -l` and `top`, under Paper, M4.4).
 `prefslook`, `themelook-classic`, `themelook-paper`, `themelook-graphite`, `themelook-dusk`, `fontlook-small`,
 `fontlook-large`, `fontlook-ohlfs`, `fontlook-ohlfs12` and `fontlook-ohlfs16` end without `quit`: run them with `-shot NAME`.
 Profile dumps: `dump-profiles` (`*.profiles`), `dump-themes` (`*.themes`), `dump-colors` (`*.colors`), `dump-prefs` (`*.prefs`).
