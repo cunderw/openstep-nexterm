@@ -304,7 +304,8 @@ static unsigned int cellCh(nt_term *t, int x, int line)
 
     if (!session) return;
     t = [session term];
-    first = -nt_history_count(t);
+    /* the alternate screen has no scrollback: the view cannot show the main history there */
+    first = nt_mode(t, NT_MODE_ALT_SCREEN) ? 0 : -nt_history_count(t);
     for (line = nt_rows(t) - 1; line >= first; line--) {
         c = nt_line(t, line, &n);
         for (x = 0; c && x < n; x++) if (c[x].ch != 0 && c[x].ch != ' ') break;

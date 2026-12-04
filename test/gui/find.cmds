@@ -64,3 +64,10 @@ expect-find found
 dump-view find-alt.view
 expect-color 21 7 8 E5E5E5
 expect-blank 21 5 6
+# Select All on the alternate screen covers the screen rows only (not the main history).
+select-all
+dump-view find-alt-all.view
+# Find Next from the end of that selection wraps to the hit on row 21 again. The file ends here for the look.
+find \x20\x20marker
+expect-find found
+expect-color 21 7 8 E5E5E5

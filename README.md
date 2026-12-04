@@ -38,10 +38,10 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
   On the alternate screen (vim, less), Shift-Page Up goes to the program.
 - **Selection.** Drag to select characters. Double-click selects a word, triple-click a line. Shift-click and Shift-drag extend the selection.
   A word is a run of characters other than space and ``"'()[]{}<>|;,`` and the backquote, so a double-click takes a whole path or URL.
-  The selection moves with the scrollback. It stays when output writes over it. Resize, a screen switch or eviction clears it.
-- **Copy and Paste.** Copy (Command-C) copies the selection. A selection alone does not copy.
-  Paste (Command-V) removes ESC bytes and sends LF and CR LF as CR. Under bracketed paste (`?2004`) it adds the brackets.
-  Select All (Command-A) selects from the oldest scrollback line to the last line that is not blank.
+  The selection moves with the scrollback. It stays when output writes over it. Resize, a screen switch, eviction of a selected line, RIS, ED 3 and a region scroll that moves selected rows clear it.
+- **Copy and Paste.** Copy (Command-c) copies the selection. A selection alone does not copy.
+  Paste (Command-v) removes ESC bytes and sends LF and CR LF as CR. Under bracketed paste (`?2004`) it adds the brackets.
+  Select All (Command-a) selects from the oldest scrollback line (row 0 on the alternate screen) to the last line that is not blank.
 - **Services.** The Services menu gets the selection as a string, and a service can return a string as a paste.
 - **File drag.** Drop files from the File Viewer on the window. The app types the names shell-quoted (`'a b'`), each with a space after it.
 - **Mouse reports.** When a program sets a mouse mode (`?9`, `?1000`, `?1002`, `?1003`), clicks go to the program
