@@ -2,6 +2,8 @@
 # collapses, P3 takes its place at 36x24 and becomes active (the first pane of the other
 # child). close-pane (Command-w) closes P3, then P1: the space goes back each time, and P4 is
 # 80x24 again. The app has reaped the three shells.
+# wait-idle before close-pane: "stty size" can still be the foreground job when its output
+# shows, and Close then asks (M3.3 confirm), which no hook answer expects here.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -20,6 +22,7 @@ wait-count panes 3 15
 dump-layout splitclose-1.layout
 send PS1='$ '; clear; stty size\r
 wait-text 24 36 10
+wait-idle 500
 close-pane
 dump-layout splitclose-2.layout
 close-pane
