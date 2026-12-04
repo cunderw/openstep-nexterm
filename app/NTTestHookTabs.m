@@ -20,12 +20,18 @@
  * verb (no free pty; expect-alert checks its text). "tab-click N close" does not fail when a
  * confirm answered no (the tab stays); it then does not try the hitTest path.
  *   window N         make window N (the app delegate's list) key, and the hook's window.
+ *   expect-bar-drawn (M3.3) fail unless the tab bar as drawn in the window now is the bar that
+ *                    -[NTTabBar drawRect:] draws from the model: it reads the bar's pixels back
+ *                    from the window, draws the bar, reads them again and compares. A label that
+ *                    changed without a bar redraw (the stale label) fails. The log gives each
+ *                    tab's label. Fails when the bar is not shown.
  * Each verb logs the window frame (screen, bottom-left origin) and the top edge, so a log
  * shows that the bar keeps the top edge and that a new window cascades.
  */
 #import "NTTestHook.h"
 #import "NTAppDelegate.h"
 #import "NTTabBar.h"
+#import "NTPaneTree.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -196,8 +202,68 @@ static NTTabBar *barOf(NTWindowController *c)
     return NT_VERB_GO;
 }
 
+/* The pixels of the bar as the window holds them now (a planar bitmap has one plane for each
+   sample). Returns the bytes of every plane, or nil. */
+static NSData *barPixels(NTTabBar *bar, int *bpp)
+{
+    NSBitmapImageRep *bm;
+    NSMutableData *d;
+    unsigned char *planes[5];
+    int p, np, n;
+
+    [bar lockFocus];
+    bm = [[NSBitmapImageRep alloc] initWithFocusedViewRect:[bar bounds]];
+    [bar unlockFocus];
+    if (!bm) return nil;
+    np = [bm isPlanar] ? [bm numberOfPlanes] : 1;
+    *bpp = [bm isPlanar] ? [bm bitsPerSample] : [bm bitsPerPixel];
+    if (np < 1 || np > 5 || *bpp < 1) { [bm release]; return nil; }
+    [bm getBitmapDataPlanes:planes];
+    n = [bm bytesPerRow] * [bm pixelsHigh];
+    d = [NSMutableData data];
+    for (p = 0; p < np; p++) [d appendBytes:planes[p] length:n];
+    [bm release];
+    return d;
+}
+
+- (int)expectBarDrawn
+{
+    NTTabBar *bar = barOf(wc);
+    NSData *was, *now;
+    const unsigned char *a, *b;
+    char msg[700];
+    int i, n, bpp = 0, bpp2 = 0, diff = 0, first = -1, last = -1, len;
+
+    if (!bar) { [self fail:"expect-bar-drawn: the tab bar is not shown"]; return NT_VERB_STOP; }
+    was = barPixels(bar, &bpp);
+    [bar display];
+    [[wc window] flushWindow];
+    now = barPixels(bar, &bpp2);
+    if (!was || !now || [was length] != [now length] || bpp != bpp2) {
+        [self fail:"expect-bar-drawn: cannot read the bar's pixels back"];
+        return NT_VERB_STOP;
+    }
+    a = [was bytes];
+    b = [now bytes];
+    n = [was length];
+    for (i = 0; i < n; i++)
+        if (a[i] != b[i]) { diff++; if (first < 0) first = i; last = i; }
+    len = sprintf(msg, "expect-bar-drawn: %d of %d bytes differ (%d bits a pixel); labels:", diff, n, bpp);
+    for (i = 0; i < [wc tabCount] && len < 600; i++)
+        len += sprintf(msg + len, " %d%s \"%.40s\"", i, i == [wc activeTabIndex] ? "*" : "",
+            [[wc treeAtIndex:i] label]);
+    if (diff) {
+        sprintf(msg + len, "; the drawn bar is stale (bytes %d to %d)", first, last);
+        [self fail:msg];
+        return NT_VERB_STOP;
+    }
+    [self log:msg];
+    return NT_VERB_GO;
+}
+
 - (int)tabsVerb:(const char *)verb rest:(char *)rest
 {
+    if (strcmp(verb, "expect-bar-drawn") == 0) return [self expectBarDrawn];
     if (strcmp(verb, "newtab") == 0) return [self tabAction:@selector(newTab:) verb:verb];
     if (strcmp(verb, "next-tab") == 0) return [self tabAction:@selector(selectNextTab:) verb:verb];
     if (strcmp(verb, "prev-tab") == 0) return [self tabAction:@selector(selectPreviousTab:) verb:verb];

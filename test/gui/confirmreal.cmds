@@ -10,7 +10,7 @@ wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; vim -i NONE /tmp/cr.txt\r
 wait-idle 3000
 close-pane
-expect-confirm 1 pane runs a program. Close it?
+expect-confirm Close: 1 pane runs a program. Close it?
 wait-count panes 1 10
 dump-layout confirmreal.layout
 quit

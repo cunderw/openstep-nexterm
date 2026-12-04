@@ -1,0 +1,9 @@
+windows 1 current 0
+window 0 key tabs 2 active 1 bar yes content 658x404 title "right"
+tab 0 panes 1 active P1 mark no label "one"
+tree 0 P1
+pane P1 tab 0 80x24 at 0,20 size 658x384 active
+tab 1 panes 2 active P3 mark no label "right"
+tree 1 V(P2,P3)
+pane P2 tab 1 40x24 at 0,20 size 338x384
+pane P3 tab 1 36x24 at 346,20 size 312x384 active focus

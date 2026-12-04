@@ -12,17 +12,17 @@ wait-idle 3000
 # 1. Close (Command-w) on the vim pane, Cancel: the pane stays.
 confirm-next no
 close-pane
-expect-confirm 1 pane runs a program. Close it?
+expect-confirm Close: 1 pane runs a program. Close it?
 wait-count panes 2 1
 # 2. Quit (Command-q) while vim runs, Cancel: the app stays up and runs the next verbs.
 confirm-next no
 keyequiv q
-expect-confirm 1 pane runs a program. Quit NeXTerm?
+expect-confirm Quit: 1 pane runs a program. Quit NeXTerm?
 dump-layout confirm-1.layout
 # 3. Close on the vim pane, Close: the pane goes.
 confirm-next yes
 close-pane
-expect-confirm 1 pane runs a program. Close it?
+expect-confirm Close: 1 pane runs a program. Close it?
 wait-count panes 1 5
 # 4. Close on a pane with an idle shell: no confirm.
 split v
@@ -38,25 +38,48 @@ pause 4
 tab-click 0
 confirm-next no
 tab-click 1 close
-expect-confirm 1 pane runs a program. Close the tab?
+expect-confirm Close: 1 pane runs a program. Close the tab?
 wait-count tabs 2 1
 confirm-next yes
 tab-click 1 close
-expect-confirm 1 pane runs a program. Close the tab?
+expect-confirm Close: 1 pane runs a program. Close the tab?
 wait-count tabs 1 5
 dump-layout confirm-2.layout
-# 6. The window (its close box) while sleep runs: Cancel keeps it, Close closes it.
-send sleep 30\r
+# 6. Two panes run sleep: the plural text in the quit and the window close confirm (Cancel).
+split v
+wait-idle 1500
+send sleep 60\r
+prev-pane
+send sleep 60\r
 wait-idle 1000
 confirm-next no
+keyequiv q
+expect-confirm Quit: 2 panes run a program. Quit NeXTerm?
+confirm-next no
 close
-expect-confirm 1 pane runs a program. Close the window?
+expect-confirm Close: 2 panes run a program. Close the window?
+wait-count panes 2 1
+# 7. Close (Command-w) on the split pane, Close; then Command-w on the only pane left: a
+#    window close, so the window question (performClose, windowShouldClose:). Cancel.
+next-pane
+confirm-next yes
+close-pane
+expect-confirm Close: 1 pane runs a program. Close it?
+wait-count panes 1 5
+confirm-next no
+close-pane
+expect-confirm Close: 1 pane runs a program. Close the window?
+wait-count windows 1 1
+# 8. The window (its close box) while sleep still runs: Cancel keeps it, Close closes it.
+confirm-next no
+close
+expect-confirm Close: 1 pane runs a program. Close the window?
 dump-layout confirm-3.layout
 confirm-next yes
 close
-expect-confirm 1 pane runs a program. Close the window?
+expect-confirm Close: 1 pane runs a program. Close the window?
 wait-gone 15
 pause 2
-expect-reaped 4
+expect-reaped 5
 dump-layout confirm-4.layout
 quit

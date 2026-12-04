@@ -1,0 +1,36 @@
+# tablabel (M3.3): the tab bar AS DRAWN shows the label of each tab's active pane. The label
+# (the active pane's title) changes when another pane becomes active, with no output.
+# expect-bar-drawn reads the bar's pixels back from the window, draws the bar from the model
+# and compares: a stale label fails. (The layout dump's label comes from the model, so the
+# dumps alone cannot see a stale bar.)
+# Tab 0: P1 "one". Tab 1: V(P2 "left", P3 "right").
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;one\\007'\r
+wait-idle 1000
+newtab
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;left\\007'\r
+wait-idle 1000
+split v
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;right\\007'\r
+wait-idle 1000
+expect-bar-drawn
+dump-layout tablabel-1.layout
+# 1. prev-pane and next-pane (Command-[ and Command-]): the label follows the active pane.
+prev-pane
+expect-bar-drawn
+dump-layout tablabel-2.layout
+next-pane
+expect-bar-drawn
+# 2. The active pane of the hidden tab 1 (P3 "right") exits: P2 becomes its active pane and
+#    tab 1's label is "left" (removePane: redraws the bar for a hidden tab).
+allow-exit
+send sleep 3; exit\r
+tab-click 0
+expect-bar-drawn
+wait-idle 500
+pause 8
+expect-bar-drawn
+dump-layout tablabel-3.layout
+quit

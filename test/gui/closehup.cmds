@@ -16,7 +16,7 @@ expect-pending
 # sleep runs: the close asks first (M3.3); the hook answers Close
 confirm-next yes
 close
-expect-confirm 1 pane runs a program. Close the window?
+expect-confirm Close: 1 pane runs a program. Close the window?
 wait-gone 15
 expect-closed
 pause 2

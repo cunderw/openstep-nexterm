@@ -110,8 +110,9 @@ static BOOL failSpawn;
     } else
         master = nt_pty_spawn(nt_rows(term), nt_cols(term), shell, argv, childEnv(pw, shell), &pid, 0);
     if (master < 0) {
-        if (why && master == NT_PTY_NOFORK)
-            *why = [NSString stringWithFormat:@"Cannot start the shell: fork failed (%s).", strerror(errno)];
+        if (why && (master == NT_PTY_NOFORK || master == NT_PTY_NOPIPE))
+            *why = [NSString stringWithFormat:@"Cannot start the shell: %s failed (%s).",
+                master == NT_PTY_NOPIPE ? "pipe" : "fork", strerror(errno)];
         else if (why)
             *why = @"No free pseudo-terminal: every /dev/pty device is in use.";
         master = -1;

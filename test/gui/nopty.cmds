@@ -6,15 +6,15 @@ send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
 fail-next-spawn
 newtab
-expect-alert pseudo-terminal
+expect-alert NeXTerm: No free pseudo-terminal
 wait-count tabs 1 1
 fail-next-spawn
 split v
-expect-alert pseudo-terminal
+expect-alert NeXTerm: No free pseudo-terminal
 wait-count panes 1 1
 fail-next-spawn
 newwindow
-expect-alert pseudo-terminal
+expect-alert NeXTerm: No free pseudo-terminal
 wait-count windows 1 1
 dump-layout nopty-1.layout
 send echo still-""running\r

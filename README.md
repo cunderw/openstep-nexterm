@@ -45,9 +45,10 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
   When the shell of a pane exits, the pane closes in the same way.
 - **Close confirm.** Close, the close box of a tab, Close Window and Quit ask first when a pane that they close runs a program
   (the foreground process group of its pseudo-terminal is not the shell: vim, top, sleep). The panel names the number of panes.
-  Return presses Close (or Quit); Cancel keeps everything. A pane with an idle shell closes with no question.
+  The panel title is the command: Close or Quit. Return presses Close (or Quit); Cancel keeps everything.
+  A pane with an idle shell closes with no question. Close on the only pane of a window asks about the window.
 - **No free pseudo-terminal.** When every `/dev/pty` device is in use, a new window, tab or split makes nothing.
-  An alert tells why, and the other panes run on.
+  An alert (title NeXTerm) tells why, and the other panes run on.
 
 | Key | Menu item | Action |
 |---|---|---|
@@ -130,7 +131,8 @@ Tests (M3): `layout1`, `exitclose` (the layout dump, a shell exit); `tabs`, `tab
 `splitscroll`, `splitmin`, `splitnarrow`, `splitfocus`, `splitfocusout`, `splitkeys`, `splitdrag`, `splitlook` (split panes);
 `confirm`, `confirmreal` (the close and quit confirm; `confirmreal` presses Return in the real panel), `nopty` (no free
 pseudo-terminal), `splitrace` (two splits at once: each shell gets the size of its pane), `tabsplit` (splits in a hidden tab
-through a window resize, a pane exit and a tab close), `m3look` (the look: three tabs, a 2x2 split).
+through a window resize, a pane exit and a tab close), `tablabel` (the drawn tab bar shows the label of the active pane after
+next-pane, prev-pane and a pane exit in a hidden tab), `m3look` (the look: three tabs, a 2x2 split).
 `tablook`, `splitlook` and `m3look` end without `quit`: run them with `-shot NAME`.
 `tools/secondinstance.sh -vm VM -dir NAME`: step 1 checks under gdb that no freed menu cell stays in the AppKit
 key equivalent table. Step 2 starts a second instance next to a first one; it must run 25 s with no new FREED line.
