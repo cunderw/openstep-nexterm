@@ -705,7 +705,6 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
 - (void)sessionEnded
 {
     if (!finished && !allowExit) [self fail:"the shell exited before the verbs ended"];
-    if (state == W_COUNT) [self check];
 }
 
 - (BOOL)keepsAppAlive { return closedByVerb != 0 || allowExit != 0; }
@@ -722,7 +721,12 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
 - (void)shellClosedPid:(int)pid fd:(int)fd
 {
     char msg[100];
-    if (nClosed >= NT_MAX_CLOSED) return;
+    if (nClosed >= NT_MAX_CLOSED) {
+        /* wait-gone, expect-closed and expect-reaped would skip this shell: fail, do not drop it */
+        sprintf(msg, "more than %d closed shells: pid %d is not recorded", NT_MAX_CLOSED, pid);
+        [self fail:msg];
+        return;
+    }
     closedPids[nClosed] = pid;
     closedFds[nClosed] = fd;
     nClosed++;
@@ -737,7 +741,6 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
     if (c != wc) return;
     [self setController:nil];
     if (!closedByVerb && !allowExit && !finished) [self fail:"the window closed before the verbs ended"];
-    if (state == W_COUNT) [self check];
 }
 
 @end

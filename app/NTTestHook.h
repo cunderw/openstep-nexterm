@@ -109,7 +109,8 @@ int NTTestUnescape(char *s);
 - (void)sessionEnded;
 /* YES after the close verb or allow-exit: the app must not quit when its last window closes. */
 - (BOOL)keepsAppAlive;
-/* The app delegate: a pane's shell closed (pid, master fd before the close); a window closed. */
+/* The app delegate: a pane's shell closed (pid, master fd before the close); a window closed.
+   Neither runs the next verbs (they come inside a close or a read): the 20 ms tick does. */
 - (void)shellClosedPid:(int)pid fd:(int)fd;
 - (void)windowClosed:(NTWindowController *)c;
 /* YES once the hook terminates the app (quit, hook.quit, a failure): no quit confirm (M3.3). */

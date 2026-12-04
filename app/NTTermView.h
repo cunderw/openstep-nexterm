@@ -19,6 +19,7 @@
     double syncStart;
     NSTimer *blinkTimer;
     BOOL blinkOff, focused, altIsMeta;
+    BOOL activatingClick;        /* see -takeActivatingClick */
     id probeTarget;              /* test hook: swallow keys until one arrives */
     /* stats */
     unsigned long frames, fullFrames, copyFrames;
@@ -31,11 +32,15 @@
 }
 - (id)initWithSession:(NTSession *)s;
 + (NSSize)cellSize;
-- (NSSize)contentSizeForCols:(int)c rows:(int)r;
 - (void)scheduleFrame;           /* after new data: draw within 25 ms */
 - (void)drawFrameNow;            /* draw the dirty rows at once */
 - (void)setFocused:(BOOL)f;
 - (void)setProbeTarget:(id)t;    /* t gets -probeKeyArrived: (NSString *) */
+/* YES once after this view became the first responder from a left mouse down inside it
+   (the window makes the clicked view first responder before its mouseDown:). The input code
+   (M3.2) asks it in mouseDown:, so that a first click in an inactive pane only focuses it.
+   It clears the flag; so does -resignFirstResponder. */
+- (BOOL)takeActivatingClick;
 /* The pane frees the session: stop the timers and forget the session and the anchor.
    (The blink timer keeps the view alive after its window closes.) */
 - (void)detach;

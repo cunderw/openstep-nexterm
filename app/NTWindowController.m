@@ -11,6 +11,7 @@
 #import "NTPaneTree.h"
 #import "NTTabBar.h"
 #include <string.h>
+#include <stdlib.h>
 
 #define STYLE (NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask)
 
@@ -317,14 +318,21 @@ static NSString *utf8String(const char *s)
     return [NSWindow frameRectForContentRect:c styleMask:STYLE].size;
 }
 
+/* Display when the cells of ANY pane in the window (the active tab) changed: with splits a
+   resize can change one pane and not the active one. */
 - (void)windowDidResize:(NSNotification *)n
 {
-    NTPane *p = [self activePane];
-    int c0 = [p cols], r0 = [p rows], i;
+    NTPaneTree *t = [self activeTree];
+    int i, np = [t paneCount], *was = (int *)malloc(sizeof(int) * 2 * (np + 1)), changed = 0;
     NSRect area = [self tabArea];
 
+    for (i = 0; i < np; i++) { was[2 * i] = [[t paneAtIndex:i] cols]; was[2 * i + 1] = [[t paneAtIndex:i] rows]; }
     for (i = 0; i < (int)[tabs count]; i++) [[tabs objectAtIndex:i] setFrame:area];
-    if ([p cols] != c0 || [p rows] != r0) [window display];
+    /* The tree object and its panes are the same: setFrame: adds and drops no pane. */
+    for (i = 0; i < np && i < [t paneCount]; i++)
+        if ([[t paneAtIndex:i] cols] != was[2 * i] || [[t paneAtIndex:i] rows] != was[2 * i + 1]) changed = 1;
+    free(was);
+    if (changed) [window display];
 }
 
 - (void)setCols:(int)c rows:(int)r

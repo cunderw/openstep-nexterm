@@ -105,12 +105,6 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     session = nil;
 }
 
-/* The window content: the cells and the scroller at the right edge. */
-- (NSSize)contentSizeForCols:(int)c rows:(int)r
-{
-    return NSMakeSize(c * cw + [NSScroller scrollerWidth], r * ch);
-}
-
 - (BOOL)isOpaque { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
 
@@ -118,6 +112,11 @@ static unsigned int half(unsigned int fg, unsigned int bg)
    key; the pane (the superview) makes itself the active pane of its tab. */
 - (BOOL)becomeFirstResponder
 {
+    NSEvent *ev = [NSApp currentEvent];
+
+    /* A left click in this view made it the first responder: the pane becomes active from a click. */
+    activatingClick = ev && [ev type] == NSLeftMouseDown && [ev window] == [self window] &&
+        NSPointInRect([self convertPoint:[ev locationInWindow] fromView:nil], [self bounds]);
     [self setFocused:[[self window] isKeyWindow]];
     if ([[self superview] respondsToSelector:@selector(termViewBecameFirstResponder)])
         [[self superview] performSelector:@selector(termViewBecameFirstResponder)];
@@ -126,8 +125,16 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 
 - (BOOL)resignFirstResponder
 {
+    activatingClick = NO;
     [self setFocused:NO];
     return YES;
+}
+
+- (BOOL)takeActivatingClick
+{
+    BOOL was = activatingClick;
+    activatingClick = NO;
+    return was;
 }
 - (unsigned long)frames { return frames; }
 - (unsigned long)copyFrames { return copyFrames; }
