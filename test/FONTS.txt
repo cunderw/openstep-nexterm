@@ -1,0 +1,129 @@
+NeXTerm M4.0: colour readback, fonts and cells, user defaults in OPENSTEP 4.2 (Intel)
+====================================================================================
+
+Date: 2026-12-04. Build VM nexterm2, guest directory /me/nexterm-m4-probe.
+Raw outputs are in nexterm-spike/m40/ (fontmetrics.txt, defprobe.txt, defprobe-hold.txt,
+fontshot/). Shots are in openstep-qemu-env/shots/m4-font-*.png (not committed).
+
+P1: colour readback (test/gui/colorprobe.cmds)
+----------------------------------------------
+The test draws truecolor background blocks on row 0 and reads them back with expect-color.
+hook.log (the value is the first pixel that NSReadPixel reads, before the 0x20 slack):
+
+  check                          before a colour draw      after a colour draw
+  expect-blank row 10 (000000)   #000000, 1 plane 8 bits   #000000, 1 plane 32 bits
+  expect-color CD0000            -                         #CD0000, 1 plane 24 bits
+  expect-color 00CD00            -                         #00CD00, 1 plane 24 bits
+  expect-color 1E50A0            -                         #1E50A0, 1 plane 24 bits
+  expect-color AAAAAA            -                         #AAAAAA, 1 plane 24 bits
+  expect-color FFFFFF            -                         #FFFFFF, 1 plane 24 bits
+
+- A new window has an 8-bit grey backing. The first colour draw makes it RGB (24 or 32 bits a
+  pixel). After that, every read value is exact. setDepthLimit: is not necessary.
+- A window that draws only greys stays 8-bit grey. This probe read only 000000 in that state;
+  the M2 and M3 tests read E5E5E5 there (to 0x20). A colour that is not grey cannot be in such
+  a window, because its draw makes the window RGB.
+- The dump gives the core's colours as text: "attr 0 0-3 bg=#CD0000".
+- Method for M4.3 and M4.4: use expect-color with the theme's RRGGBB at a cell that is all
+  background (a blank cell, or an inverse blank for the selection). Also check the dump's
+  attr lines. The readback is exact, so a slack of 0x20 is wider than necessary; two theme
+  colours that differ by less than 0x20 a channel need a smaller slack.
+
+P2: fonts (test/probes/fontmetrics.m)
+-------------------------------------
+fontmetrics runs as "me" through nxlaunch. Values (the full output is nexterm-spike/m40/fontmetrics.txt):
+
+- availableFonts has 17 fonts. Fixed pitch: Courier, Courier-Bold, Courier-Oblique,
+  Courier-BoldOblique, Ohlfs. Ohlfs has no bold or oblique face.
+- fontWithName:size: gives a font for every face at 9, 10, 11, 12, 13, 14, 16 and 18.
+- screenFont is not nil only at these sizes. The advance is [[f screenFont] widthOfString:@"M"]:
+    Courier (all 4 faces)   10 = 6, 12 = 7, 14 = 9, 18 = 11
+    Ohlfs                   9 = 5, 10 = 6, 12 = 8, 16 = 11
+- Trap: [[f screenFont] maximumAdvancement].width is 0.006 to 0.011 (a scale error).
+  Use widthOfString: for the screen advance.
+- The printer font advance is 0.6 x size for both families (Courier 13 = 7.8).
+- ascender and descender of the printer font (Courier): 13 = 8.177 / -2.041.
+  Today's baseline formula, int(-descender + (CELL_H - size) / 2 + 0.99), gives 4 at Courier 13.
+
+Glyph extents. A throwaway build (font and cell from a file, not committed) drew the test text
+in a tall cell. A Python script on the Mac measured the glyph pixels above and below the
+baseline: ASCII (A-Z, a-z, 0-9, punctuation, bold) and accented Latin-1 (A grave ... A ring,
+c cedilla, n tilde, sharp s, e acute).
+
+  font         above  below   with accents above  below
+  Courier 10     7      2                     9      2
+  Courier 11     7      2                     9      2
+  Courier 12     9      3                    10      3
+  Courier 13     9      3                    10      3
+  Courier 14    11      3                    12      3
+  Courier 16    11      3                    12      3
+  Courier 18    13      4                    14      4
+  Ohlfs 9        8      2                     9      2
+  Ohlfs 10       8      2                     8      3
+  Ohlfs 12      11      3                    12      3
+  Ohlfs 16      13      4                    14      4
+
+The rule for the table:
+- cell width  = the screen font advance; without a screen font, ceil(0.6 x size).
+- baseline    = (pixels below the baseline, with accents) + 1.
+- cell height = baseline + (pixels above the baseline, with accents) + 2.
+Courier 13: width ceil(7.8) = 8, baseline 3 + 1 = 4, height 4 + 10 + 2 = 16. This is today's cell.
+
+Proposed font table. Each row was drawn in a throwaway build and checked at native size.
+In every row, every glyph has 2 px or more above it and 1 px or more below it in its cell.
+
+  family  size  cell   baseline  screen font  shot (openstep-qemu-env/shots/)
+  Courier  10   6x14      3      yes          m4-font-final-courier10.png
+  Courier  11   7x14      3      no           m4-font-final-courier11.png
+  Courier  12   7x16      4      yes          m4-font-final-courier12.png
+  Courier  13   8x16      4      no           m4-font-courier13.png (today's cell and baseline)
+  Courier  14   9x18      4      yes          m4-font-final-courier14.png
+  Courier  16  10x18      4      no           m4-font-final-courier16.png
+  Courier  18  11x21      5      yes          m4-font-final-courier18.png
+  Ohlfs     9   5x14      3      yes          m4-font-final-ohlfs9.png
+  Ohlfs    10   6x14      4      yes          m4-font-final-ohlfs10.png
+  Ohlfs    12   8x18      4      yes          m4-font-final-ohlfs12.png
+  Ohlfs    16  11x21      5      yes          m4-font-final-ohlfs16.png
+
+- Use the baseline from the table. Today's formula gives other values (Courier 10 at 6x14: 4).
+- The first shots used height ceil(1.2 x size) and today's baseline formula. Glyphs clipped in
+  Courier 10 at 6x12 (accents) and in Ohlfs 9 at 5x11, 10 at 6x12 and 12 at 8x15 (ASCII capitals
+  touch the cell top, accents cut). The taller cells above replace those rows.
+- Not drawn, so not in the table: Courier 9, and Ohlfs at 11, 13, 14 and 18 (no screen font).
+- Courier 16 has no screen font. Its glyphs are no taller than Courier 14's; only the cell is wider.
+- Some glyphs are 1 px wider than the advance. This is in the font's own bitmaps:
+    Courier 10 and 11: W (left serif), bold M.  Courier 12 and 18: bold W (right serif).
+    Ohlfs 9, 10 and 12: A ring (not ASCII).
+  Adjacent glyphs then touch. No row has a glyph that covers its neighbour's glyph.
+  Courier-Bold at 10 and 12 fills the cell, so bold capitals touch each other.
+- Ohlfs bold and italic draw as Ohlfs regular (no face). Ohlfs 9 and 10 draw accented
+  letters badly (the bitmaps are small); ASCII is clean.
+- Underline at baseline - 2 and double underline at baseline - 4: with baseline 3
+  (Courier 10, 11, Ohlfs 9) the second line is at -1, outside the cell, and does not show.
+  M4.2 must scale these offsets (the plan says so).
+- Box drawing, blocks and braille come from NTGlyphDraw and fill each cell size correctly.
+
+P3: user defaults (test/probes/defprobe.m)
+------------------------------------------
+defprobe runs as "me" (su me -c). Output: nexterm-spike/m40/defprobe.txt and defprobe-hold.txt.
+
+- /me/.NeXT is a symbolic link to /me/.OpenStep. A write changes one file:
+  /me/.OpenStep/UserDefaults/data (binary, mode 700, owner me). It holds every domain of the
+  user (NSGlobalDomain, NeXTerm, StepTTY, NeXTermProbe ...). .NeXTdefaults.D and .L do not change.
+- setPersistentDomain:forName: then synchronize (YES). A new NSUserDefaults object in the same
+  process and a second process read the same value back:
+    domain NSConcreteDictionary; NTPrefsVersion "1"; NTProfiles NSConcreteArray;
+    profile NSConcreteDictionary; Name "A", FontSize "13"; Colors NSConcreteDictionary;
+    Background "#FFFFFF".
+  Every leaf is an NSString subclass (NSInlineCString, NSConstantString). "13" stays a string.
+- "defaults read NeXTermProbe" as me prints the domain. As root it prints
+  "Domain NeXTermProbe does not exist": the defaults are per user.
+- A process loaded the defaults, waited 8 s and then wrote. Another process wrote the domain
+  NeXTermProbe2 in that time. After the first process synchronized, NeXTermProbe2 was still in
+  the file, and the first process saw it. A write replaces one domain, not the file.
+- removePersistentDomainForName: then synchronize removed the domain. A read after it found
+  no domain.
+- Side effect: standardUserDefaults makes an empty domain named after the process ("defprobe",
+  "defaults"). A domain "NeXTerm" already exists in nexterm2 and is empty ({}).
+  setPersistentDomain:forName: replaces a whole domain, so the store must read the domain,
+  change its keys, and write all of it back.
