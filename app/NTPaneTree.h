@@ -12,7 +12,9 @@
  * A window resize applies the fraction again and snaps (splitView:resizeSubviewsWithOldSize:).
  * A divider drag is NSSplitView's own modal loop; at the mouse up the split posts
  * did-resize, and the tree snaps the new position and keeps it as the fraction.
- * Every child stays at NT_MIN_COLS x NT_MIN_ROWS or more (constrainMinCoordinate).
+ * Every child stays at NT_MIN_COLS x NT_MIN_ROWS or more: each layout (split, window resize,
+ * the snap after a drag) clamps the first child to both minimum sizes. The constrain delegate
+ * method also limits a drag in progress (not tested; the clamp alone holds the minimum).
  *
  * Ownership: the tree retains its root view and its panes (tree order). The owner (the
  * window controller) is not retained. A hidden tab keeps its root view here; the root view

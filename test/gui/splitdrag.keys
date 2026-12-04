@@ -7,7 +7,7 @@ wait-log line 14: pause 60
 pause 2
 drag 423 275 506 275
 # Then from the snapped divider (content x 418..426, screen x 503) to screen x 150 (content x 69):
-# the constraint stops it at 178 px.
+# the snap clamps P1 to its minimum, 178 px.
 wait-log line 24: pause 60
 pause 2
 drag 503 275 150 275

@@ -1,0 +1,21 @@
+# splitnarrow (M3.2): a side-by-side split of a 44-column pane (370 px). Half of the cells
+# would leave the new pane 18 columns; the clamp gives P1 20 columns and P2 20 columns. The new
+# pane must start at 20 columns: its shell sees "24 20". A pane made at 18 columns and resized
+# to 20 at once can keep 18 (the child sets the spawn size after fork, ntpty.c). The wait after
+# the split does not hide that: the resize runs inside the split. bash drops input that comes
+# before its first prompt, so the test waits for it.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+resize 44 24
+send stty size\r
+wait-text 24 44 10
+wait-idle 500
+split v
+wait-idle 1000
+send PS1='$ '; clear; stty size\r
+wait-text 24 20 10
+wait-idle 500
+dump-pane P2 splitnarrow-p2.dump
+dump-layout splitnarrow.layout
+quit

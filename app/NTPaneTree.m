@@ -53,6 +53,21 @@ void NTLayoutQuoted(NSMutableData *d, const char *s)
     lastFirst = -1;
     return self;
 }
+
+/* The grey divider with its dimple, and a 1 px black line on each long edge: a pane's grey
+   scroller next to the divider must not run into it as one grey band. */
+- (void)drawDividerInRect:(NSRect)r
+{
+    [super drawDividerInRect:r];
+    [[NSColor blackColor] set];
+    if ([self isVertical]) {
+        NSRectFill(NSMakeRect(r.origin.x, r.origin.y, 1, r.size.height));
+        NSRectFill(NSMakeRect(NSMaxX(r) - 1, r.origin.y, 1, r.size.height));
+    } else {
+        NSRectFill(NSMakeRect(r.origin.x, r.origin.y, r.size.width, 1));
+        NSRectFill(NSMakeRect(r.origin.x, NSMaxY(r) - 1, r.size.width, 1));
+    }
+}
 @end
 
 /* Sizes along one axis: vertical YES is the width (side by side), NO the height. */
@@ -108,7 +123,7 @@ static float fixedOf(NSView *v, BOOL vertical)
 
 @interface NTPaneTree (Private)
 - (void)rebuildOrder;
-- (void)releaseFirstResponder;
+- (void)releaseFirstResponderIn:(NSView *)v;
 - (void)layoutSplit:(NTSplit *)s first:(float)want;
 - (void)forgetDelegates:(NSView *)v;
 - (NTPane *)firstPaneOf:(NSView *)v;
@@ -206,11 +221,15 @@ static float fixedOf(NSView *v, BOOL vertical)
 
 /* Rule 3: a term view that leaves the window (or moves to a new parent) must not stay the
    first responder, or it never gets -resignFirstResponder and keeps its focused cursor.
-   The window takes it; the caller then makes the active pane's view the first responder. */
-- (void)releaseFirstResponder
+   v is the subtree that moves. Only a first responder inside it resigns: a pane that does
+   not move keeps the focus (no focus out and in). The window takes it; the caller then makes
+   the active pane's view the first responder. */
+- (void)releaseFirstResponderIn:(NSView *)v
 {
     NSWindow *w = [rootView window];
-    if (w && [[w firstResponder] isKindOfClass:[NTTermView class]]) [w makeFirstResponder:w];
+    id fr = w ? [w firstResponder] : nil;
+    if (fr && [fr isKindOfClass:[NSView class]] && [(NSView *)fr isDescendantOf:v])
+        [w makeFirstResponder:w];
 }
 
 - (void)redisplay
@@ -317,8 +336,8 @@ static float fixedOf(NSView *v, BOOL vertical)
     NSView *parent = [p superview];
     NTSplit *s;
     NTPane *q;
-    float d, room, len, cell = cellLength(vert);
-    int cells;
+    float d, room, len, fixed, min1, cell = cellLength(vert);
+    int cells, k;
 
     if (![self containsPane:p]) return nil;
     s = [[NTSplit alloc] initWithFrame:f];
@@ -330,14 +349,22 @@ static float fixedOf(NSView *v, BOOL vertical)
     }
     /* The first child keeps half of p's cells (floor), the new pane takes the rest. */
     cells = vert ? [p cols] : [p rows];
-    len = fixedOf(p, vert) + (cells / 2) * cell;
+    fixed = fixedOf(p, vert);
+    len = fixed + (cells / 2) * cell;
     room = lengthOf(f, vert) - d;
+    /* The clamp of -layoutSplit:first: before the new pane exists: it starts at its final
+       size, never below NT_MIN_COLS or NT_MIN_ROWS for a moment. */
+    min1 = vert ? min.width : min.height;
+    if (room - len < min1) {
+        k = (int)((room - min1 - fixed) / cell + 0.01);
+        len = fixed + (k > 0 ? k : 0) * cell;
+    }
     q = [owner makePaneWithFrame:vert ? NSMakeRect(0, 0, room - len, f.size.height)
                                       : NSMakeRect(0, 0, f.size.width, room - len)];
     if (!q) { [s release]; return nil; }   /* no free pty: makePaneWithFrame: beeped */
     [s setVertical:vert];
     [s setDelegate:self];
-    [self releaseFirstResponder];
+    [self releaseFirstResponderIn:p];
     [[p retain] autorelease];
     if ((NSView *)p == rootView) {
         if (parent) [parent replaceSubview:p with:s];
@@ -375,8 +402,8 @@ static float fixedOf(NSView *v, BOOL vertical)
         return;
     }
     /* The other child of p's split takes the split's frame and place. */
-    [self releaseFirstResponder];
     s = (NTSplit *)[p superview];
+    [self releaseFirstResponderIn:s];   /* p and the other child move */
     [[s retain] autorelease];
     [p removeFromSuperview];
     other = [[[s subviews] lastObject] retain];
