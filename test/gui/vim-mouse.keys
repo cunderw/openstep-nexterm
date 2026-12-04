@@ -1,4 +1,4 @@
-# Real mouse for vim-mouse.cmds: a click on cell 2,1 when the hook waits for the ruler 2,3.
+# Real mouse for vim-mouse.cmds: a click on cell 2,0 when the hook waits for the ruler 1,3.
 wait-log line 15: 90
 pause 1
-clickcell 2 1
+clickcell 2 0
