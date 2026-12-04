@@ -53,6 +53,8 @@ struct nt_term {
     int top, bot;               /* scroll region, inclusive */
     unsigned long modes;        /* NT_M(NT_MODE_*) */
     int cursor_shape, cursor_blink_style, blink12;
+    int def_cursor_shape;       /* NT_CURSOR_* for DECSCUSR 0 and RIS (nt_set_cursor_default) */
+    int def_cursor_blink;       /* the blink of ?12 after RIS */
     int g0, g1, gl;             /* charsets: 0 ASCII, 1 DEC special graphics */
     unsigned int last_ch;       /* for REP */
     int last_w;

@@ -852,6 +852,7 @@ static void unit_checks(void)
     unit_select();
     unit_search();
     unit_mouse();
+    unit_theme();
 }
 
 /* ------------------------------------------------------------ speed */
