@@ -120,7 +120,8 @@ A theme change replaces the colours that a program set with OSC 4, 10, 11 or 12.
 A font change keeps the columns and rows of a window with one pane; the window size changes. In a split, the window keeps
 its size and each pane takes as many cells as fit. A hidden tab changes when it shows. The window never gets smaller
 than the minimum size of a hidden tab.
-Ohlfs has no bold face: bold text draws the regular face two times, 1 px apart.
+Ohlfs has no bold face. At Ohlfs 16, bold text draws the regular face two times, 1 px apart. At the smaller Ohlfs sizes,
+bold text looks the same as regular text.
 A new window is clamped to the screen (the columns first, then the rows).
 Open panes follow a renamed profile. When you delete a profile, its open panes take the default profile at once.
 
