@@ -151,8 +151,9 @@ static unsigned int cellCh(nt_term *t, int x, int line)
 }
 
 /* The anchor in line space now (lines move up with each push into the scrollback).
-   It is gone after a resize, a screen switch, an eviction, or a change of its cell;
-   the last one covers RIS, which the view cannot see (RIS blanks the screen). */
+   It is gone after a resize, a screen switch, an eviction, or when its cell held a
+   character that is not there now. The last one covers RIS, which the view cannot
+   see (RIS blanks the screen). A blank anchor cell may fill (a typed command). */
 - (BOOL)anchorX:(int *)x line:(int *)line
 {
     nt_term *t = [session term];
@@ -161,7 +162,7 @@ static unsigned int cellCh(nt_term *t, int x, int line)
     *line = anchorLine - (int)(long)(nt_history_pushed(t) - anchorPushed);
     if (anchorCols != nt_cols(t) || anchorRows != nt_rows(t) ||
         anchorAlt != nt_mode(t, NT_MODE_ALT_SCREEN) || *line < -nt_history_count(t) ||
-        anchorCh != cellCh(t, *x, *line)) {
+        (anchorCh && anchorCh != cellCh(t, *x, *line))) {
         anchorView = nil;
         return NO;
     }
