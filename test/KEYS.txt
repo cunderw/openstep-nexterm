@@ -94,3 +94,47 @@ and the Mac Command keys to "meta_l" and "meta_r". So:
 A check by hand on the Mac keyboard would confirm the derived lines.
 
 Raw log: test/fixtures/local/keylog-raw.log (git-ignored; it holds no private data).
+
+M3 keys and ptys (M3.0 probes, 2026-12-03)
+==========================================
+
+P1: Command keys for the M3 menus
+---------------------------------
+Build VM nexterm1, test/probes/keylog started with tools/nxlaunch as "me", one click in its
+window, then "vm.py -vm nexterm1 key KEY" for each key, 0.5 s apart.
+Script: nexterm-spike/m30/probe/p1.sh. Log: nexterm-spike/m30/probe/keylog-p1.log.
+Each key gave flagsChanged (Command down), ONE performKeyEquivalent: event ("keq"), and no keyDown.
+QEMU key                  flags (low byte masked)  chars  ign    menu item
+alt-t                     CMD                      0074   0074   New Tab (t)
+alt-n                     CMD                      006E   006E   New Window (n)
+alt-w                     CMD                      0077   0077   Close (w)
+alt-shift-w               CMD SHF CAPS             0057   0057   Close Window (W)
+alt-k                     CMD                      006B   006B   Split Side by Side (k)
+alt-shift-k               CMD SHF CAPS             004B   004B   Split Top and Bottom (K)
+alt-bracket_left          CMD                      005B   005B   Previous Pane ([)
+alt-bracket_right         CMD                      005D   005D   Next Pane (])
+alt-shift-bracket_left    CMD SHF CAPS             007B   007B   Previous Tab ({)
+alt-shift-bracket_right   CMD SHF CAPS             007D   007D   Next Tab (})
+alt-comma                 CMD                      002C   002C   (free)
+alt-dot                   CMD                      002E   002E   (free)
+alt-slash                 CMD                      002F   002F   (free)
+alt-5                     CMD                      0035   0035   (free)
+- Every chosen M3 key arrives. No replacement is necessary.
+- A Shift key equivalent arrives as the shifted character in both chars and ign
+  (W, K, {, }), so the menu key equivalent is the shifted character.
+- Shift also sets bit 16 (CAPS), as for plain keys.
+
+P2: foreground process group of a pty
+-------------------------------------
+test/probes/fgprobe.c (tools/guest-build.sh probes): bash on a pty from app/ntpty.c, "sleep 3\r",
+then the pgrp after 1 s (sleep runs) and 4 s later (bash idle). Run as root and as "me".
+Log: nexterm-spike/m30/probe/fgprobe.txt.
+call                       sleep runs              bash idle
+ioctl(master, TIOCGPGRP)   sleep's pid (not bash)  bash's pid      WORKS
+ioctl(slave, TIOCGPGRP)    sleep's pid (not bash)  bash's pid      WORKS (slave opened by name)
+tcgetpgrp(fd)              -                       -               NOT AVAILABLE
+- tcgetpgrp is declared in <bsd/unistd.h>, but no guest library defines it:
+  "cc" and "cc -posix" both fail with "ld: Undefined symbols: _tcgetpgrp".
+- Use ioctl(master, TIOCGPGRP, &pgrp). It needs no slave open (an open of a tty by a
+  process with no controlling tty can make it the controlling tty).
+  "Runs a program" = the result is not the shell's pid.
