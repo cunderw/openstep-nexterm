@@ -13,6 +13,12 @@
 #include <string.h>
 #include <stdlib.h>
 
+/* After a resize changed a hidden pane's cells, its program redraws (bash its prompt line,
+   vim and top the screen). That output is no news: it sets no tab mark for this long. The
+   redraw comes in well under a second; the margin is for a loaded TCG guest. A bell still
+   sets the mark. */
+#define QUIET_SECS 3.0
+
 #define STYLE (NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask)
 
 static NSString *utf8String(const char *s)
@@ -183,8 +189,9 @@ static NSString *utf8String(const char *s)
 
     if ((ev & NT_EV_TITLE) && p == [self activePane]) [self updateTitle];
     if (ev & NT_EV_BELL) NSBeep();
-    /* The tab mark: output or a bell in a tab that is not the active tab. */
-    if (t && t != [self activeTree] && ![t activity]) {
+    /* The tab mark: output or a bell in a tab that is not the active tab (no output mark in
+       the quiet time after a resize of hidden panes). */
+    if (t && t != [self activeTree] && ![t activity] && ((ev & NT_EV_BELL) || NTNow() >= quietUntil)) {
         [t setActivity:YES];
         [self redrawBar];
     } else if ((ev & NT_EV_TITLE) && t && p == [t activePane]) [self redrawBar];   /* the label */
@@ -330,7 +337,22 @@ static NSString *utf8String(const char *s)
     NSRect area = [self tabArea];
 
     for (i = 0; i < np; i++) { was[2 * i] = [[t paneAtIndex:i] cols]; was[2 * i + 1] = [[t paneAtIndex:i] rows]; }
-    for (i = 0; i < (int)[tabs count]; i++) [[tabs objectAtIndex:i] setFrame:area];
+    for (i = 0; i < (int)[tabs count]; i++) {
+        NTPaneTree *h = [tabs objectAtIndex:i];
+        int j, hidden = (h != t), n = [h paneCount], *hw = 0, quiet = 0;
+        /* A hidden pane whose cells change redraws: start the quiet time (QUIET_SECS). */
+        if (hidden && n > 0) {
+            hw = (int *)malloc(sizeof(int) * 2 * n);
+            for (j = 0; j < n; j++) { hw[2 * j] = [[h paneAtIndex:j] cols]; hw[2 * j + 1] = [[h paneAtIndex:j] rows]; }
+        }
+        [h setFrame:area];
+        if (hw) {
+            for (j = 0; j < n && j < [h paneCount]; j++)
+                if ([[h paneAtIndex:j] cols] != hw[2 * j] || [[h paneAtIndex:j] rows] != hw[2 * j + 1]) quiet = 1;
+            free(hw);
+        }
+        if (quiet) quietUntil = NTNow() + QUIET_SECS;
+    }
     if ([tabBar superview])
         [tabBar setFrame:NSMakeRect(0, area.size.height, area.size.width, [NTTabBar barHeight])];
     /* The tree object and its panes are the same: setFrame: adds and drops no pane. */

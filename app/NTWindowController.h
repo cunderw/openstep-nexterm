@@ -23,6 +23,7 @@
     int lastPaneId;              /* pane ids P1, P2, ... for this window */
     id delegate;                 /* not retained: the app delegate (NTWindowControllerDelegate) */
     BOOL closing;
+    double quietUntil;           /* NTNow time: until then output in a hidden tab sets no mark */
 }
 - (id)initWithCols:(int)c rows:(int)r delegate:(id)d;
 /* Starts the shell and shows the window. NO when no pty is free (a panel told the user). */

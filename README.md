@@ -14,6 +14,7 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
 | `tools/ntrec.c` | Headless pty recorder. Makes the raw recordings for test fixtures. |
 | `tools/guest-build.sh` | Copies the sources into a VM and builds them with guest `cc`. |
 | `tools/guitest.sh` | Runs one GUI test (`test/gui/NAME.cmds`) of the app in a build VM and diffs its screen dumps. |
+| `tools/secondinstance.sh` | Checks the AppKit 4.2 menu cell bug: no freed cell in the key equivalent table, and a second instance starts. |
 | `tools/install.sh` | Copies a built `NeXTerm.app` from a build VM into `/LocalApps` of a VM, with a backup. |
 | `tools/seqtally.py` | Counts the control sequences in raw recordings. Prints no text from them. |
 | `tools/scrub.py` | Makes a fixture from a raw recording: it replaces all text and keeps the sequences. |
@@ -93,8 +94,8 @@ Tests (M1): `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top),
 Tests (M2): `scrollback`, `scrollback-real`, `evict`, `altpage`, `scrollwide`, `selview` (scrollback view);
 `select`, `select-real`, `paste`, `services`, `drop`, `mouse`, `vim-mouse` (selection, Copy and Paste, Services, drag, mouse reports);
 `find`, `find-real` (Find panel; `find-real` uses real keys: Command-f, then Return twice). A test with a `NAME.keys` file needs `-keys test/gui/NAME.keys`.
-`tools/secondinstance.sh -vm VM -dir NAME` checks that no freed menu cell stays in the AppKit key equivalent table,
-and that a second instance starts next to a first one.
+`tools/secondinstance.sh -vm VM -dir NAME`: step 1 checks under gdb that no freed menu cell stays in the AppKit
+key equivalent table. Step 2 starts a second instance next to a first one; it must run 25 s with no new FREED line.
 GUI tests use the `NeXTermTest` pasteboard, never the general pasteboard.
 `dump-view` files (`*.view`) hold the rows that the view shows and a `sel` line when a selection exists.
 `tmux` and `htop` need the openstep-pkg packages libevent, tmux 2.9a and htop 2.2.0 in the VM.

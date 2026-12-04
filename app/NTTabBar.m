@@ -9,6 +9,7 @@
 #import "NTTabBar.h"
 #import "NTWindowController.h"
 #import "NTPaneTree.h"
+#import "NTUTF8.h"
 #import <AppKit/psops.h>
 #include <string.h>
 
@@ -18,13 +19,6 @@
 #define MARK_R 3.0
 #define MARK_X 9.0          /* the mark centre, from the right of the tab */
 #define INACTIVE_DROP 2.0   /* inactive tabs are this much lower than the bar */
-
-static NSString *labelString(const char *s)
-{
-    NSData *d = [NSData dataWithBytes:s length:strlen(s)];
-    NSString *str = [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding];
-    return str ? [str autorelease] : [NSString stringWithCString:s];
-}
 
 @implementation NTTabBar
 
@@ -103,22 +97,30 @@ static NSString *labelString(const char *s)
 
 static void fill(float x, float y, float w, float h) { if (w > 0 && h > 0) PSrectfill(x, y, w, h); }
 
+/* The X as in the title bar: two strokes of one black pixel with a dark grey pixel at each
+   side (about 2 px wide), 7x7 black pixels inset 2 in the 11x11 box. The strokes are mirror
+   images about the centre column, so they cross on one pixel and end on the same rows. */
 - (void)drawCloseBox:(NSRect)c
 {
     float x = c.origin.x, y = c.origin.y;
+    int i, pass, d;
+
     NSDrawButton(c, c);
-    PSsetgray(NSBlack);
-    PSsetlinewidth(1.0);
-    PSnewpath();
-    PSmoveto(x + 3, y + 3);
-    PSlineto(x + c.size.width - 3, y + c.size.height - 3);
-    PSmoveto(x + 3, y + c.size.height - 3);
-    PSlineto(x + c.size.width - 3, y + 3);
-    PSstroke();
+    for (pass = 0; pass < 2; pass++) {          /* the grey pixels first, then the black */
+        PSsetgray(pass ? NSBlack : NSDarkGray);
+        for (i = 0; i <= 6; i++) {
+            float row = y + 8 - i;              /* from the top row of the X down */
+            for (d = pass ? 0 : -1; d <= (pass ? 0 : 1); d += pass ? 1 : 2) {
+                int a = 2 + i + d, b = 8 - i + d;   /* the two strokes, mirrored about column 5 */
+                if (a >= 1 && a <= 8) PSrectfill(x + a, row, 1, 1);
+                if (b >= 1 && b <= 8) PSrectfill(x + b, row, 1, 1);
+            }
+        }
+    }
 }
 
 /* The label, cut at the end with "..." when it does not fit in w. */
-- (void)drawLabel:(NSString *)s font:(NSFont *)font x:(float)x width:(float)w
+- (void)drawLabel:(NSString *)s font:(NSFont *)font x:(float)x width:(float)w baseline:(float)base
 {
     float sw;
     int k;
@@ -134,7 +136,7 @@ static void fill(float x, float y, float w, float h) { if (w > 0 && h > 0) PSrec
         sw = [font widthOfString:s];
     }
     [font set];
-    PSmoveto(x + (float)(int)((w - sw) / 2), 6);
+    PSmoveto(x + (float)(int)((w - sw) / 2), base);
     PSshow([s lossyCString]);
 }
 
@@ -182,7 +184,9 @@ static void fill(float x, float y, float w, float h) { if (w > 0 && h > 0) PSrec
         }
         labelX = x + CLOSE_X + CLOSE_SIZE + 4;
         labelW = x + w - 2 * MARK_X - labelX;
-        [self drawLabel:labelString([t label]) font:active ? bold : plain x:labelX width:labelW];
+        /* baseline: centred in the face (the inactive face is 2 px lower) */
+        [self drawLabel:NTUTF8String([t label], strlen([t label])) font:active ? bold : plain x:labelX width:labelW
+            baseline:active ? 6 : 5];
         [self drawCloseBox:[self closeRectOfTab:i]];
         if ([t activity] && !active) {
             PSsetgray(NSBlack);

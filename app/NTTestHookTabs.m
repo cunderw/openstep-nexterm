@@ -13,6 +13,7 @@
  *                    and mouseUp: of the hit view, which must be the bar (the log names the
  *                    path). Fails when the bar is not shown or tab N does not exist, and
  *                    unless the click changed the window (another active tab, or one tab less).
+ *                    tab-click N (no close) on the active tab fails: it could change nothing.
  *   newwindow        the menu action newWindow: (the app delegate). Fails unless the app has
  *                    one more window; the new window becomes the hook's window.
  *   window N         make window N (the app delegate's list) key, and the hook's window.
@@ -97,6 +98,12 @@ static NTTabBar *barOf(NTWindowController *c)
     n = atoi(num);
     if (!bar) { [self fail:"tab-click: the tab bar is not shown"]; return NT_VERB_STOP; }
     if (n < 0 || n >= tabs) { [self fail:"tab-click: no such tab"]; return NT_VERB_STOP; }
+    /* A click on the active tab changes nothing: the check below could not fail. */
+    if (!close && n == act) {
+        sprintf(msg, "tab-click %d: tab %d is already the active tab", n, n);
+        [self fail:msg];
+        return NT_VERB_STOP;
+    }
     r = close ? [bar closeRectOfTab:n] : [bar rectOfTab:n];
     p = [bar convertPoint:NSMakePoint(NSMidX(r), NSMidY(r)) toView:nil];
     down = [self mouse:NSLeftMouseDown at:p];
