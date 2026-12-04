@@ -1,0 +1,24 @@
+# splitlook (M3.2): the look of a 2x2 layout V(H(P1,P4),H(P2,P3)) with top in P1, vim in P2,
+# ls in P3 and less in P4. Run with guitest.sh -shot NAME (no quit: the script stops the app).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+split v
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send printf 'line one\\nline two\\nline three\\n' > /tmp/look.txt; vim /tmp/look.txt\r
+wait-idle 3000
+split h
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; ls -l /usr/local/bin | head -30\r
+wait-idle 1500
+pane-click P1 5 5
+split h
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; less /etc/termcap\r
+wait-idle 2000
+pane-click P1 5 5
+send top\r
+wait-idle 3000
+dump-layout splitlook.layout

@@ -1,0 +1,25 @@
+# splitmin (M3.2): a split of a pane smaller than two minimum panes (20 columns, 5 rows) and a
+# divider does nothing. Command-k (keyequiv k) gives V(P1,P2), P2 312 px wide; split v of P2
+# (less than 2*178+8) is refused. Command-K splits P2 (192 | 184 px), split h splits P3
+# (80 | 96 px), and split h of P4 (96 < 2*80+8) is refused. Command-] and Command-[ move along
+# the tree order P1 P2 P3 P4 and wrap. (The k, K, [ and ] steps came from layout1.cmds.)
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+keyequiv k
+wait-idle 1000
+dump-layout splitmin-1.layout
+split v
+dump-layout splitmin-1b.layout
+keyequiv K shift
+wait-idle 1000
+split h
+wait-idle 1000
+dump-layout splitmin-2.layout
+split h
+dump-layout splitmin-2b.layout
+keyequiv ]
+dump-layout splitmin-3.layout
+keyequiv [
+dump-layout splitmin-4.layout
+quit

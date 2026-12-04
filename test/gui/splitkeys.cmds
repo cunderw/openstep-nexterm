@@ -1,0 +1,24 @@
+# splitkeys (M3.2, with splitkeys.keys): the real Command keys through QEMU (left alt is
+# Command). Command-k splits side by side, Command-K stacked, Command-] goes to the next pane
+# (P3 to P1, round), Command-[ to the previous one (P1 to P3, round), Command-w closes the
+# active pane (P3; P2 becomes active).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+wait-count panes 2 90
+wait-idle 1000
+dump-layout splitkeys-1.layout
+wait-count panes 3 90
+wait-idle 1000
+dump-layout splitkeys-2.layout
+wait-text nextp 90
+wait-idle 500
+dump-layout splitkeys-3.layout
+wait-text prevp 90
+wait-idle 500
+dump-layout splitkeys-4.layout
+wait-count panes 2 90
+wait-idle 500
+dump-layout splitkeys-5.layout
+dump-pane P1 splitkeys-p1.dump
+quit

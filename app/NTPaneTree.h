@@ -1,13 +1,23 @@
 /*
- * NTPaneTree: the panes of one tab. Its root view is one NTPane, or (M3.2) an NSSplitView
- * with exactly two children, each an NTPane or another such split.
+ * NTPaneTree: the panes of one tab. Its root view is one NTPane, or an NSSplitView (NTSplit)
+ * with exactly two children, each an NTPane or another such split. Every split makes a new
+ * binary split around one pane: the old pane is the first child, the new pane the second.
+ * A split with a vertical divider (side by side) is "V(a,b)" in the layout dump, a split
+ * with a horizontal divider (stacked) is "H(a,b)". NSSplitView is flipped: the first child
+ * of an H split is the top one.
  *
- * M3.0 holds the API with one-pane bodies. M3.2 owns this file and NTPaneTree.m:
- * splits, collapse on close, tree order, the split delegate, minSize, and the layout lines.
+ * Sizes. The tree is the delegate of each split. The first child of a split takes whole
+ * cells (its fixed pixels, such as scrollers and inner dividers, plus k cells); the second
+ * child takes the rest of the pixels. Each split keeps the fraction of its first child.
+ * A window resize applies the fraction again and snaps (splitView:resizeSubviewsWithOldSize:).
+ * A divider drag is NSSplitView's own modal loop; at the mouse up the split posts
+ * did-resize, and the tree snaps the new position and keeps it as the fraction.
+ * Every child stays at NT_MIN_COLS x NT_MIN_ROWS or more (constrainMinCoordinate).
  *
  * Ownership: the tree retains its root view and its panes (tree order). The owner (the
  * window controller) is not retained. A hidden tab keeps its root view here; the root view
- * is not in the window then.
+ * is not in the window then. The splits do not retain their delegate (the tree): -teardown
+ * and a collapse set it to nil.
  */
 #import <AppKit/AppKit.h>
 #import "NTPane.h"
@@ -35,9 +45,20 @@
 - (NSRect)frame;
 /* The smallest root size that keeps every pane at NT_MIN_COLS x NT_MIN_ROWS or more. */
 - (NSSize)minSize;
-/* Drop pane p from the tree (the caller has torn it down). The last pane leaves the tree
-   empty: rootView nil, and the old root view out of its superview. */
+/* Drop pane p from the tree (the caller has torn it down). The other child of its split
+   takes the split's frame and place. When p was the active pane, the first pane (tree
+   order) of that other child becomes active. The last pane leaves the tree empty: rootView
+   nil, and the old root view out of its superview. The caller sets the first responder. */
 - (void)removePane:(NTPane *)p;
+/* Split pane p: vertical YES gives side by side. The new pane (a new session from the
+   owner's -makePaneWithFrame:) is the second child and the active pane. nil, with a beep,
+   when p is smaller than two minimum panes and a divider in that direction, or when no pty
+   is free. The caller sets the first responder. */
+- (NTPane *)splitPane:(NTPane *)p vertical:(BOOL)v;
+/* Put the divider of the split whose first child is p at fraction f (0..1) of the room, as
+   a divider drag would (snapped to whole cells, within the minimum sizes). NO when p is not
+   the first child of a split. */
+- (BOOL)setDividerOfPane:(NTPane *)p fraction:(float)f;
 /* The "tree" and "pane" lines of the layout dump (NTTestHook.h) for tab number tab. */
 - (void)appendLayout:(NSMutableData *)d tab:(int)tab;
 /* Tear down every pane and forget every split delegate. Idempotent. */
@@ -55,7 +76,8 @@ void NTLayoutQuoted(NSMutableData *d, const char *s);
 
 /*
  * The pane actions of the window controller (the Shell and Windows menus). Bodies in
- * NTPaneTree.m: M3.0 stubs that beep, M3.2 the splits and the pane moves.
+ * NTPaneTree.m. They act on the active pane of the active tab. A split that cannot be made
+ * beeps; so does a pane move with one pane.
  */
 @interface NTWindowController (Panes)
 - (void)splitVertically:(id)sender;      /* Command-k: panes side by side */

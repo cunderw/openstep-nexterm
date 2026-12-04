@@ -3,8 +3,10 @@
  * Copy and Paste, Services and file drag.
  *
  * Mouse. There is no modal tracking loop: mouseDown:, mouseDragged: and mouseUp:
- * each do one step, so the test hook can send the same events. The press decides
- * the route, and the drag and the release follow it:
+ * each do one step, so the test hook can send the same events. A left press that made
+ * this view the first responder (a click in an inactive pane) only focuses the pane: it
+ * takes no route, so its drag and release do nothing. Else the press decides the route,
+ * and the drag and the release follow it:
  *   - a mouse mode (?9, ?1000, ?1002, ?1003) and no Shift: report bytes (nt_mouse).
  *     The right button is button 2 then; with no mouse mode it shows the menu.
  *   - else select. One click clears the selection and keeps the cell as the anchor;
@@ -121,6 +123,12 @@ static unsigned int cellCh(nt_term *t, int x, int line)
     int x, y, line, ax, al, clicks;
 
     [[self window] makeKeyAndOrderFront:nil];
+    /* The click that made this pane active only focuses it: no selection, no report
+       (M3 plan, owner question 5). Ask on every press: it clears the stored click. */
+    if ([self takeActivatingClick:ev]) {
+        route = ROUTE_NONE;
+        return;
+    }
     if (!session) return;
     t = [session term];
     if (nt_mouse_mode(t) && !([ev modifierFlags] & NSShiftKeyMask)) {

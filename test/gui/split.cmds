@@ -1,0 +1,34 @@
+# split (M3.2): split v, split h in P2, then a click in P1 and split h there: V(H(P1,P4),H(P2,P3)).
+# The first child keeps half of the cells (floor) and its scroller; the new pane takes the rest
+# (dividers 8 px). In each pane "stty size" agrees with the layout, and an echo marker lands in
+# that pane only. wait-idle after each split lets the new shell start before the next resize.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+split v
+wait-idle 1000
+split h
+wait-idle 1000
+pane-click P1 5 5
+split h
+wait-idle 1000
+dump-layout split.layout
+pane-click P1 2 2
+send clear; stty size; echo mark-""P1\r
+wait-text mark-P1 10
+pane-click P2 2 2
+send PS1='$ '; clear; stty size; echo mark-""P2\r
+wait-text mark-P2 10
+pane-click P3 2 2
+send PS1='$ '; clear; stty size; echo mark-""P3\r
+wait-text mark-P3 10
+pane-click P4 2 2
+send PS1='$ '; clear; stty size; echo mark-""P4\r
+wait-text mark-P4 10
+wait-idle 500
+dump-pane P1 split-p1.dump
+dump-pane P2 split-p2.dump
+dump-pane P3 split-p3.dump
+dump-pane P4 split-p4.dump
+dump-layout split-end.layout
+quit

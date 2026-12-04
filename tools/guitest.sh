@@ -19,6 +19,12 @@
 #                  dragcell C1 R1 C2 R2 [shift]
 #                                       press the left button on cell C1,R1, move to C2,R2, release
 #                  (cells from the "content" line of hook.ready, 8x16 pixels, the view at the top left)
+#                  clickpane LAYOUT ID COL ROW [N]
+#                                       N left clicks (default 1) at the centre of cell COL,ROW of
+#                                       pane ID (P1, P2, ...): the pane's "at X,Y" from the "pane"
+#                                       line of the guest file LAYOUT (a dump-layout of this test,
+#                                       written before), plus the "content" line of hook.ready.
+#                                       The window must not have moved or resized since the start.
 #                  pause SECS
 #                  shot NAME            vm.py shot NAME (a screenshot while the test runs, for
 #                                       screens that are gone at the end, such as tmux or htop)
@@ -236,6 +242,15 @@ if [ -z "$FAILWHY" ] && [ -n "$KEYS" ]; then
         else
           qmp "$SW" "$SH" "$px" "$py" cells drag $((KX + $3 * 8 + 4)) $((SH - (KY + KH) + $4 * 16 + 8)) "$shf" >/dev/null
         fi;;
+      clickpane)
+        [ "$KW" -gt 0 ] || { fail "keys: clickpane: no content line in hook.ready"; break; }
+        set -- $arg; lf=$1 pid=$2 col=$3 row=$4 n=${5:-1}
+        # "pane P2 tab 0 36x24 at 346,0 size 312x384 ...": X and Y of the pane's top-left
+        set -- $(g "cat $T/$lf 2>/dev/null" | awk -v id="$pid" '$1 == "pane" && $2 == id {split($7, a, ","); print a[1], a[2]}')
+        [ $# -eq 2 ] || { fail "keys: clickpane: no pane $pid in $T/$lf"; break; }
+        px=$((KX + $1 + col * 8 + 4)); py=$((SH - (KY + KH) + $2 + row * 16 + 8))
+        qmp "$SW" "$SH" "$px" "$py" cells "$n" 0 >/dev/null
+        say "keys: clickpane $pid at screen $px,$py";;
       pause) wait1 "$arg";;
       shot) vmpy shot "$arg" >> "$OUT/shot.txt" || { fail "keys: shot $arg failed"; break; };;
       check-children)

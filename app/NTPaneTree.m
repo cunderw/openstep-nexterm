@@ -1,5 +1,13 @@
 /*
- * NTPaneTree.m: see NTPaneTree.h. M3.0: one pane, no split. M3.2 owns this file.
+ * NTPaneTree.m: see NTPaneTree.h. The split tree of one tab, the split delegate, and the
+ * pane actions of the window controller.
+ *
+ * Probe P3 (OPENSTEP 4.2, M3.2): dividerThickness is 8; NSSplitView is flipped;
+ * adjustSubviews shares the room in proportion to the child sizes and keeps frames that
+ * already fill it; a window resize calls splitView:resizeSubviewsWithOldSize: on each split;
+ * a divider drag is a modal loop (timers stop) that calls constrainMinCoordinate at the
+ * mouse down and sets the child frames once at the mouse up, unsnapped, then posts
+ * did-resize; moving the first responder's view out of the window loses the first responder.
  */
 #import "NTPaneTree.h"
 #include <stdarg.h>
@@ -25,6 +33,85 @@ void NTLayoutQuoted(NSMutableData *d, const char *s)
     }
     [d appendBytes:"\"" length:1];
 }
+
+/* ------------------------------------------------------------------ NTSplit */
+
+/* A split with the fraction of its first child, and the first child length that the tree
+   set last (so did-resize can tell a divider drag from the tree's own layout). */
+@interface NTSplit : NSSplitView
+{
+@public
+    float fraction;              /* first child length / (room - divider) */
+    float lastFirst;             /* the first child length the tree set, -1 for none */
+}
+@end
+
+@implementation NTSplit
+- (id)initWithFrame:(NSRect)f
+{
+    [super initWithFrame:f];
+    lastFirst = -1;
+    return self;
+}
+@end
+
+/* Sizes along one axis: vertical YES is the width (side by side), NO the height. */
+static float lengthOf(NSRect r, BOOL vertical) { return vertical ? r.size.width : r.size.height; }
+
+static float cellLength(BOOL vertical)
+{
+    NSSize c = [NTTermView cellSize];
+    return vertical ? c.width : c.height;
+}
+
+/* The smallest size of a subtree: every pane at NT_MIN_COLS x NT_MIN_ROWS. */
+static NSSize minSizeOf(NSView *v)
+{
+    NSArray *a;
+    NSSize s0, s1, s;
+    float d;
+
+    if (![v isKindOfClass:[NTSplit class]] || [[v subviews] count] != 2)
+        return [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
+    a = [v subviews];
+    d = [(NTSplit *)v dividerThickness];
+    s0 = minSizeOf([a objectAtIndex:0]);
+    s1 = minSizeOf([a objectAtIndex:1]);
+    if ([(NTSplit *)v isVertical]) {
+        s.width = s0.width + d + s1.width;
+        s.height = s0.height > s1.height ? s0.height : s1.height;
+    } else {
+        s.width = s0.width > s1.width ? s0.width : s1.width;
+        s.height = s0.height + d + s1.height;
+    }
+    return s;
+}
+
+/* The pixels of a subtree along an axis that are not cells: the scroller of a pane across,
+   and the dividers and scrollers of a split along its own axis. A first child of
+   fixed + k cells gives every pane in it whole cells along that axis. */
+static float fixedOf(NSView *v, BOOL vertical)
+{
+    NSArray *a;
+    float f0, f1;
+
+    if (![v isKindOfClass:[NTSplit class]] || [[v subviews] count] != 2)
+        return vertical ? [NSScroller scrollerWidth] : 0;
+    a = [v subviews];
+    f0 = fixedOf([a objectAtIndex:0], vertical);
+    f1 = fixedOf([a objectAtIndex:1], vertical);
+    if ([(NTSplit *)v isVertical] == vertical) return f0 + [(NTSplit *)v dividerThickness] + f1;
+    return f0 > f1 ? f0 : f1;
+}
+
+/* ------------------------------------------------------------------ the tree */
+
+@interface NTPaneTree (Private)
+- (void)rebuildOrder;
+- (void)layoutSplit:(NTSplit *)s first:(float)want;
+- (void)forgetDelegates:(NSView *)v;
+- (NTPane *)firstPaneOf:(NSView *)v;
+@end
 
 @implementation NTPaneTree
 
@@ -77,37 +164,269 @@ void NTLayoutQuoted(NSMutableData *d, const char *s)
 
 - (NSSize)minSize
 {
-    return [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
+    return rootView ? minSizeOf(rootView) : [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
+}
+
+/* panes in tree order: the first child before the second, depth first. */
+- (void)collect:(NSView *)v into:(NSMutableArray *)a
+{
+    NSArray *sub;
+    int i;
+
+    if ([v isKindOfClass:[NTPane class]]) { [a addObject:v]; return; }
+    sub = [v subviews];
+    for (i = 0; i < (int)[sub count]; i++) [self collect:[sub objectAtIndex:i] into:a];
+}
+
+- (void)rebuildOrder
+{
+    NSMutableArray *a = [NSMutableArray array];
+    if (rootView) [self collect:rootView into:a];
+    [panes setArray:a];
+}
+
+- (NTPane *)firstPaneOf:(NSView *)v
+{
+    while (v && ![v isKindOfClass:[NTPane class]])
+        v = [[v subviews] count] ? [[v subviews] objectAtIndex:0] : nil;
+    return (NTPane *)v;
+}
+
+- (void)forgetDelegates:(NSView *)v
+{
+    NSArray *sub;
+    int i;
+
+    if (![v isKindOfClass:[NTSplit class]]) return;
+    [(NTSplit *)v setDelegate:nil];
+    sub = [v subviews];
+    for (i = 0; i < (int)[sub count]; i++) [self forgetDelegates:[sub objectAtIndex:i]];
+}
+
+- (void)redisplay
+{
+    if ([rootView window]) [[rootView window] display];
+}
+
+/*
+ * Lay out split s: the first child takes want pixels along the split's axis, snapped to
+ * its fixed pixels plus whole cells, within the minimum sizes of both children; the second
+ * child takes the rest. The flipped split puts the first child at the top or the left.
+ */
+- (void)layoutSplit:(NTSplit *)s first:(float)want
+{
+    NSArray *a = [s subviews];
+    NSView *c0, *c1;
+    NSRect b = [s bounds];
+    BOOL vert = [s isVertical];
+    float d = [s dividerThickness], room = lengthOf(b, vert) - d, cell = cellLength(vert);
+    float fixed, min0, min1, len;
+    int k;
+
+    if ([a count] != 2) return;
+    c0 = [a objectAtIndex:0];
+    c1 = [a objectAtIndex:1];
+    fixed = fixedOf(c0, vert);
+    min0 = vert ? minSizeOf(c0).width : minSizeOf(c0).height;
+    min1 = vert ? minSizeOf(c1).width : minSizeOf(c1).height;
+    k = (int)((want - fixed) / cell + 0.5);
+    if (k < 0) k = 0;
+    len = fixed + k * cell;
+    if (room - len < min1) {   /* the second child needs its minimum: fewer cells */
+        k = (int)((room - min1 - fixed) / cell + 0.01);
+        len = fixed + (k > 0 ? k : 0) * cell;
+    }
+    if (len < min0) len = min0;
+    if (len > room) len = room;
+    if (len < 0) len = 0;
+    s->lastFirst = len;
+    if (vert) {
+        [c0 setFrame:NSMakeRect(0, 0, len, b.size.height)];
+        [c1 setFrame:NSMakeRect(len + d, 0, room - len, b.size.height)];
+    } else {
+        [c0 setFrame:NSMakeRect(0, 0, b.size.width, len)];
+        [c1 setFrame:NSMakeRect(0, len + d, b.size.width, room - len)];
+    }
+}
+
+/* ------------------------------------------------------------ split delegate */
+
+/* A window resize (or a new frame for this split): apply the kept fraction again. */
+- (void)splitView:(NSSplitView *)sender resizeSubviewsWithOldSize:(NSSize)oldSize
+{
+    NTSplit *s = (NTSplit *)sender;
+    float room = lengthOf([s bounds], [s isVertical]) - [s dividerThickness];
+
+    if (![s isKindOfClass:[NTSplit class]]) { [sender adjustSubviews]; return; }
+    [self layoutSplit:s first:s->fraction * room];
+}
+
+/* The divider drag stays where both children keep their minimum size. */
+- (void)splitView:(NSSplitView *)sender constrainMinCoordinate:(float *)min
+    maxCoordinate:(float *)max ofSubviewAt:(int)offset
+{
+    NSArray *a = [sender subviews];
+    BOOL vert = [sender isVertical];
+    NSSize m0, m1;
+
+    if ([a count] != 2 || offset != 0) return;
+    m0 = minSizeOf([a objectAtIndex:0]);
+    m1 = minSizeOf([a objectAtIndex:1]);
+    *min = vert ? m0.width : m0.height;
+    *max = lengthOf([sender bounds], vert) - [sender dividerThickness] - (vert ? m1.width : m1.height);
+    if (*max < *min) *max = *min;
+}
+
+/* After a divider drag (the frames are not the ones the tree set): snap the first child to
+   whole cells and keep its new fraction. The tree's own layouts post this too; they match
+   lastFirst and change nothing. */
+- (void)splitViewDidResizeSubviews:(NSNotification *)n
+{
+    NTSplit *s = [n object];
+    NSArray *a;
+    BOOL vert;
+    float len, room;
+
+    if (![s isKindOfClass:[NTSplit class]] || [[s subviews] count] != 2) return;
+    a = [s subviews];
+    vert = [s isVertical];
+    len = lengthOf([[a objectAtIndex:0] frame], vert);
+    if (len == s->lastFirst) return;
+    room = lengthOf([s bounds], vert) - [s dividerThickness];
+    [self layoutSplit:s first:len];
+    if (room > 0) s->fraction = s->lastFirst / room;
+    [self redisplay];
+}
+
+/* ------------------------------------------------------------ split and collapse */
+
+- (NTPane *)splitPane:(NTPane *)p vertical:(BOOL)vert
+{
+    NSRect f = [p frame];
+    NSSize min = [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
+    NSView *parent = [p superview];
+    NTSplit *s;
+    NTPane *q;
+    float d, room, len, cell = cellLength(vert);
+    int cells;
+
+    if (![self containsPane:p]) return nil;
+    s = [[NTSplit alloc] initWithFrame:f];
+    d = [s dividerThickness];
+    if (lengthOf(f, vert) < 2 * (vert ? min.width : min.height) + d) {
+        [s release];
+        NSBeep();
+        return nil;
+    }
+    /* The first child keeps half of p's cells (floor), the new pane takes the rest. */
+    cells = vert ? [p cols] : [p rows];
+    len = fixedOf(p, vert) + (cells / 2) * cell;
+    room = lengthOf(f, vert) - d;
+    q = [owner makePaneWithFrame:vert ? NSMakeRect(0, 0, room - len, f.size.height)
+                                      : NSMakeRect(0, 0, f.size.width, room - len)];
+    if (!q) { [s release]; return nil; }   /* no free pty: makePaneWithFrame: beeped */
+    [s setVertical:vert];
+    [s setDelegate:self];
+    [[p retain] autorelease];
+    if ((NSView *)p == rootView) {
+        if (parent) [parent replaceSubview:p with:s];
+        [rootView release];
+        rootView = [s retain];
+    } else
+        [parent replaceSubview:p with:s];
+    [s addSubview:p];
+    [s addSubview:q];
+    [s release];
+    [self layoutSplit:s first:len];
+    s->fraction = room > 0 ? s->lastFirst / room : 0.5;
+    [s adjustSubviews];   /* keeps the frames: they fill the room */
+    [self rebuildOrder];
+    activePane = q;
+    [self redisplay];
+    return q;
 }
 
 - (void)removePane:(NTPane *)p
 {
+    NTSplit *s;
+    NSView *other, *parent;
+    NSRect f;
+    BOOL wasActive = (p == activePane);
+
     if (![self containsPane:p]) return;
     [[p retain] autorelease];
-    [panes removeObjectIdenticalTo:p];
     if (rootView == (NSView *)p) {
+        [panes removeObjectIdenticalTo:p];
         [rootView removeFromSuperview];
         [rootView release];
         rootView = nil;
+        activePane = nil;
+        return;
     }
-    activePane = [panes count] ? [panes objectAtIndex:0] : nil;
+    /* The other child of p's split takes the split's frame and place. */
+    s = (NTSplit *)[p superview];
+    [[s retain] autorelease];
+    [p removeFromSuperview];
+    other = [[[s subviews] lastObject] retain];
+    f = [s frame];
+    parent = [s superview];
+    [s setDelegate:nil];
+    [other removeFromSuperview];
+    if ((NSView *)s == rootView) {
+        if (parent) [parent replaceSubview:s with:other];
+        [rootView release];
+        rootView = [other retain];
+    } else
+        [parent replaceSubview:s with:other];
+    [other setFrame:f];
+    [other release];
+    [self rebuildOrder];
+    if (wasActive || ![self containsPane:activePane]) activePane = [self firstPaneOf:other];
+    [self redisplay];
+}
+
+- (BOOL)setDividerOfPane:(NTPane *)p fraction:(float)fr
+{
+    NTSplit *s = (NTSplit *)[p superview];
+    float room;
+
+    if (![self containsPane:p] || ![s isKindOfClass:[NTSplit class]] ||
+        [[s subviews] count] != 2 || [[s subviews] objectAtIndex:0] != p)
+        return NO;
+    if (fr < 0) fr = 0;
+    if (fr > 1) fr = 1;
+    room = lengthOf([s bounds], [s isVertical]) - [s dividerThickness];
+    [self layoutSplit:s first:fr * room];
+    s->fraction = room > 0 ? s->lastFirst / room : fr;
+    [s adjustSubviews];
+    [self redisplay];
+    return YES;
 }
 
 - (void)teardown
 {
     NSArray *a = [NSArray arrayWithArray:panes];
     int i;
+    if (rootView) [self forgetDelegates:rootView];
     for (i = 0; i < (int)[a count]; i++) [[a objectAtIndex:i] teardown];
 }
 
 - (const char *)title { return activePane ? [activePane title] : ""; }
 - (const char *)label { return activePane ? [activePane label] : ""; }
 
-/* "tree TAB EXPR": P<n> for a pane; V(a,b) side by side and H(a,b) stacked (M3.2). */
+/* "tree TAB EXPR": P<n> for a pane; V(a,b) side by side and H(a,b) stacked. */
 - (void)appendTree:(NSView *)v to:(NSMutableData *)d
 {
-    if ([v isKindOfClass:[NTPane class]]) NTLayoutPrintf(d, "P%d", [(NTPane *)v paneId]);
-    else NTLayoutPrintf(d, "?");
+    NSArray *a;
+
+    if ([v isKindOfClass:[NTPane class]]) { NTLayoutPrintf(d, "P%d", [(NTPane *)v paneId]); return; }
+    a = [v subviews];
+    if (![v isKindOfClass:[NTSplit class]] || [a count] != 2) { NTLayoutPrintf(d, "?"); return; }
+    NTLayoutPrintf(d, "%s(", [(NTSplit *)v isVertical] ? "V" : "H");
+    [self appendTree:[a objectAtIndex:0] to:d];
+    NTLayoutPrintf(d, ",");
+    [self appendTree:[a objectAtIndex:1] to:d];
+    NTLayoutPrintf(d, ")");
 }
 
 /*
@@ -140,14 +459,36 @@ void NTLayoutQuoted(NSMutableData *d, const char *s)
 
 @end
 
-/* ------------------------------------------------- pane actions (M3.2 stubs) */
+/* ------------------------------------------------------------ pane actions */
 
 @implementation NTWindowController (Panes)
 
-- (void)splitVertically:(id)sender { NSBeep(); }
-- (void)splitHorizontally:(id)sender { NSBeep(); }
-- (void)selectNextPane:(id)sender { NSBeep(); }
-- (void)selectPreviousPane:(id)sender { NSBeep(); }
+- (void)splitActive:(BOOL)vert
+{
+    NTPaneTree *t = [self activeTree];
+    NTPane *q = [t splitPane:[t activePane] vertical:vert];
+    if (q) [window makeFirstResponder:[q view]];
+}
+
+- (void)splitVertically:(id)sender { [self splitActive:YES]; }
+- (void)splitHorizontally:(id)sender { [self splitActive:NO]; }
+
+/* The next (step 1) or previous (step -1) pane in tree order, round. */
+- (void)movePane:(int)step
+{
+    NTPaneTree *t = [self activeTree];
+    int n = [t paneCount], i;
+
+    if (n < 2) { NSBeep(); return; }
+    for (i = 0; i < n && [t paneAtIndex:i] != [t activePane]; i++)
+        ;
+    i = (i + step + n) % n;
+    [t setActivePane:[t paneAtIndex:i]];
+    [window makeFirstResponder:[[t paneAtIndex:i] view]];
+}
+
+- (void)selectNextPane:(id)sender { [self movePane:1]; }
+- (void)selectPreviousPane:(id)sender { [self movePane:-1]; }
 - (BOOL)validatePaneMenuItem:(id)item { return YES; }
 
 @end

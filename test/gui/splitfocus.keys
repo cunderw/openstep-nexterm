@@ -1,0 +1,11 @@
+# Real clicks for splitfocus.cmds: the pane frames come from splitfocus.layout in the guest.
+wait-log line 12: wait-text 60
+pause 1
+clickpane splitfocus.layout P1 3 3
+pause 1
+type echo left\n
+wait-log line 15: wait-text 60
+pause 1
+clickpane splitfocus.layout P2 3 3
+pause 1
+type echo right\n
