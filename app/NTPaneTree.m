@@ -355,7 +355,7 @@ static float fixedOf(NSView *v, BOOL vertical)
     int cells, k;
 
     if (![self containsPane:p]) return nil;
-    min = [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS cell:[[[NTProfileStore sharedStore] profileNamed:prof] cellSize]];
+    min = [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS cell:defaultCell()];   /* the new pane's cell */
     minP = [p sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
     cell = cellLength(p, vert);
     s = [[NTSplit alloc] initWithFrame:f];

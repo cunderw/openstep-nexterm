@@ -13,11 +13,18 @@
 {
     NSMutableArray *controllers;   /* retained: one NTWindowController for each window */
     NTTestHook *hook;
+    NSPanel *infoPanel;            /* retained; made at the first Info Panel... */
 }
 /* The window controllers, in creation order. */
 - (NSArray *)controllers;
 /* Shell menu: New Window (Command-n): 80x24, cascaded from the key window; it becomes key. */
 - (void)newWindow:(id)sender;
+/* Info menu: Info Panel... (no key): the app's name, version and a one-line description. */
+- (void)orderFrontInfoPanel:(id)sender;
+- (NSPanel *)infoPanel;          /* made at the first call */
 /* Info menu: Preferences... (Command-,): the shared NTPrefsPanel (M4.4; M4.2 beeps). */
 - (void)orderFrontPreferences:(id)sender;
+/* Command-w while the Info panel is key: the panel's delegate (this object) comes before the
+   main window in the responder chain, so the panel closes and no pane does. */
+- (void)closeActive:(id)sender;
 @end

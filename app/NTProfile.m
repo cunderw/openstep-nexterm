@@ -279,7 +279,7 @@ static NTProfileStore *shared;
 + (NSString *)domainName
 {
     const char *t = getenv("NEXTERM_TEST");
-    return t && t[0] ? @"NeXTermTest" : @"NeXTerm";
+    return t && t[0] ? @"NeXTermTest" : @"NeXTermProfiles";
 }
 
 + (NTProfileStore *)sharedStore
@@ -471,7 +471,7 @@ static NTProfileStore *shared;
     if ([self indexOfName:n] >= 0) { [self refuse:@"a profile with that name exists"]; return NO; }
     [[old retain] autorelease];
     [p setName:n];
-    if ([defaultName isEqualToString:old]) { [defaultName release]; defaultName = [n copy]; }
+    if ([defaultName isEqualToString:old]) { [defaultName autorelease]; defaultName = [n copy]; }
     [self save];
     [self post:@"rename" name:n keys:nil old:old];
     return YES;
@@ -494,8 +494,9 @@ static NTProfileStore *shared;
 - (BOOL)setDefaultProfile:(NSString *)n
 {
     if ([self indexOfName:n] < 0) { [self refuse:@"no such profile"]; return NO; }
+    n = [n copy];   /* copy first: n may be defaultName itself */
     [defaultName release];
-    defaultName = [n copy];
+    defaultName = n;
     [self save];
     [self post:@"default" name:n keys:nil old:nil];
     return YES;
@@ -620,8 +621,9 @@ static NTProfileStore *shared;
 
 - (void)setThemeDirectory:(NSString *)path
 {
+    path = [path copy];   /* copy first: path may be themeDir itself */
     [themeDir release];
-    themeDir = [path copy];
+    themeDir = path;
     [self loadThemes];
 }
 
@@ -663,13 +665,16 @@ static NTProfileStore *shared;
         if (![[f pathExtension] isEqualToString:@"plist"]) continue;
         d = [NSData dataWithContentsOfFile:[themeDir stringByAppendingPathComponent:f]];
         nt_theme_default(&th);
-        /* A file without Name takes its base name. */
+        /* A file without Name takes its base name; a base name too long for a name is an
+           error only when the file has no Name (th.name stays empty until the parse). */
         n = [[f stringByDeletingPathExtension] cStringLength];
         if (n > 0 && n < (int)sizeof(th.name)) strcpy(th.name, [[f stringByDeletingPathExtension] cString]);
+        else th.name[0] = 0;
         err[0] = 0;
         if (!d) strcpy(err, "cannot read the file");
         else if ([d length] > MAX_THEME_FILE) strcpy(err, "the file is larger than 64 KB");
         else if (nt_theme_parse(&th, [d bytes], [d length], err, sizeof(err)) < 0) { if (!err[0]) strcpy(err, "parse error"); }
+        if (!err[0] && !th.name[0]) strcpy(err, "no Name, and the file name is too long for a name");
         if (err[0]) {
             [themeErrors addObject:[NSString stringWithFormat:@"\"%@\" %s", f, err]];
             continue;

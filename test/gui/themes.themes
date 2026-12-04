@@ -4,4 +4,5 @@ theme "Graphite" builtin
 theme "Paper" user
 theme "Night" user
 theme "Untitled" user
+error "ALongThemeFileNameWithNoNameKeyThatIsSixtyFourBytesOrMoreInLength1234.plist" no Name, and the file name is too long for a name
 error "Broken.plist" line 5: expected ';'

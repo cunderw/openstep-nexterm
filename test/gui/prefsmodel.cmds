@@ -2,6 +2,7 @@
 # new and delete, then a dump; then the launch path again (prefs-reload: a new NSUserDefaults
 # object reads the domain) gives the same dump. Refusals (a size not in the font table, the
 # Default profile deleted, a duplicate name, a bad colour, an unknown theme) change nothing.
+# Deleting the default profile (Large) makes Default the default again.
 wait-idle 1500
 prefs-reset
 profile-new Big
@@ -30,4 +31,6 @@ profile-set Large Columns 19
 profile-set Large Bogus 1
 profile-default Large
 dump-profiles prefsmodel-refused.profiles
+profile-delete Large
+dump-profiles prefsmodel-delete.profiles
 quit

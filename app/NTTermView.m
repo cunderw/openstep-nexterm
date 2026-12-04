@@ -75,18 +75,20 @@ static unsigned int half(unsigned int fg, unsigned int bg)
         [fonts[i] release];
         fonts[i] = f[i];
     }
+    family = [family copy];   /* copy first: family may be fontFamily itself */
     [fontFamily release];
-    fontFamily = [family copy];
+    fontFamily = family;
     fontSize = size;
     cw = cell.width;
     ch = cell.height;
     base = b;
     for (i = 0; i < advLen; i++) adv[i] = cw;
-    /* Underline and double underline: a gap of ch/8 (2 at 16 px: today's rows 2 and 0 above
-       the cell bottom), inside the cell also at 14 px with baseline 3 (2 and 1). */
+    /* Underline at base - ch/8 (row 2 above the cell bottom at 16 px, today's row); the double
+       underline 2 rows below it, so a 1 px gap shows (rows 2 and 0 at 16 px and at 14 px with
+       baseline 3). Both stay inside the cell. */
     d = (float)(int)(ch / 8);
     ul1 = base - d;
-    ul2 = ul1 - d;
+    ul2 = ul1 - 2;
     if (ul2 < 0) ul2 = 0;
     if (ul1 <= ul2) ul1 = ul2 + 1;
     if (session) nt_mark_all_dirty([session term]);

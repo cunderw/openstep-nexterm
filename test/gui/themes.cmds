@@ -1,6 +1,7 @@
 # themes (M4.2): the built-in themes, then a user theme folder (test/gui/themes.d) with a good
 # theme, a theme that replaces the built-in Paper, a file without a Name (it takes the file
-# name) and a file that does not parse (not listed; an error line). A non-plist file is skipped.
+# name), a file without a Name whose name is too long for a name (an error line) and a file that
+# does not parse (not listed; an error line). A non-plist file is skipped.
 wait-idle 1500
 dump-themes themes-builtin.themes
 theme-dir ../test/gui/themes.d

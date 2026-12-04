@@ -1,0 +1,4 @@
+/* No Name, and a base name of 64 bytes or more: an error, not "Classic" (test). */
+{
+    Background = "#303030";
+}

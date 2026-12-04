@@ -5,7 +5,7 @@
  * at launch, before the store loads, unless the first verb of the command file is prefs-keep.
  *
  *   prefs-keep           only as the first verb: the app delegate did not clear the domain
- *                        (here it only logs)
+ *                        (here it only logs). On any other line it fails the test.
  *   prefs-reset          remove the domain; the store has the Default profile only
  *   prefs-reload         drop the store and load it from a new NSUserDefaults object (the
  *                        launch path); the theme folder stays
@@ -18,6 +18,8 @@
  * A store call that refuses does NOT fail the test: the log gets
  * "VERB: refused: REASON", and a dump shows that nothing changed.
  *
+ *   info-panel           the action of Info > Info Panel... (to the first responder, as the menu)
+ *   expect-info shown|hidden   the Info panel is (not) on screen; "shown" also logs its labels
  *   theme-dir PATH       the user theme folder (relative to NEXTERM_TEST_DIR), then read the
  *                        themes again. In test mode there is no user folder before it.
  *   dump-profiles PATH   'default "NAME"', then for each profile in order 'profile "NAME"' and
@@ -37,6 +39,7 @@
 #import "NTPane.h"
 #import "NTPaneTree.h"
 #import "NTProfile.h"
+#import "NTAppDelegate.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -203,7 +206,41 @@ static void hex(NSMutableData *d, const char *label, unsigned int rgb)
     char *r = rest;
 
     if (strcmp(verb, "prefs-keep") == 0) {
+        /* Only the first verb: the app delegate reads that line before the store loads. */
+        int i;
+        for (i = 0; i < nlines; i++) {
+            char *l = lines[i];
+            while (*l == ' ' || *l == '\t') l++;
+            if (*l && *l != '#') break;
+        }
+        if (i + 1 != pc) { [self fail:"prefs-keep must be the first verb"]; return NT_VERB_STOP; }
         [self log:"prefs-keep: the app kept the NeXTermTest domain at launch"];
+        return NT_VERB_GO;
+    }
+    if (strcmp(verb, "info-panel") == 0) {
+        if (![NSApp sendAction:@selector(orderFrontInfoPanel:) to:nil from:nil]) {
+            [self fail:"info-panel: no responder took orderFrontInfoPanel:"];
+            return NT_VERB_STOP;
+        }
+        return NT_VERB_GO;
+    }
+    if (strcmp(verb, "expect-info") == 0) {
+        NSPanel *p = [[NSApp delegate] infoPanel];
+        BOOL want = strcmp(rest, "shown") == 0, shown = [p isVisible];
+        NSArray *sub = [[p contentView] subviews];
+        int i;
+        if (!want && strcmp(rest, "hidden") != 0) { [self fail:"expect-info needs shown or hidden"]; return NT_VERB_STOP; }
+        if (want != shown) {
+            [self fail:shown ? "the Info panel is on screen" : "the Info panel is not on screen"];
+            return NT_VERB_STOP;
+        }
+        for (i = 0; shown && i < (int)[sub count]; i++)
+            if ([[sub objectAtIndex:i] isKindOfClass:[NSTextField class]]) {
+                sprintf(msg, "info label: %.600s", [[[sub objectAtIndex:i] stringValue] cString]);
+                [self log:msg];
+            }
+        sprintf(msg, "info panel %s, key %s", shown ? "shown" : "hidden", [p isKeyWindow] ? "yes" : "no");
+        [self log:msg];
         return NT_VERB_GO;
     }
     if (strcmp(verb, "prefs-reset") == 0) { [[NTProfileStore sharedStore] reset]; return NT_VERB_GO; }

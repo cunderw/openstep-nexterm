@@ -2,7 +2,10 @@
  * NTProfile: one profile (a name and string values), and NTProfileStore: the profiles, the
  * default profile, the theme list and the font table, saved in the user defaults (M4.2).
  *
- * Storage. The persistent domain "NeXTerm" ("NeXTermTest" when NEXTERM_TEST is set) holds:
+ * Storage. The persistent domain "NeXTermProfiles" ("NeXTermTest" when NEXTERM_TEST is set)
+ * holds the keys below. It is not the app's own domain "NeXTerm": AppKit keeps that domain in
+ * standardUserDefaults and writes its own state there, and a write from a stale copy would
+ * replace the whole domain and drop the profiles. The domain holds:
  *   NTPrefsVersion      "1"
  *   NTProfiles          an array of dictionaries, one for each profile, in pop-up order
  *   NTDefaultProfile    the name of the default profile
@@ -28,9 +31,11 @@
  *
  * Font and FontSize are a pair: only (family, size) rows of the font table are valid.
  *   - Set FontSize N: N must be a row for the profile's Font. Else the store refuses it.
- *   - Set Font F: when (F, FontSize) is a row, only Font changes. Else, when F has rows, the
- *     store sets Font F and FontSize to F's row nearest to the old size (the smaller one on a
- *     tie), and the notification names both keys. Else it refuses.
+ *   - Set Font F: when (F, FontSize) is a row, FontSize keeps its value. Else, when F has
+ *     rows, the store sets Font F and FontSize to F's row nearest to the old size (the smaller
+ *     one on a tie). Else it refuses. The notification names Font and FontSize in both cases.
+ * The Default profile cannot be renamed. Deleting the default profile (when it is not
+ * "Default") makes "Default" the default again. A value out of range takes the default.
  *   - A pop-up of (family, size) rows sets both with -setFont:size:ofProfile:.
  * A pair in the domain that is not a row reads as Courier 13.
  *

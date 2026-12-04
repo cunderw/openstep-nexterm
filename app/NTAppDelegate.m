@@ -15,13 +15,16 @@
 #define START_COLS 80
 #define START_ROWS 24
 #define CASCADE 24.0   /* a new window: this much right of and below the key window */
+#define APP_VERSION @"Version 0.4"
+#define INFO_W 340.0
+#define INFO_H 120.0
 
 /* YES when the first verb (the first line that is not blank or a # comment) of the test
    command file is prefs-keep (NTTestHookPrefs.m). */
 static BOOL firstVerbIsPrefsKeep(const char *file)
 {
     FILE *f = fopen(file, "r");
-    char buf[512], *p;
+    char buf[4096], *p;   /* the hook reads lines of the same size */
     BOOL keep = NO;
 
     if (!f) return NO;
@@ -38,7 +41,7 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
 @implementation NTAppDelegate
 
 /*
- * Main menu: Info (Preferences..., M4.2), Shell (with New Tab with Profile, M4.2), Edit (with
+ * Main menu: Info (Info Panel..., Preferences..., M4.2), Shell (with New Tab with Profile, M4.2), Edit (with
  * the OPENSTEP Find submenu), Windows, Services, Hide, Quit.
  * The Shell and Windows actions have no target: they go along the responder chain (the
  * term view, the pane, the window, the window controller, NSApp, this delegate).
@@ -61,6 +64,8 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
     NSArray *types = [NSArray arrayWithObject:NSStringPboardType];
     id item;
 
+    item = [info addItemWithTitle:@"Info Panel..." action:@selector(orderFrontInfoPanel:) keyEquivalent:@""];
+    [item setTarget:self];
     /* Command-, is free (test/KEYS.txt: alt-comma arrives as Command 002C). */
     item = [info addItemWithTitle:@"Preferences..." action:@selector(orderFrontPreferences:) keyEquivalent:@","];
     [item setTarget:self];
@@ -163,6 +168,59 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
 }
 
 - (NSArray *)controllers { return controllers; }
+
+/* A label of the Info panel: no border, no background, not editable. */
+static void infoLabel(NSView *v, NSRect r, NSString *s, NSFont *f)
+{
+    NSTextField *t = [[NSTextField alloc] initWithFrame:r];
+    [t setStringValue:s];
+    [t setFont:f];
+    [t setEditable:NO];
+    [t setSelectable:NO];
+    [t setBordered:NO];
+    [t setBezeled:NO];
+    [t setDrawsBackground:NO];
+    [v addSubview:t];
+    [t release];
+}
+
+/* The Info panel in the 4.2 style: the app icon at the left, the name in large bold type,
+   the version and a one-line description below it. */
+- (NSPanel *)infoPanel
+{
+    NSImageView *icon;
+    NSView *cv;
+
+    if (infoPanel) return infoPanel;
+    infoPanel = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, INFO_W, INFO_H)
+        styleMask:NSTitledWindowMask | NSClosableWindowMask backing:NSBackingStoreBuffered defer:YES];
+    [infoPanel setTitle:@"Info"];
+    [infoPanel setReleasedWhenClosed:NO];
+    [infoPanel setDelegate:self];
+    cv = [infoPanel contentView];
+    icon = [[NSImageView alloc] initWithFrame:NSMakeRect(16, INFO_H - 16 - 48, 48, 48)];
+    [icon setImage:[NSApp applicationIconImage]];
+    [icon setEditable:NO];
+    [cv addSubview:icon];
+    [icon release];
+    infoLabel(cv, NSMakeRect(80, INFO_H - 50, INFO_W - 96, 32), @"NeXTerm", [NSFont boldSystemFontOfSize:24]);
+    infoLabel(cv, NSMakeRect(80, INFO_H - 72, INFO_W - 96, 18), APP_VERSION, [NSFont systemFontOfSize:12]);
+    infoLabel(cv, NSMakeRect(16, 16, INFO_W - 32, 18), @"A terminal for OPENSTEP 4.2: tabs, split panes, 256 colours.",
+        [NSFont systemFontOfSize:12]);
+    [infoPanel center];
+    return infoPanel;
+}
+
+/* Info > Info Panel... */
+- (void)orderFrontInfoPanel:(id)sender
+{
+    [[self infoPanel] makeKeyAndOrderFront:sender];
+}
+
+- (void)closeActive:(id)sender
+{
+    if (infoPanel && [infoPanel isKeyWindow]) [infoPanel performClose:sender];
+}
 
 /* Info > Preferences... (Command-,). */
 - (void)orderFrontPreferences:(id)sender
