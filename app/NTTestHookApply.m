@@ -129,7 +129,8 @@ static int readRect(NSView *v, NSRect r, unsigned int rgb, char *msg)
         [self fail:"expect-rgb: cells out of range"];
         return NT_VERB_STOP;
     }
-    [v drawFrameNow];   /* pending output first, as expect-color does */
+    /* No frame first: a frame draws every dirty row and the row of a moved or reshaped cursor,
+       and so would hide a change that did not draw itself (cursordraw). Wait for output first. */
     cell = [v cellSize];
     r = NSMakeRect(c0 * cell.width, (nt_rows(t) - 1 - row) * cell.height, (c1 - c0 + 1) * cell.width, cell.height);
     sprintf(msg, "expect-rgb P%d row %d cells %d-%d: ", [p paneId], row, c0, c1);
@@ -155,7 +156,6 @@ static int readRect(NSView *v, NSRect r, unsigned int rgb, char *msg)
     if (sscanf(rest, "%31s %x", id, &rgb) != 2) { [self fail:"expect-margin needs ID RRGGBB"]; return NT_VERB_STOP; }
     if (!(p = [self applyPane:id])) { [self fail:"expect-margin: no such pane in the hook's window"]; return NT_VERB_STOP; }
     if (![p window] || ![[p window] isVisible]) { [self fail:"expect-margin: the pane is not on screen"]; return NT_VERB_STOP; }
-    [[p view] drawFrameNow];
     b = [p bounds];
     v = [[p view] frame];
     /* right of the cells (left of the scroller), then below the cells */
