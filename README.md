@@ -49,6 +49,7 @@ tools/install.sh -from VM -dir NAME             # into /LocalApps of the user's 
 ```
 
 The `app` target prints each warning line of `app/build.log`. A clean build prints none.
+Each `app` build starts from no objects, because `app.make` does not rebuild objects after a header change.
 
 ## Test the app
 
