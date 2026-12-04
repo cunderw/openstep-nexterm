@@ -10,6 +10,7 @@
 #import "NTPane.h"
 #import "NTPaneTree.h"
 #import "NTTabBar.h"
+#import "NTAlert.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -144,7 +145,7 @@ static NSString *utf8String(const char *s)
 {
     NSString *why = nil;
     if (![[self activePane] start:&why]) {
-        NSRunAlertPanel(@"NeXTerm", why, @"OK", nil, nil);
+        [NTAlert alert:why];
         return NO;
     }
     [window makeKeyAndOrderFront:nil];
@@ -154,14 +155,32 @@ static NSString *utf8String(const char *s)
 - (NTPane *)makePaneWithFrame:(NSRect)f
 {
     NTPane *p = [[NTPane alloc] initWithFrame:f owner:self paneId:lastPaneId + 1];
-    if (!p || ![p start:NULL]) {
+    NSString *why = nil;
+
+    if (!p || ![p start:&why]) {
         [p teardown];
         [p release];
-        NSBeep();
+        [NTAlert alert:why ? why : @"Cannot make a new pane."];
         return nil;
     }
     lastPaneId++;
     return [p autorelease];
+}
+
+/* The panes of tree t that run a program. */
+static int runningIn(NTPaneTree *t)
+{
+    int j, n = 0;
+    for (j = 0; j < [t paneCount]; j++)
+        if ([[[t paneAtIndex:j] session] hasRunningJob]) n++;
+    return n;
+}
+
+- (int)runningPaneCount
+{
+    int i, n = 0;
+    for (i = 0; i < (int)[tabs count]; i++) n += runningIn([tabs objectAtIndex:i]);
+    return n;
 }
 
 - (void)hangupAll
@@ -214,12 +233,15 @@ static NSString *utf8String(const char *s)
     [self removePane:p];
 }
 
+/* The tab label is the active pane's title: the bar draws again (M3.3: after next-pane to a
+   pane with another title, the bar kept the old label). */
 - (void)paneBecameActive:(NTPane *)p
 {
     NTPaneTree *t = [self treeOfPane:p];
     if (!t) return;
     [t setActivePane:p];
     if (t == [self activeTree]) [self updateTitle];
+    [self redrawBar];
 }
 
 /* --------------------------------------------------------------- closing */
@@ -263,6 +285,7 @@ static NSString *utf8String(const char *s)
     [t removePane:p];
     if ([t paneCount] > 0) {
         if (t == [self activeTree]) [window makeFirstResponder:[[t activePane] view]];
+        else [self redrawBar];   /* a hidden tab's active pane, so its label, may have changed */
         return;
     }
     /* The tab is empty (its root view left the window): drop it. */
@@ -271,14 +294,42 @@ static NSString *utf8String(const char *s)
     [self dropTabAtIndex:i];
 }
 
+/*
+ * Close the active pane; the last pane closes the window (windowShouldClose: asks). The
+ * confirm may run a modal panel: during it a shell may exit and its pane go, so the pane
+ * is retained and looked up again after the answer.
+ */
 - (void)closeActive:(id)sender
 {
     NTPane *p = [self activePane];
-    if (p) [self removePane:p];
+
+    if (!p || closing) return;
+    if ([self paneTotal] == 1) {
+        [window performClose:nil];
+        return;
+    }
+    if ([[p session] hasRunningJob]) {
+        [[self retain] autorelease];
+        [[p retain] autorelease];
+        if (![NTAlert confirmPanes:1 question:@"Close it?" button:@"Close"]) return;
+        if (closing || [p isTornDown] || ![self treeOfPane:p]) return;
+        confirmed = YES;   /* p may be the last pane now: no second confirm */
+    }
+    [self removePane:p];
+    confirmed = NO;
 }
 
+/* Close box, Command-W, the last pane or tab, the hook's close verb. */
 - (BOOL)windowShouldClose:(id)sender
 {
+    int n;
+
+    if (closing) return YES;
+    if (!confirmed && (n = [self runningPaneCount]) > 0) {
+        [[self retain] autorelease];
+        if (![NTAlert confirmPanes:n question:@"Close the window?" button:@"Close"]) return NO;
+        if (closing) return YES;
+    }
     closing = YES;
     [self hangupAll];
     return YES;
@@ -461,7 +512,7 @@ static NSString *utf8String(const char *s)
     else [self redrawBar];
 }
 
-/* Close every pane of tab i (no confirm before M3.3). The last tab closes the window. */
+/* Close every pane of tab i (closeTab: asked first). The last tab closes the window. */
 - (void)closeTabAtIndex:(int)i
 {
     NTPaneTree *t;
@@ -512,10 +563,30 @@ static NSString *utf8String(const char *s)
     [self selectTabAtIndex:(activeTab + n - 1) % n];
 }
 
-/* The tab bar's close box gives its clicked tab; any other sender closes the active tab. */
+/* The tab bar's close box gives its clicked tab; any other sender closes the active tab.
+   The last tab closes the window (windowShouldClose: asks). The tab is looked up again
+   after a modal confirm (a tab may have gone during it). */
 - (void)closeTab:(id)sender
 {
-    [self closeTabAtIndex:sender == tabBar ? [tabBar clickedTab] : activeTab];
+    int i = sender == tabBar ? [tabBar clickedTab] : activeTab, n;
+    NTPaneTree *t;
+
+    if (closing || i < 0 || i >= (int)[tabs count]) return;
+    if ([tabs count] == 1) {
+        [window performClose:nil];
+        return;
+    }
+    t = [tabs objectAtIndex:i];
+    if ((n = runningIn(t)) > 0) {
+        [[self retain] autorelease];
+        [[t retain] autorelease];
+        if (![NTAlert confirmPanes:n question:@"Close the tab?" button:@"Close"]) return;
+        i = [tabs indexOfObjectIdenticalTo:t];
+        if (closing || i == (int)NSNotFound) return;
+        confirmed = YES;   /* t may be the last tab now: no second confirm */
+    }
+    [self closeTabAtIndex:i];
+    confirmed = NO;
 }
 
 - (void)tabBarClicked:(id)sender

@@ -1,7 +1,7 @@
 # openstep-nexterm
 
 NeXTerm.app is a terminal emulator for OPENSTEP 4.2 (Intel). It emulates a subset of xterm-256color.
-This repository is at milestone M2: one window runs bash, vim, less, top, nano, tmux and htop, with scrollback,
+This repository is at milestone M3: windows, tabs and split panes. Each pane runs bash, vim, less, top, nano, tmux and htop, with scrollback,
 selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. The owner checks Claude Code by hand; no gate checks it.
 
 ## Layout
@@ -22,7 +22,7 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
 | `tools/fuzzref.py` | Random streams through the core and tmux (a differential fuzz). |
 | `tools/gen-width.py`, `tools/gen-nextstep.py` | Make `core/ntwidth_tab.h` and `core/ntenc_tab.h` from Unicode data. |
 | `test/rec/` | Recorder scripts for `ntrec`. |
-| `test/probes/` | M1.0 probe programs: `keylog.m`, `fontenc.m`, `hello/` (Hello.app with `app.make`). |
+| `test/probes/` | Probe programs: `keylog.m`, `fontenc.m`, `hello/` (Hello.app with `app.make`) (M1.0); `fgprobe.c` (foreground process group of a pty, M3.0); `winprobe.c` (the window size after the first slave open, M3.3). |
 | `test/SEQUENCES.txt` | Sequence list for M1, from the recordings. |
 | `test/KEYS.txt` | Key events in OPENSTEP through QEMU. |
 | `test/run_tests.c` | Test runner: unit checks, then every fixture in `test/fixtures/MANIFEST`. |
@@ -32,6 +32,36 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
 | `test/fixtures/local/` | Raw recordings. Git ignores this folder, because recordings can hold account data. |
 
 ## Use the app
+
+- **Windows, tabs and panes.** A window holds tabs. A tab holds one pane, or panes in splits. Each pane runs its own shell
+  on its own pseudo-terminal. The tab bar shows when a window has two or more tabs; the window then grows by the bar
+  height, and the rows stay. A tab label is the title of the tab's active pane (OSC 0 or 2), else the shell name.
+  A mark on a hidden tab tells that output came or the bell rang in it. A click on a tab selects it; its close box closes it.
+- **Splits.** A split cuts the active pane in two halves; the new pane takes the second half and becomes the active pane.
+  A pane smaller than two panes of 20 columns (side by side) or 5 rows (top and bottom) does not split; the app beeps.
+  Drag a divider to move it. Each pane has whole cells; a window resize keeps the fraction of each split.
+  A click in a pane that is not the active pane only makes it the active pane.
+- **Close.** Close (Command-w) closes the active pane. The last pane of a tab closes the tab, and the last tab closes the window.
+  When the shell of a pane exits, the pane closes in the same way.
+- **Close confirm.** Close, the close box of a tab, Close Window and Quit ask first when a pane that they close runs a program
+  (the foreground process group of its pseudo-terminal is not the shell: vim, top, sleep). The panel names the number of panes.
+  Return presses Close (or Quit); Cancel keeps everything. A pane with an idle shell closes with no question.
+- **No free pseudo-terminal.** When every `/dev/pty` device is in use, a new window, tab or split makes nothing.
+  An alert tells why, and the other panes run on.
+
+| Key | Menu item | Action |
+|---|---|---|
+| Command-n | Shell > New Window | A new 80x24 window, cascaded from the key window |
+| Command-t | Shell > New Tab | A new tab with one pane, after the last tab |
+| Command-k | Shell > Split Side by Side | Split the active pane with a vertical divider |
+| Command-K (Shift) | Shell > Split Top and Bottom | Split the active pane with a horizontal divider |
+| Command-w | Shell > Close | Close the active pane (then its tab, then the window) |
+| Command-W (Shift) | Windows > Close Window | Close the window, every tab and every pane |
+| Command-} | Windows > Next Tab | Select the next tab (round) |
+| Command-{ | Windows > Previous Tab | Select the previous tab (round) |
+| Command-] | Windows > Next Pane | Make the next pane in the tab active (round) |
+| Command-[ | Windows > Previous Pane | Make the previous pane in the tab active (round) |
+| Command-q | Quit | Quit (it asks when a pane runs a program) |
 
 - **Scrollback.** The window keeps 10,000 lines above the screen. Shift-Page Up and Shift-Page Down move the view
   one page less one line, on the main screen only. The scroller at the right edge moves the view by line, by page or by the knob.
@@ -94,6 +124,14 @@ Tests (M1): `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top),
 Tests (M2): `scrollback`, `scrollback-real`, `evict`, `altpage`, `scrollwide`, `selview` (scrollback view);
 `select`, `select-real`, `paste`, `services`, `drop`, `mouse`, `vim-mouse` (selection, Copy and Paste, Services, drag, mouse reports);
 `find`, `find-real` (Find panel; `find-real` uses real keys: Command-f, then Return twice). A test with a `NAME.keys` file needs `-keys test/gui/NAME.keys`.
+
+Tests (M3): `layout1`, `exitclose` (the layout dump, a shell exit); `tabs`, `tabclose`, `tabmark`, `tabresize`, `tabdraw`,
+`tabkeys`, `windows`, `tablook` (tabs and windows); `split`, `splitresize`, `splitclose`, `splitdraw`, `splitmouse`,
+`splitscroll`, `splitmin`, `splitnarrow`, `splitfocus`, `splitfocusout`, `splitkeys`, `splitdrag`, `splitlook` (split panes);
+`confirm`, `confirmreal` (the close and quit confirm; `confirmreal` presses Return in the real panel), `nopty` (no free
+pseudo-terminal), `splitrace` (two splits at once: each shell gets the size of its pane), `tabsplit` (splits in a hidden tab
+through a window resize, a pane exit and a tab close), `m3look` (the look: three tabs, a 2x2 split).
+`tablook`, `splitlook` and `m3look` end without `quit`: run them with `-shot NAME`.
 `tools/secondinstance.sh -vm VM -dir NAME`: step 1 checks under gdb that no freed menu cell stays in the AppKit
 key equivalent table. Step 2 starts a second instance next to a first one; it must run 25 s with no new FREED line.
 GUI tests use the `NeXTermTest` pasteboard, never the general pasteboard.

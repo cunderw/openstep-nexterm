@@ -1,0 +1,15 @@
+size 46x14 cursor 2,2 visible alt=0 modes=?7;?25
+row 0 |$ sleep 8; echo hid-$(stty size)              |
+row 1 |hid-14 46                                     |
+row 2 |$                                             |
+row 3 |                                              |
+row 4 |                                              |
+row 5 |                                              |
+row 6 |                                              |
+row 7 |                                              |
+row 8 |                                              |
+row 9 |                                              |
+row 10 |                                              |
+row 11 |                                              |
+row 12 |                                              |
+row 13 |                                              |

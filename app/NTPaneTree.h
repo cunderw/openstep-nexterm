@@ -53,9 +53,9 @@
    nil, and the old root view out of its superview. The caller sets the first responder. */
 - (void)removePane:(NTPane *)p;
 /* Split pane p: vertical YES gives side by side. The new pane (a new session from the
-   owner's -makePaneWithFrame:) is the second child and the active pane. nil, with a beep,
-   when p is smaller than two minimum panes and a divider in that direction, or when no pty
-   is free. The caller sets the first responder. */
+   owner's -makePaneWithFrame:) is the second child and the active pane. nil: with a beep
+   when p is smaller than two minimum panes and a divider in that direction, with an alert
+   (NTAlert) when no pty is free. The caller sets the first responder. */
 - (NTPane *)splitPane:(NTPane *)p vertical:(BOOL)v;
 /* Put the divider of the split whose first child is p at fraction f (0..1) of the room, as
    a divider drag would (snapped to whole cells, within the minimum sizes). NO when p is not
@@ -78,8 +78,8 @@ void NTLayoutQuoted(NSMutableData *d, const char *s);
 
 /*
  * The pane actions of the window controller (the Shell and Windows menus). Bodies in
- * NTPaneTree.m. They act on the active pane of the active tab. A split that cannot be made
- * beeps; so does a pane move with one pane.
+ * NTPaneTree.m. They act on the active pane of the active tab. A split of a pane that is too
+ * small beeps (no free pty: an alert); so does a pane move with one pane.
  */
 @interface NTWindowController (Panes)
 - (void)splitVertically:(id)sender;      /* Command-k: panes side by side */

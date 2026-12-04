@@ -5,6 +5,7 @@
 #import "NTAppDelegate.h"
 #import "NTPane.h"
 #import "NTPaneTree.h"
+#import "NTAlert.h"
 #import <AppKit/dpsclient.h>
 #include <libc.h>
 #include <stdio.h>
@@ -70,6 +71,8 @@ static const struct { const char *name; int key; } keyNames[] = {
 
     [super init];
     wc = [c retain];
+    confirmNext = -1;
+    [NTAlert setObserver:self];   /* alerts never modal; confirm-next answers */
     strncpy(path, file, sizeof(path) - 1);
     if (d && d[0]) strncpy(dir, d, sizeof(dir) - 1);
     else {
@@ -364,9 +367,12 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
         strcmp(verb, "expect-closed") != 0 && strcmp(verb, "expect-reaped") != 0 &&
         strcmp(verb, "wait-count") != 0 && strcmp(verb, "dump-layout") != 0 &&
         strcmp(verb, "allow-exit") != 0 && strcmp(verb, "newwindow") != 0 &&
-        strcmp(verb, "window") != 0 && strcmp(verb, "quit") != 0) {
+        strcmp(verb, "window") != 0 && strcmp(verb, "confirm-next") != 0 &&
+        strcmp(verb, "expect-confirm") != 0 && strcmp(verb, "expect-alert") != 0 &&
+        strcmp(verb, "fail-next-spawn") != 0 && strcmp(verb, "quit") != 0) {
         [self fail:"the window is closed: only pause, wait-gone, expect-closed, expect-reaped, "
-            "wait-count, dump-layout, allow-exit, newwindow, window and quit are allowed"];
+            "wait-count, dump-layout, allow-exit, newwindow, window, confirm-next, expect-confirm, "
+            "expect-alert, fail-next-spawn and quit are allowed"];
         return NO;
     }
     if (strcmp(verb, "expect-pending") == 0) {
@@ -376,11 +382,17 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
         [self log:msg];
     } else if (strcmp(verb, "close") == 0) {
         NTWindowController *c = [[wc retain] autorelease];
+        int serial = confirmSerial, was = closedByVerb;
         closedByVerb = 1;
         sprintf(msg, "close: shell pid %d, master fd %d", [[c session] pid], [[c session] masterFd]);
         [self log:msg];
         /* windowClosed: lets go of the controller (the app delegate frees it when this event ends) */
         [[c window] performClose:nil];
+        if ([[c window] isVisible] && confirmSerial != serial && !lastConfirmAnswer) {
+            closedByVerb = was;
+            [self log:"close: cancelled by the confirm; the window stays"];
+            return !finished;
+        }
         if ([[c window] isVisible]) { [self fail:"the window did not close"]; return NO; }
         if (wc == c) [self setController:nil];
     } else if (strcmp(verb, "wait-gone") == 0) {
@@ -406,6 +418,11 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
         union wait st;
         int r, i, pid;
         if (nClosed == 0) { [self fail:"expect-reaped needs a closed shell before it"]; return NO; }
+        if (*rest && atoi(rest) != nClosed) {
+            sprintf(msg, "%d shells closed so far, not %d", nClosed, atoi(rest));
+            [self fail:msg];
+            return NO;
+        }
         for (i = 0; i < nClosed; i++) {
             pid = closedPids[i];
             if (pid <= 0) continue;
@@ -536,6 +553,42 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
         [self check];
     } else if (strcmp(verb, "allow-exit") == 0) {
         allowExit = 1;
+    } else if (strcmp(verb, "confirm-next") == 0) {
+        if (strcmp(rest, "yes") == 0) confirmNext = 1;
+        else if (strcmp(rest, "no") == 0) confirmNext = 0;
+        else { [self fail:"confirm-next needs yes or no"]; return NO; }
+    } else if (strcmp(verb, "expect-confirm") == 0) {
+        int armed = confirmNext, since = confirmsSince;
+        confirmNext = -1;
+        confirmsSince = 0;
+        if (!*rest) { [self fail:"expect-confirm needs TEXT or none"]; return NO; }
+        if (armed >= 0) {
+            sprintf(msg, "confirm-next %s was not used: no confirm came", armed ? "yes" : "no");
+            [self fail:msg];
+            return NO;
+        }
+        if (strcmp(rest, "none") == 0) {
+            if (since > 0) { sprintf(msg, "a confirm came: \"%.250s\"", lastConfirm); [self fail:msg]; return NO; }
+        } else if (since == 0) {
+            [self fail:"no confirm came since the last expect-confirm"];
+            return NO;
+        } else if (!strstr(lastConfirm, rest)) {
+            sprintf(msg, "the confirm \"%.250s\" does not hold \"%.250s\"", lastConfirm, rest);
+            [self fail:msg];
+            return NO;
+        }
+    } else if (strcmp(verb, "expect-alert") == 0) {
+        int since = alertsSince;
+        alertsSince = 0;
+        if (!*rest) { [self fail:"expect-alert needs TEXT"]; return NO; }
+        if (since == 0) { [self fail:"no alert came since the last expect-alert"]; return NO; }
+        if (!strstr(lastAlert, rest)) {
+            sprintf(msg, "the alert \"%.250s\" does not hold \"%.250s\"", lastAlert, rest);
+            [self fail:msg];
+            return NO;
+        }
+    } else if (strcmp(verb, "fail-next-spawn") == 0) {
+        [NTSession failNextSpawn];
     } else if (strcmp(verb, "keyequiv") == 0) {
         char tmp[64];
         strncpy(tmp, rest, 63);
@@ -705,6 +758,55 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
 - (void)sessionEnded
 {
     if (!finished && !allowExit) [self fail:"the shell exited before the verbs ended"];
+}
+
+/* ------------------------------------------------------------ NTAlert observer */
+
+static void textOf(NSString *t, char *buf, int n)
+{
+    const char *c = [t cString];
+    strncpy(buf, c ? c : "", n - 1);
+    buf[n - 1] = 0;
+}
+
+- (int)confirmAnswerFor:(NSString *)text
+{
+    int a = confirmNext;
+    char msg[400];
+
+    textOf(text, lastConfirm, sizeof(lastConfirm));
+    confirmSerial++;
+    confirmsSince++;
+    confirmNext = -1;
+    if (a >= 0) {
+        lastConfirmAnswer = a;
+        sprintf(msg, "confirm: \"%.300s\" answered %s (confirm-next)", lastConfirm, a ? "yes" : "no");
+        [self log:msg];
+    }
+    return a;
+}
+
+- (void)confirmWillShow:(NSString *)text
+{
+    char msg[400];
+    sprintf(msg, "confirm shown: \"%.300s\"", lastConfirm);
+    [self log:msg];
+}
+
+- (void)confirmShown:(NSString *)text answer:(BOOL)yes
+{
+    lastConfirmAnswer = yes;
+    [self log:yes ? "confirm answered: yes" : "confirm answered: no"];
+}
+
+- (void)alertShown:(NSString *)text
+{
+    char msg[400];
+    textOf(text, lastAlert, sizeof(lastAlert));
+    alertSerial++;
+    alertsSince++;
+    sprintf(msg, "alert: \"%.300s\"", lastAlert);
+    [self log:msg];
 }
 
 - (BOOL)keepsAppAlive { return closedByVerb != 0 || allowExit != 0; }

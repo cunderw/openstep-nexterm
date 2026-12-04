@@ -36,6 +36,13 @@
    call it at close: the flush timer retains the session. Safe to call more than once. */
 - (void)close;
 - (BOOL)ended;
+/* YES when the foreground process group of the pty is not the shell: a program runs
+   (vim, top, sleep). ioctl(master, TIOCGPGRP): tcgetpgrp is in no guest library (M3.0
+   probe P2). NO for an ended session, a closed master or a failed ioctl. */
+- (BOOL)hasRunningJob;
+/* Test hook (fail-next-spawn): the next -start: fails as "no free pty", as a real
+   NT_PTY_NOPTY does. */
++ (void)failNextSpawn;
 - (int)pid;
 - (int)masterFd;
 - (unsigned int)pendingBytes;   /* bytes waiting for room in the pty input queue */

@@ -1,0 +1,28 @@
+# nopty (M3.3): no free pseudo-terminal for a new tab, a split and a new window
+# (fail-next-spawn fakes it). Each makes nothing; an alert (recorded in test mode, never
+# modal) says why. The first pane runs on, and the next spawn works again.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+fail-next-spawn
+newtab
+expect-alert pseudo-terminal
+wait-count tabs 1 1
+fail-next-spawn
+split v
+expect-alert pseudo-terminal
+wait-count panes 1 1
+fail-next-spawn
+newwindow
+expect-alert pseudo-terminal
+wait-count windows 1 1
+dump-layout nopty-1.layout
+send echo still-""running\r
+wait-text still-running 10
+wait-idle 500
+dump nopty.dump
+newtab
+wait-count tabs 2 5
+wait-idle 1500
+dump-layout nopty-2.layout
+quit

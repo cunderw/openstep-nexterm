@@ -16,6 +16,9 @@
  *                    tab-click N (no close) on the active tab fails: it could change nothing.
  *   newwindow        the menu action newWindow: (the app delegate). Fails unless the app has
  *                    one more window; the new window becomes the hook's window.
+ * M3.3: newtab and newwindow do not fail when nothing was made and an alert came during the
+ * verb (no free pty; expect-alert checks its text). "tab-click N close" does not fail when a
+ * confirm answered no (the tab stays); it then does not try the hitTest path.
  *   window N         make window N (the app delegate's list) key, and the hook's window.
  * Each verb logs the window frame (screen, bottom-left origin) and the top edge, so a log
  * shows that the bar keeps the top edge and that a new window cascades.
@@ -54,7 +57,7 @@ static NTTabBar *barOf(NTWindowController *c)
 /* newtab, next-tab, prev-tab: the menu path. */
 - (int)tabAction:(SEL)sel verb:(const char *)verb
 {
-    int tabs = [wc tabCount], act = [wc activeTabIndex];
+    int tabs = [wc tabCount], act = [wc activeTabIndex], alerts = alertSerial;
     char msg[200];
 
     if (![NSApp sendAction:sel to:nil from:nil]) {
@@ -63,6 +66,11 @@ static NTTabBar *barOf(NTWindowController *c)
         return NT_VERB_STOP;
     }
     [self logWindow:verb];
+    if (sel == @selector(newTab:) && [wc tabCount] == tabs && alertSerial != alerts) {
+        sprintf(msg, "%s: no new tab; an alert came: \"%.120s\"", verb, lastAlert);
+        [self log:msg];
+        return NT_VERB_GO;
+    }
     if (sel == @selector(newTab:) && [wc tabCount] != tabs + 1) {
         sprintf(msg, "%s: the hook's window has %d tabs, not %d (is it the key window?)", verb, [wc tabCount], tabs + 1);
         [self fail:msg];
@@ -87,7 +95,7 @@ static NTTabBar *barOf(NTWindowController *c)
 {
     char *num = strtok(rest, " "), *part = strtok(0, " "), msg[200];
     NTTabBar *bar = barOf(wc);
-    int n, tabs = [wc tabCount], act = [wc activeTabIndex];
+    int n, tabs = [wc tabCount], act = [wc activeTabIndex], serial;
     BOOL close = part && strcmp(part, "close") == 0, done;
     NSRect r;
     NSPoint p;
@@ -108,9 +116,16 @@ static NTTabBar *barOf(NTWindowController *c)
     p = [bar convertPoint:NSMakePoint(NSMidX(r), NSMidY(r)) toView:nil];
     down = [self mouse:NSLeftMouseDown at:p];
     up = [self mouse:NSLeftMouseUp at:p];
+    serial = confirmSerial;
     [[wc window] sendEvent:down];
     [[wc window] sendEvent:up];
     done = close ? [wc tabCount] == tabs - 1 : [wc activeTabIndex] == n;
+    if (!done && close && confirmSerial != serial && !lastConfirmAnswer) {
+        /* The click arrived (a confirm came) and the answer was no: the tab stays. */
+        sprintf(msg, "tab-click %d close: cancelled by the confirm; tabs %d", n, [wc tabCount]);
+        [self log:msg];
+        return NT_VERB_GO;
+    }
     if (!done) {
         /* sendEvent: did not deliver: hit-test the content view and call the hit view. */
         NSView *hit = [[[wc window] contentView] hitTest:p];
@@ -124,6 +139,11 @@ static NTTabBar *barOf(NTWindowController *c)
         [bar mouseDown:down];
         [bar mouseUp:up];
         done = close ? [wc tabCount] == tabs - 1 : [wc activeTabIndex] == n;
+        if (!done && close && confirmSerial != serial && !lastConfirmAnswer) {
+            sprintf(msg, "tab-click %d close: hitTest; cancelled by the confirm; tabs %d", n, [wc tabCount]);
+            [self log:msg];
+            return NT_VERB_GO;
+        }
     }
     sprintf(msg, "tab-click %d%s: %s at %d,%d (window), tabs %d to %d, active %d to %d", n,
         close ? " close" : "", how, (int)p.x, (int)p.y, tabs, [wc tabCount], act, [wc activeTabIndex]);
@@ -141,7 +161,7 @@ static NTTabBar *barOf(NTWindowController *c)
 - (int)newWindowVerb
 {
     NSArray *a = [[NSApp delegate] controllers];
-    int before = [a count];
+    int before = [a count], alerts = alertSerial;
     char msg[200];
 
     if (![NSApp sendAction:@selector(newWindow:) to:nil from:nil]) {
@@ -149,6 +169,11 @@ static NTTabBar *barOf(NTWindowController *c)
         return NT_VERB_STOP;
     }
     a = [[NSApp delegate] controllers];
+    if ((int)[a count] == before && alertSerial != alerts) {
+        sprintf(msg, "newwindow: no new window; an alert came: \"%.120s\"", lastAlert);
+        [self log:msg];
+        return NT_VERB_GO;
+    }
     if ((int)[a count] != before + 1) {
         sprintf(msg, "newwindow: the app has %d windows, not %d", (int)[a count], before + 1);
         [self fail:msg];

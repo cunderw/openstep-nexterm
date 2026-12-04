@@ -1,0 +1,35 @@
+# m3look (M3.3, -shot m3-look): the M3 look. Three tabs: "build" (output while hidden: the
+# mark), "notes", and the active tab "work" in a 2x2 V(H(P3,P6),H(P4,P5)) with top in P3
+# (the active pane), vim in P4, ls in P5 and less in P6. No quit: guitest.sh takes the
+# screenshot and stops the app. next-pane and prev-pane, not pane-click: the window frame
+# changed when the bar came (see NTTestHookPanes.m).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;build\\007'; sleep 12; echo build-""done\r
+wait-idle 500
+newtab
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;notes\\007'; ls -l /\r
+wait-idle 1000
+newtab
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;work\\007'\r
+wait-idle 1000
+split v
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send printf 'line one\\nline two\\nline three\\n' > /tmp/look.txt; vim -i NONE /tmp/look.txt\r
+wait-idle 3000
+split h
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; ls -l /usr/local/bin | head -30\r
+wait-idle 1500
+next-pane
+split h
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; less /etc/termcap\r
+wait-idle 2000
+prev-pane
+send top\r
+pause 12
+dump-layout m3look.layout

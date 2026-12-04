@@ -23,10 +23,11 @@
     int lastPaneId;              /* pane ids P1, P2, ... for this window */
     id delegate;                 /* not retained: the app delegate (NTWindowControllerDelegate) */
     BOOL closing;
+    BOOL confirmed;              /* a confirm said yes: windowShouldClose: does not ask again */
     double quietUntil;           /* NTNow time: until then output in a hidden tab sets no mark */
 }
 - (id)initWithCols:(int)c rows:(int)r delegate:(id)d;
-/* Starts the shell and shows the window. NO when no pty is free (a panel told the user). */
+/* Starts the shell and shows the window. NO when no pty is free (an alert told the user). */
 - (BOOL)start;
 - (NSWindow *)window;
 - (NTSession *)session;          /* the active pane's */
@@ -41,8 +42,8 @@
 - (NSSize)contentSizeForCols:(int)c rows:(int)r;
 /* Resize the window to one pane of c x r cells (the same path as a user resize). */
 - (void)setCols:(int)c rows:(int)r;
-/* A started pane with the next id and frame f, or nil when no pty is free (beeps; M3.3
-   adds the alert). New tabs (M3.1) and splits (M3.2) call it. */
+/* A started pane with the next id and frame f, or nil when no pty is free (an alert tells
+   the user why; NTAlert). New tabs (M3.1) and splits (M3.2) call it. */
 - (NTPane *)makePaneWithFrame:(NSRect)f;
 /* Close pane p now: report its shell, tear it down, drop it from its tab; an empty tab
    closes, and the last pane of the window closes the window. */
@@ -51,12 +52,20 @@
 - (void)appendLayout:(NSMutableData *)d windowIndex:(int)i;
 /* SIGHUP to the shell of every pane in every tab (the app quits). */
 - (void)hangupAll;
+/* The panes of every tab that run a program (-[NTSession hasRunningJob]): the quit confirm. */
+- (int)runningPaneCount;
 
 /* Pane notices (NTPane.h). */
 - (void)pane:(NTPane *)p events:(unsigned int)ev;
 - (void)paneEnded:(NTPane *)p;
 - (void)paneBecameActive:(NTPane *)p;
 
+/*
+ * Closing (M3.3). Each user close asks first (NTAlert) when a pane that it closes runs a
+ * program: Close (the active pane), Close Tab (the tab close box), Close Window (Command-W,
+ * the close box: windowShouldClose:). A close of the last pane or the last tab is a window
+ * close, so it asks once, in windowShouldClose:. A shell that exits never asks.
+ */
 /* Shell menu: Close (Command-w): the active pane, then its tab, then the window. */
 - (void)closeActive:(id)sender;
 

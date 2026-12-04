@@ -30,9 +30,11 @@
  *   wait-gone SECS   wait until the shell of EVERY pane closed so far is gone (kill 0 gives ESRCH)
  *   expect-closed    fail unless the master fd of every pane closed so far is closed. (A fd
  *                    number that a later pane reuses reads as open: check before new panes.)
- *   expect-reaped    fail unless the app has reaped every shell closed so far (wait4 WNOHANG
+ *   expect-reaped [N]
+ *                    fail unless the app has reaped every shell closed so far (wait4 WNOHANG
  *                    gives ECHILD). The hook cannot see a zombie any other way: OPENSTEP ps
- *                    does not list zombies, and kill 0 gives ESRCH for one.
+ *                    does not list zombies, and kill 0 gives ESRCH for one. With N: also fail
+ *                    unless exactly N shells closed so far (a close that forgot a pane).
  *                    The window controllers report each closed pane (pid and master fd) to the
  *                    hook, so these three verbs also check panes that closed without "close".
  *   pause SECS       wait SECS
@@ -53,9 +55,27 @@
  *                        a Command key event (CHAR in characters and charactersIgnoringModifiers,
  *                        as test/KEYS.txt measured; give the shifted character, K or {, with
  *                        shift) to [[NSApp mainMenu] performKeyEquivalent:]. Fails unless YES.
+ *
+ * M3.3 verbs (close confirm and pty limit, NTAlert.h):
+ *   confirm-next yes|no  the next confirm returns this answer without a panel; the hook
+ *                        records its text. A confirm with no answer armed shows the real
+ *                        (modal) panel: the log gets "confirm shown: TEXT" before it and
+ *                        "confirm answered: yes|no" after it (confirmreal presses Return).
+ *   expect-confirm TEXT|none
+ *                        fail unless a confirm came since the last expect-confirm and the
+ *                        newest one holds TEXT; "none": fail if any confirm came. Also fails
+ *                        when a confirm-next answer is still unused.
+ *   expect-alert TEXT    fail unless an alert came since the last expect-alert and the newest
+ *                        one holds TEXT. In test mode an alert is recorded, never modal.
+ *   fail-next-spawn      the next pty spawn fails as "no free pty" (+[NTSession failNextSpawn])
+ * The close verb and "tab-click N close" do not fail when a confirm answered no (the window
+ * or tab stays); the log says "cancelled by the confirm". newtab and newwindow do not fail
+ * when nothing was made and an alert came (no free pty); the log says so.
+ *
  * With no window (after close, or after the last window closed under allow-exit) only pause,
  * wait-gone, expect-closed, expect-reaped, wait-count, dump-layout, allow-exit, newwindow,
- * window and quit run (newwindow and window: NTTestHookTabs.m, M3.1).
+ * window, confirm-next, expect-confirm, expect-alert, fail-next-spawn and quit run
+ * (newwindow and window: NTTestHookTabs.m, M3.1).
  * quit, hook.quit and a failure terminate the app without the quit confirm (-skipsQuitConfirm).
  *
  * Layout dump (one line each; the units fill in more lines, the format stays):
@@ -96,6 +116,10 @@ int NTTestUnescape(char *s);
     int closedByVerb, allowExit, terminating;
     int closedPids[NT_MAX_CLOSED], closedFds[NT_MAX_CLOSED], nClosed;
     int countKind, countN;       /* W_COUNT: 0 windows, 1 tabs, 2 panes */
+    int confirmNext;             /* confirm-next: 1 yes, 0 no, -1 none armed */
+    int confirmSerial, confirmsSince, lastConfirmAnswer;   /* every confirm; since expect-confirm */
+    int alertSerial, alertsSince;
+    char lastConfirm[300], lastAlert[300];
     char **lines;
     int nlines, pc, state, finished;
     char path[1024], dir[1024];

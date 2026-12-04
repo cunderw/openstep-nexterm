@@ -5,6 +5,7 @@
 #import "NTAppDelegate.h"
 #import "NTTestHook.h"
 #import "NTFindPanel.h"
+#import "NTAlert.h"
 #include <stdlib.h>
 
 #define START_COLS 80
@@ -150,7 +151,7 @@
         f.origin.y = NSMaxY(b) - CASCADE - f.size.height;
         if (f.origin.y >= 0 && NSMaxX(f) <= s.size.width) [[wc window] setFrameTopLeftPoint:NSMakePoint(f.origin.x, NSMaxY(f))];
     }
-    if (![wc start]) {   /* no free pty: a panel told the user */
+    if (![wc start]) {   /* no free pty: an alert told the user */
         [wc release];
         return;
     }
@@ -180,6 +181,18 @@
     [hook windowClosed:wc];
     if ([controllers count] == 0 && ![hook keepsAppAlive])
         [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0.5];
+}
+
+/* Quit (Command-q) asks when a pane of any window runs a program. The hook's own quit
+   (quit, hook.quit, a failure) does not ask. */
+- (BOOL)applicationShouldTerminate:(NSApplication *)sender
+{
+    int i, n = 0;
+
+    if ([hook skipsQuitConfirm]) return YES;
+    for (i = 0; i < (int)[controllers count]; i++) n += [[controllers objectAtIndex:i] runningPaneCount];
+    if (n == 0) return YES;
+    return [NTAlert confirmPanes:n question:@"Quit NeXTerm?" button:@"Quit"];
 }
 
 - (void)applicationWillTerminate:(NSNotification *)n

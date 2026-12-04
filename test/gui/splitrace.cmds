@@ -1,0 +1,27 @@
+# splitrace (M3.3): two splits with no wait between them. split v makes P2 at 36x24; split h
+# at once makes P2 36x12 and P3 36x11. The parent's TIOCSWINSZ for P2 can come before P2's
+# child has opened its slave and set its spawn size (the first slave open resets the size to
+# 0x0, test/probes/winprobe.c). nt_pty_spawn waits until the child has set its size, so the
+# last size that the parent set always wins. Each shell's stty size must match the layout.
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+split v
+split h
+wait-idle 2000
+dump-layout splitrace.layout
+send PS1='$ '; clear; stty size\r
+wait-text 11 36 15
+wait-idle 500
+dump-pane P3 splitrace-p3.dump
+prev-pane
+send PS1='$ '; clear; stty size\r
+wait-text 12 36 15
+wait-idle 500
+dump-pane P2 splitrace-p2.dump
+prev-pane
+send clear; stty size\r
+wait-text 24 40 15
+wait-idle 500
+dump-pane P1 splitrace-p1.dump
+quit

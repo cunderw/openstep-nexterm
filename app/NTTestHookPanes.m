@@ -12,11 +12,13 @@
  *                      pane ID (P1, P2, ...), posted with [NSApp postEvent:atStart:NO], so
  *                      the window routes them as a real click (hit test, first responder,
  *                      mouseDown:). Then the hook waits 0.3 s for the events to run.
- *                      Not after the resize verb: once [window setContentSize:] has run,
- *                      a synthetic mouse down (posted or through -sendEvent:) does not reach
- *                      the view under the point on OPENSTEP 4.2, although -hitTest: gives that
- *                      view (measured; where the event goes is not known). A real click after
- *                      the resize verb still works. Use next-pane and prev-pane then.
+ *                      Not after the window frame changed (the resize verb, or the tab bar
+ *                      that came with a second tab): after [window setContentSize:] or
+ *                      -setFrame:display:, a synthetic mouse down (posted or through
+ *                      -sendEvent:) does not reach the view under the point on OPENSTEP 4.2,
+ *                      although -hitTest: gives that view (measured in M3.2 and M3.3; where the
+ *                      event goes is not known). A real click then still works. Use next-pane
+ *                      and prev-pane.
  *   set-divider ID FRACTION
  *                      put the divider of the split whose first child is pane ID at FRACTION
  *                      (0..1) of the room, snapped to whole cells as a divider drag is

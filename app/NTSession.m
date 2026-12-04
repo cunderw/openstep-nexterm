@@ -10,6 +10,7 @@
 #include <libc.h>
 #include <sys/time.h>
 #include <sys/wait.h>
+#include <sys/ioctl.h>
 #include <pwd.h>
 #include <errno.h>
 #include <signal.h>
@@ -85,6 +86,10 @@ static char **childEnv(struct passwd *pw, const char *shell)
     [super dealloc];
 }
 
+static BOOL failSpawn;
+
++ (void)failNextSpawn { failSpawn = YES; }
+
 - (BOOL)start:(NSString **)why
 {
     struct passwd *pw = getpwuid(getuid());
@@ -99,7 +104,11 @@ static char **childEnv(struct passwd *pw, const char *shell)
     argv[1] = 0;
     if (pw && pw->pw_dir) chdir(pw->pw_dir);
     signal(SIGPIPE, SIG_IGN);
-    master = nt_pty_spawn(nt_rows(term), nt_cols(term), shell, argv, childEnv(pw, shell), &pid, 0);
+    if (failSpawn) {   /* the hook's fail-next-spawn: as if every pty were in use */
+        failSpawn = NO;
+        master = NT_PTY_NOPTY;
+    } else
+        master = nt_pty_spawn(nt_rows(term), nt_cols(term), shell, argv, childEnv(pw, shell), &pid, 0);
     if (master < 0) {
         if (why && master == NT_PTY_NOFORK)
             *why = [NSString stringWithFormat:@"Cannot start the shell: fork failed (%s).", strerror(errno)];
@@ -117,6 +126,14 @@ static char **childEnv(struct passwd *pw, const char *shell)
 
 - (nt_term *)term { return term; }
 - (BOOL)ended { return ended; }
+
+- (BOOL)hasRunningJob
+{
+    int g = -1;
+    if (ended || master < 0 || pid <= 0) return NO;
+    if (ioctl(master, TIOCGPGRP, &g) < 0) return NO;
+    return g > 0 && g != pid;
+}
 - (int)pid { return pid; }
 - (int)masterFd { return master; }
 - (unsigned int)pendingBytes { return [pending length]; }

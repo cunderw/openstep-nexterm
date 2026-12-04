@@ -21,7 +21,7 @@ dump paste-cat.dump
 send clear\r
 wait-idle 1000
 pboard     one\n    two\n    three\n
-send vim\r
+send vim -i NONE\r
 wait-idle 3000
 send :set ai\r
 wait-idle 1000

@@ -1,0 +1,6 @@
+# Real keys for confirmreal.cmds: wait for the panel, take the screenshot, press Return (Close).
+wait-log confirm shown 120
+pause 2
+shot m3-confirm
+key ret
+wait-log confirm answered: yes 30

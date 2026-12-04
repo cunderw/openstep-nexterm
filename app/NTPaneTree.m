@@ -361,7 +361,7 @@ static float fixedOf(NSView *v, BOOL vertical)
     }
     q = [owner makePaneWithFrame:vert ? NSMakeRect(0, 0, room - len, f.size.height)
                                       : NSMakeRect(0, 0, f.size.width, room - len)];
-    if (!q) { [s release]; return nil; }   /* no free pty: makePaneWithFrame: beeped */
+    if (!q) { [s release]; return nil; }   /* no free pty: makePaneWithFrame: told the user */
     [s setVertical:vert];
     [s setDelegate:self];
     [self releaseFirstResponderIn:p];

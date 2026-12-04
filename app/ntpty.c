@@ -8,6 +8,11 @@
  *     size, dup2s it to 0/1/2 and execs path. Returns the master fd,
  *     NT_PTY_NOPTY (-1) when no pty is free, or NT_PTY_NOFORK (-2) when fork
  *     fails (errno is kept).
+ *     The first open of a slave sets its window size to 0x0 (test/probes/winprobe.c),
+ *     so the child must set the size after its open. The parent waits until the child
+ *     has done that (the child closes a pipe). A resize that the caller sends after
+ *     this function returns then always comes last (M3.2: without the wait a pane's
+ *     shell kept its spawn size after a split at once).
  *   int nt_pty_resize(master, rows, cols)   TIOCSWINSZ on the master.
  */
 #include <libc.h>
@@ -34,7 +39,8 @@ int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
 {
     const char *banks = "pqrstuvwxyz", *digits = "0123456789abcdef";
     char mpath[16], spath[16];
-    int master = -1, b, d, pid, fl;
+    int master = -1, b, d, pid, fl, sync[2];
+    char c;
 
     strcpy(mpath, "/dev/ptyp0");
     for (b = 0; banks[b] && master < 0; b++) {
@@ -54,8 +60,14 @@ int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
     fcntl(master, F_SETFD, 1);
     nt_pty_resize(master, rows, cols);
 
+    if (pipe(sync) < 0) { int e = errno; close(master); errno = e; return NT_PTY_NOFORK; }
     pid = fork();
-    if (pid < 0) { int e = errno; close(master); errno = e; return NT_PTY_NOFORK; }
+    if (pid < 0) {
+        int e = errno;
+        close(master); close(sync[0]); close(sync[1]);
+        errno = e;
+        return NT_PTY_NOFORK;
+    }
     if (pid == 0) {
         int fd, slave, grp, i, local;
         struct sgttyb sg;
@@ -64,6 +76,7 @@ int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
         signal(SIGTERM, SIG_DFL); signal(SIGHUP, SIG_DFL); signal(SIGCHLD, SIG_DFL);
         signal(SIGTSTP, SIG_DFL); signal(SIGTTIN, SIG_DFL); signal(SIGTTOU, SIG_DFL);
         signal(SIGWINCH, SIG_DFL);
+        close(sync[0]);
         fd = open("/dev/tty", O_RDWR);
         if (fd >= 0) { ioctl(fd, TIOCNOTTY, 0); close(fd); }
         setpgrp(0, 0);
@@ -83,11 +96,16 @@ int nt_pty_spawn(int rows, int cols, const char *path, char **argv, char **envp,
             ioctl(slave, TIOCLSET, &local);
         }
         nt_pty_resize(slave, rows, cols);
+        close(sync[1]);   /* the parent may resize now */
         for (i = 0; i < 3; i++) dup2(slave, i);
         for (i = 3; i < getdtablesize(); i++) close(i);
         execve((char *)path, argv, envp);
         _exit(127);
     }
+    /* EOF when the child has set the size (or has exited: no slave). */
+    close(sync[1]);
+    while (read(sync[0], &c, 1) < 0 && errno == EINTR) ;
+    close(sync[0]);
     *pidOut = pid;
     return master;
 }

@@ -11,7 +11,10 @@ send #fill-01-abcdefghijklmnopqrstuvwxyz0123\r#fill-02-abcdefghijklmnopqrstuvwxy
 send #fill-21-abcdefghijklmnopqrstuvwxyz0123\r#fill-22-abcdefghijklmnopqrstuvwxyz0123\r#fill-23-abcdefghijklmnopqrstuvwxyz0123\r#fill-24-abcdefghijklmnopqrstuvwxyz0123\r#fill-25-abcdefghijklmnopqrstuvwxyz0123\r#fill-26-abcdefghijklmnopqrstuvwxyz0123\r#fill-27-abcdefghijklmnopqrstuvwxyz0123\r#fill-28-abcdefghijklmnopqrstuvwxyz0123\r#fill-29-abcdefghijklmnopqrstuvwxyz0123\r#fill-30-abcdefghijklmnopqrstuvwxyz0123\r#fill-31-abcdefghijklmnopqrstuvwxyz0123\r#fill-32-abcdefghijklmnopqrstuvwxyz0123\r#fill-33-abcdefghijklmnopqrstuvwxyz0123\r#fill-34-abcdefghijklmnopqrstuvwxyz0123\r#fill-35-abcdefghijklmnopqrstuvwxyz0123\r#fill-36-abcdefghijklmnopqrstuvwxyz0123\r#fill-37-abcdefghijklmnopqrstuvwxyz0123\r#fill-38-abcdefghijklmnopqrstuvwxyz0123\r#fill-39-abcdefghijklmnopqrstuvwxyz0123\r#fill-40-abcdefghijklmnopqrstuvwxyz0123\r
 send #fill-41-abcdefghijklmnopqrstuvwxyz0123\r#fill-42-abcdefghijklmnopqrstuvwxyz0123\r#fill-43-abcdefghijklmnopqrstuvwxyz0123\r#fill-44-abcdefghijklmnopqrstuvwxyz0123\r#fill-45-abcdefghijklmnopqrstuvwxyz0123\r#fill-46-abcdefghijklmnopqrstuvwxyz0123\r#fill-47-abcdefghijklmnopqrstuvwxyz0123\r#fill-48-abcdefghijklmnopqrstuvwxyz0123\r#fill-49-abcdefghijklmnopqrstuvwxyz0123\r#fill-50-abcdefghijklmnopqrstuvwxyz0123\r#fill-51-abcdefghijklmnopqrstuvwxyz0123\r#fill-52-abcdefghijklmnopqrstuvwxyz0123\r#fill-53-abcdefghijklmnopqrstuvwxyz0123\r#fill-54-abcdefghijklmnopqrstuvwxyz0123\r#fill-55-abcdefghijklmnopqrstuvwxyz0123\r#fill-56-abcdefghijklmnopqrstuvwxyz0123\r#fill-57-abcdefghijklmnopqrstuvwxyz0123\r#fill-58-abcdefghijklmnopqrstuvwxyz0123\r#fill-59-abcdefghijklmnopqrstuvwxyz0123\r#fill-60-abcdefghijklmnopqrstuvwxyz0123\r
 expect-pending
+# sleep runs: the close asks first (M3.3); the hook answers Close
+confirm-next yes
 close
+expect-confirm 1 pane runs a program. Close the window?
 wait-gone 45
 expect-closed
 pause 2
