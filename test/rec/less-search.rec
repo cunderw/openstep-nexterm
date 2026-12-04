@@ -1,0 +1,10 @@
+# less on a 200-line file ("line 1" .. "line 200"): search /line 1, n, N, quit.
+idle 1500 60
+send /line\s1\r
+sleep 1500
+send n
+sleep 800
+send N
+sleep 800
+send q
+exit 20

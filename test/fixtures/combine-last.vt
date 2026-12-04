@@ -1,0 +1,8 @@
+# A combining mark joins only the last printed cell, and only while the cursor has not
+# moved since that print. Row 0: CR and CUF go back to the same column, so the mark
+# is dropped. Row 1: CUP after a pending wrap, the mark is dropped. Row 2: DECAWM off,
+# o in the last column, the mark joins o (U+00F3), not the e before it.
+%size 5 3
+e\r\e[Ć\r\n
+aaaae\e[2;3H́\r\n
+\e[?7laaaeó\e[?7h
