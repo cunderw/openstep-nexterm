@@ -6,7 +6,7 @@
     Foreground = "#C5C8CE";     /* text: soft light grey, 8.5:1 */
     Background = "#262A33";     /* dark blue-grey */
     Cursor = "#C5C8CE";         /* the text colour; the text under it takes the background */
-    Selection = "#434C5E";      /* lighter blue-grey; text on it 5.1:1 */
+    Selection = "#424B5F";      /* lighter blue-grey; text on it 5.2:1 */
     Color0 = "#5C6270";         /* black as dim slate, 2.3:1 (darker than every other colour) */
     Color1 = "#D08080";         /* red as dusty rose, 4.8:1 */
     Color2 = "#93B87A";         /* green as sage, 6.4:1 */

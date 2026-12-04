@@ -217,6 +217,7 @@ static void unit_theme_parse(void)
         "line 2: nested dictionary");
     bad("parse: array", "{ Color1 = (1, 2); }", "line 1: array");
     bad("parse: open comment", "{ /* never closed }", "line 1: comment not closed");
+    bad("parse: open comment, newline at the end", "{ /* never\nclosed }\n", "line 3: comment not closed");
     bad("parse: open string", "{ Name = \"abc; }", "line 1: string not closed");
     bad("parse: bad escape", "{ Name = \"a\\nb\"; }", "line 1: bad escape (only \\\" and \\\\)");
     bad("parse: text after", "{ }\nx", "line 2: text after '}'");
@@ -310,14 +311,13 @@ static void unit_theme_parse(void)
     /* A comment that runs to the end of 64 KB: every byte is read, the line count is right */
     memcpy(big, "{ /*", 4);
     n = 1;
-    for (i = 4; i < 65535; i++) {
+    for (i = 4; i < 65536; i++) {
         big[i] = (char)rnd(256);
         if (big[i] == '*')
             big[i] = '+';
         if (big[i] == '\n')
             n++;
     }
-    big[65535] = '+';     /* the parser stops before the last byte: no newline there */
     sprintf(want, "line %d: comment not closed", n);
     nt_theme_default(&th);
     CHECK("parse: 64 KB open comment", nt_theme_parse(&th, big, 65536, err, (int)sizeof(err)) == -1 &&

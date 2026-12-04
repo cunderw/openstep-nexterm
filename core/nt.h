@@ -146,12 +146,16 @@ void nt_mark_all_dirty(nt_term *t);
  */
 int nt_cursor(nt_term *t, int *x, int *y);
 
-/* Cursor style from DECSCUSR (CSI Ps SP q). */
+/*
+ * Cursor style from DECSCUSR (CSI Ps SP q). Ps 1-6 set the shape and the blink.
+ * Ps 0 and RIS give the shape of nt_set_cursor_default and the blink of ?12
+ * (which nt_set_cursor_default and RIS set to the default blink).
+ */
 #define NT_CURSOR_BLOCK     0
 #define NT_CURSOR_UNDERLINE 1
 #define NT_CURSOR_BAR       2
 int nt_cursor_shape(nt_term *t);   /* NT_CURSOR_* */
-int nt_cursor_blink(nt_term *t);   /* 1 when the style asks for blink (DECSCUSR 0,1,3,5 or ?12) */
+int nt_cursor_blink(nt_term *t);   /* 1 for DECSCUSR 1, 3, 5; for Ps 0 the ?12 blink */
 
 /* Modes for nt_mode(). */
 #define NT_MODE_APP_CURSOR    1     /* ?1    DECCKM */
@@ -241,11 +245,19 @@ void nt_theme_default(nt_theme *th);
 int nt_theme_parse(nt_theme *th, const char *text, int len, char *err, int errsize);
 /* Set one key, as in a theme file (the profile's colour overrides). -1: unknown key or bad value. */
 int nt_theme_set(nt_theme *th, const char *key, const char *value);
-/* th as a theme file that nt_theme_parse reads back. snprintf rules (see nt_dump). */
+/*
+ * th as a theme file. nt_theme_parse reads it back to the same theme when th->name
+ * is 1-63 bytes with no control bytes (else the parse fails on Name).
+ * snprintf rules (see nt_dump).
+ */
 int nt_theme_format(const nt_theme *th, char *buf, int size);
 /* "#RRGGBB" or "RRGGBB" (hex digits of either case) to 0xRRGGBB. 0 on success, -1 bad. */
 int nt_parse_color(const char *s, unsigned int *rgb);
-/* The built-in theme files (Classic first). nt_builtin_theme_text: 0 when i is out of range. */
+/*
+ * The built-in theme files, in file-name order (Classic first). nt_builtin_theme_text
+ * gives the text of file i: len bytes with NO NUL at the end (not a C string).
+ * It gives 0 (and len 0) when i is out of range.
+ */
 int nt_builtin_theme_count(void);
 const char *nt_builtin_theme_text(int i, int *len);
 

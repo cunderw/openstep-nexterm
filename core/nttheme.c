@@ -182,8 +182,11 @@ static int skip_ws(th_parser *p)
         } else if (c == '/' && p->pos + 1 < p->len && p->s[p->pos + 1] == '*') {
             p->pos += 2;
             for (;;) {
-                if (p->pos + 1 >= p->len)
+                if (p->pos + 1 >= p->len) {
+                    if (p->pos < p->len && p->s[p->pos] == '\n')
+                        p->line++;      /* the last byte: count it for the error line */
                     return perr(p, "comment not closed");
+                }
                 if (p->s[p->pos] == '*' && p->s[p->pos + 1] == '/')
                     break;
                 if (p->s[p->pos] == '\n')
