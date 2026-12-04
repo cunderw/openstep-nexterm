@@ -1,7 +1,8 @@
 # openstep-nexterm
 
 NeXTerm.app is a terminal emulator for OPENSTEP 4.2 (Intel). It emulates a subset of xterm-256color.
-This repository is at milestone M1: one window runs bash, vim, less, top, nano, tmux and htop. The owner checks Claude Code by hand; no gate checks it.
+This repository is at milestone M2: one window runs bash, vim, less, top, nano, tmux and htop, with scrollback,
+selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. The owner checks Claude Code by hand; no gate checks it.
 
 ## Layout
 
@@ -28,6 +29,29 @@ This repository is at milestone M1: one window runs bash, vim, less, top, nano, 
 | `test/REFGAPS.txt` | Known differences between the core and tmux, each with its reason. |
 | `test/gui/` | GUI tests: `NAME.cmds` (test hook verbs), `NAME.keys` (real keys through QEMU), expected `*.dump`. |
 | `test/fixtures/local/` | Raw recordings. Git ignores this folder, because recordings can hold account data. |
+
+## Use the app
+
+- **Scrollback.** The window keeps 10,000 lines above the screen. Shift-Page Up and Shift-Page Down move the view
+  one page less one line, on the main screen only. The scroller at the right edge moves the view by line, by page or by the knob.
+  Output that arrives while the view is scrolled back does not move the view. A key that sends bytes shows the live screen again.
+  On the alternate screen (vim, less), Shift-Page Up goes to the program.
+- **Selection.** Drag to select characters. Double-click selects a word, triple-click a line. Shift-click and Shift-drag extend the selection.
+  A word is a run of characters other than space and ``"'()[]{}<>|;,`` and the backquote, so a double-click takes a whole path or URL.
+  The selection moves with the scrollback. It stays when output writes over it. Resize, a screen switch, eviction of a selected line, RIS, ED 3 and a region scroll that moves selected rows clear it.
+- **Copy and Paste.** Copy (Command-c) copies the selection. A selection alone does not copy.
+  Paste (Command-v) removes ESC bytes and sends LF and CR LF as CR. Under bracketed paste (`?2004`) it adds the brackets.
+  Select All (Command-a) selects from the oldest scrollback line (row 0 on the alternate screen) to the last line that is not blank.
+- **Services.** The Services menu gets the selection as a string, and a service can return a string as a paste.
+- **File drag.** Drop files from the File Viewer on the window. The app types the names shell-quoted (`'a b'`), each with a space after it.
+- **Mouse reports.** When a program sets a mouse mode (`?9`, `?1000`, `?1002`, `?1003`), clicks go to the program
+  (encodings X10, `?1005` and `?1006`). Shift-click selects text then. With no mouse mode, the right button shows the menu.
+- **Find.** Edit > Find > Find Panel... (Command-f) opens the Find panel: a text field, "Ignore Case" (on at the start),
+  Previous and Next. Find Next (Command-g) and Find Previous (Command-d) search the scrollback and the screen
+  (on the alternate screen, the screen only). A search starts after the selection, or at the bottom of the screen when
+  there is no selection, so a first Find Next gives the oldest hit and a first Find Previous the newest. It wraps around once,
+  and a hit can cross a wrapped line. The hit becomes the selection, and the view scrolls to it. No hit gives a beep and "Not found".
+  Enter Selection (Command-e) puts the selected text in the Find field. Jump to Selection (Command-j) scrolls to the selection.
 
 ## Build the tools
 
@@ -63,8 +87,14 @@ The app reads the command file that `NEXTERM_TEST` names. `guitest.sh` starts th
 sends the real keys of the `-keys` file, and diffs every `dump` with `test/gui/<dump name>`.
 The last line is `GUITEST-PASS` or `GUITEST-FAIL`. A wait that reaches its deadline fails the test.
 
-Tests: `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top), `keys`, `userresize`, `scroll`,
+Tests (M1): `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top), `keys`, `userresize`, `scroll`,
 `look`, `pastekey`, `closehup`, `closeign`, `ctrly`, `tmux`, `htop`, `vimlook`.
+
+Tests (M2): `scrollback`, `scrollback-real`, `evict`, `altpage`, `scrollwide`, `selview` (scrollback view);
+`select`, `select-real`, `paste`, `services`, `drop`, `mouse`, `vim-mouse` (selection, Copy and Paste, Services, drag, mouse reports);
+`find`, `find-real` (Find panel; `find-real` uses real keys: Command-f, then Return twice). A test with a `NAME.keys` file needs `-keys test/gui/NAME.keys`.
+GUI tests use the `NeXTermTest` pasteboard, never the general pasteboard.
+`dump-view` files (`*.view`) hold the rows that the view shows and a `sel` line when a selection exists.
 `tmux` and `htop` need the openstep-pkg packages libevent, tmux 2.9a and htop 2.2.0 in the VM.
 
 Speed (M1.4, build VM, `speed` test): `cat` of a 202,800-byte file ends 159 ms after the command.

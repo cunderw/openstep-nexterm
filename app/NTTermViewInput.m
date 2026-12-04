@@ -16,6 +16,7 @@
  * here redraws the whole view.
  */
 #import "NTTermView.h"
+#import "NTUTF8.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -31,66 +32,6 @@ static int anchorX, anchorLine;  /* the last one-click cell, in line space ... *
 static unsigned long anchorPushed;   /* ... at this nt_history_pushed, */
 static int anchorCols, anchorRows, anchorAlt;   /* at this size and screen, */
 static unsigned int anchorCh;    /* with this character in the cell */
-
-/*
- * UTF-8 and NSString by hand. The OPENSTEP 4.2 codec decodes a 4-byte sequence into
- * a surrogate pair, but its UTF-8 encoder raises on a surrogate ("didn't convert all
- * characters"), so a copied emoji could not be pasted. Here a pair becomes 4 bytes,
- * and a lone surrogate or a bad byte becomes U+FFFD.
- */
-static NSString *utf8String(const char *s, int n)
-{
-    const unsigned char *p = (const unsigned char *)s, *e = p + n;
-    unichar *u = (unichar *)malloc(sizeof(unichar) * (n + 1)), *o = u;
-    unsigned int c, k, i, min;
-    NSString *str;
-
-    while (p < e) {
-        c = *p++;
-        if (c < 0x80) { *o++ = c; continue; }
-        if (c >= 0xC2 && c <= 0xDF) { k = 1; c &= 0x1F; min = 0x80; }
-        else if (c >= 0xE0 && c <= 0xEF) { k = 2; c &= 0x0F; min = 0x800; }
-        else if (c >= 0xF0 && c <= 0xF4) { k = 3; c &= 0x07; min = 0x10000; }
-        else { *o++ = 0xFFFD; continue; }
-        for (i = 0; i < k && p < e && (*p & 0xC0) == 0x80; i++) c = (c << 6) | (*p++ & 0x3F);
-        if (i < k || c < min || c > 0x10FFFF || (c >= 0xD800 && c <= 0xDFFF)) *o++ = 0xFFFD;
-        else if (c >= 0x10000) { c -= 0x10000; *o++ = 0xD800 | (c >> 10); *o++ = 0xDC00 | (c & 0x3FF); }
-        else *o++ = c;
-    }
-    str = [NSString stringWithCharacters:u length:o - u];
-    free(u);
-    return str;
-}
-
-/* str as UTF-8 in a malloc'd buffer; *len gets the byte count. */
-static char *utf8Bytes(NSString *str, int *len)
-{
-    int n = [str length], i;
-    unichar *u = (unichar *)malloc(sizeof(unichar) * (n + 1));
-    unsigned char *b = (unsigned char *)malloc(n * 3 + 1), *o = b;
-    unsigned int c;
-
-    [str getCharacters:u];
-    for (i = 0; i < n; i++) {
-        c = u[i];
-        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < n && u[i + 1] >= 0xDC00 && u[i + 1] <= 0xDFFF) {
-            c = 0x10000 + ((c - 0xD800) << 10) + (u[++i] - 0xDC00);
-            *o++ = 0xF0 | (c >> 18);
-            *o++ = 0x80 | ((c >> 12) & 0x3F);
-            *o++ = 0x80 | ((c >> 6) & 0x3F);
-            *o++ = 0x80 | (c & 0x3F);
-            continue;
-        }
-        if (c >= 0xD800 && c <= 0xDFFF) c = 0xFFFD;
-        if (c < 0x80) *o++ = c;
-        else if (c < 0x800) { *o++ = 0xC0 | (c >> 6); *o++ = 0x80 | (c & 0x3F); }
-        else { *o++ = 0xE0 | (c >> 12); *o++ = 0x80 | ((c >> 6) & 0x3F); *o++ = 0x80 | (c & 0x3F); }
-    }
-    *o = 0;
-    free(u);
-    *len = o - b;
-    return (char *)b;
-}
 
 /* The character in cell (x, line), 0 when the cell is blank or out of range. */
 static unsigned int cellCh(nt_term *t, int x, int line)
@@ -280,7 +221,7 @@ static unsigned int cellCh(nt_term *t, int x, int line)
     int len, n;
 
     if (!session || !str) return;
-    s = utf8Bytes(str, &len);
+    s = NTUTF8Bytes(str, &len);
     buf = (char *)malloc(len + 12);
     n = nt_paste([session term], s, len, buf, len + 12);
     [self scrollToBottom];
@@ -296,11 +237,11 @@ static unsigned int cellCh(nt_term *t, int x, int line)
     char *path, *q, dummy[1];
 
     for (i = 0; i < (int)[names count]; i++) {
-        path = utf8Bytes([names objectAtIndex:i], &len);
+        path = NTUTF8Bytes([names objectAtIndex:i], &len);
         n = nt_shell_quote(path, dummy, 1);
         q = (char *)malloc(n + 1);
         nt_shell_quote(path, q, n + 1);
-        [s appendString:utf8String(q, n)];
+        [s appendString:NTUTF8String(q, n)];
         [s appendString:@" "];
         free(q);
         free(path);
@@ -334,7 +275,7 @@ static unsigned int cellCh(nt_term *t, int x, int line)
     n = nt_sel_text(t, dummy, 1);
     buf = (char *)malloc(n + 1);
     nt_sel_text(t, buf, n + 1);
-    s = utf8String(buf, n);
+    s = NTUTF8String(buf, n);
     free(buf);
     return s;
 }
@@ -368,7 +309,8 @@ static unsigned int cellCh(nt_term *t, int x, int line)
 
     if (!session) return;
     t = [session term];
-    first = -nt_history_count(t);
+    /* the alternate screen has no scrollback: the view cannot show the main history there */
+    first = nt_mode(t, NT_MODE_ALT_SCREEN) ? 0 : -nt_history_count(t);
     for (line = nt_rows(t) - 1; line >= first; line--) {
         c = nt_line(t, line, &n);
         for (x = 0; c && x < n; x++) if (c[x].ch != 0 && c[x].ch != ' ') break;

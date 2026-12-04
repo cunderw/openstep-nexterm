@@ -169,6 +169,27 @@ static void find_history_wrap(void)
     nt_free(t);
 }
 
+/* The alternate screen has no scrollback: its search covers the screen rows only. */
+static void find_alt_screen(void)
+{
+    nt_term *t = nt_new(10, 3);
+    int i;
+
+    nt_set_history(t, 100);
+    feed(t, "needle\r\n");
+    for (i = 0; i < 5; i++)
+        feed(t, "\r\n");
+    feed(t, "\033[?1049h\033[H\033[2J\033[2;3Hneedle");
+    /* Naive: the search also covers the main screen's history, which the view cannot show
+       on the alternate screen. Forward from the bottom wraps to the oldest line and hits it. */
+    CHECK("find on the alternate screen skips the history",
+          nt_mode(t, NT_MODE_ALT_SCREEN) && nt_history_count(t) == 4 &&
+          hit_at(t, "needle", 0, 10, 2, 2, 1, 7, 1) &&
+          hit_at(t, "needle", NT_FIND_BACK, 10, 2, 2, 1, 7, 1) &&
+          hit_at(t, "needle", 0, 0, -4, 2, 1, 7, 1));
+    nt_free(t);
+}
+
 void unit_search(void)
 {
     find_order();
@@ -178,4 +199,5 @@ void unit_search(void)
     find_short_history();
     find_wide_history();
     find_history_wrap();
+    find_alt_screen();
 }
