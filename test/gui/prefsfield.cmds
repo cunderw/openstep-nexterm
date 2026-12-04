@@ -1,0 +1,12 @@
+# prefsfield (M4.4, with prefsfield.keys): the real field path through QEMU. A refused value
+# with Return beeps once and shows the stored value again; a value that Tab ends is saved; a
+# value whose editing ends by a click in another field is saved; Command-W (Close Window)
+# closes the panel, and the window stays. Field positions: the panel is centred on the screen.
+wait-idle 1500
+prefs-open
+wait-prefs shown 10
+wait-prefs hidden 120
+dump-prefs prefsfield.prefs
+dump-profiles prefsfield.profiles
+wait-count windows 1 5
+quit

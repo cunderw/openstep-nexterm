@@ -6,8 +6,13 @@
 #include <string.h>
 
 #define PW 532.0                 /* the content size of the panel */
-#define PH 494.0
+#define PH 496.0
 #define ROW 22.0                 /* the height of a field, a pop-up and a button */
+/* One left column (designer, M4.4): labels end at content x 91, controls start at x 95. In a
+   box (content view at panel x 15) that is label width 76 and control x 80. */
+#define COLX 95.0
+#define BOXX 80.0
+#define COL2 280.0               /* the second column in a box: Cursor, Alternate is Meta, Size */
 
 /* The theme keys of the wells, in tag order, and their test hook names. */
 static NSString *wellKeys[NT_PREFS_WELLS] = { @"Foreground", @"Background", @"Cursor", @"Selection",
@@ -212,43 +217,47 @@ static NSView *box(NSView *cv, float y, float h, NSString *title, float *ch)
     cv = [panel contentView];
 
     /* Profile row and Name row. */
-    label(cv, NSMakeRect(8, PH - 14 - ROW + 2, 58, 18), @"Profile:", NSRightTextAlignment);
-    profilePop = popUp(cv, NSMakeRect(70, PH - 14 - ROW, 154, ROW), self, @selector(selectProfile:));
+    label(cv, NSMakeRect(8, PH - 14 - ROW + 2, COLX - 12, 18), @"Profile:", NSRightTextAlignment);
+    profilePop = popUp(cv, NSMakeRect(COLX, PH - 14 - ROW, 128, ROW), self, @selector(selectProfile:));
     newButton = button(cv, NSMakeRect(234, PH - 14 - ROW, 50, ROW), @"New", self, @selector(newProfile:));
     dupButton = button(cv, NSMakeRect(290, PH - 14 - ROW, 74, ROW), @"Duplicate", self, @selector(duplicateProfile:));
     deleteButton = button(cv, NSMakeRect(370, PH - 14 - ROW, 60, ROW), @"Delete", self, @selector(deleteProfile:));
     defaultButton = button(cv, NSMakeRect(436, PH - 14 - ROW, 88, ROW), @"Make Default", self, @selector(makeDefault:));
-    label(cv, NSMakeRect(8, PH - 46 - ROW + 2, 58, 18), @"Name:", NSRightTextAlignment);
-    nameField = field(cv, NSMakeRect(70, PH - 46 - ROW, 230, ROW), self);
-    defaultLabel = label(cv, NSMakeRect(310, PH - 46 - ROW + 2, 214, 18), @"", NSLeftTextAlignment);
+    label(cv, NSMakeRect(8, PH - 46 - ROW + 2, COLX - 12, 18), @"Name:", NSRightTextAlignment);
+    nameField = field(cv, NSMakeRect(COLX, PH - 46 - ROW, 202, ROW), self);
+    defaultLabel = label(cv, NSMakeRect(COLX + 212, PH - 46 - ROW + 2, 214, 18), @"", NSLeftTextAlignment);
 
     /* Text. */
     in = box(cv, 76, 60, @"Text", &ch);
-    label(in, NSMakeRect(0, ch - 6 - ROW + 2, 58, 18), @"Font:", NSRightTextAlignment);
-    fontPop = popUp(in, NSMakeRect(62, ch - 6 - ROW, 170, ROW), self, @selector(setFontRow:));
+    label(in, NSMakeRect(0, ch - 6 - ROW + 2, BOXX - 4, 18), @"Font:", NSRightTextAlignment);
+    fontPop = popUp(in, NSMakeRect(BOXX, ch - 6 - ROW, 170, ROW), self, @selector(setFontRow:));
     for (i = 0; i < NTFontRowCount(); i++) [fontPop addItemWithTitle:fontTitle(NTFontRowAt(i))];
-    altSwitch = switchButton(in, NSMakeRect(290, ch - 6 - ROW + 1, 170, 20), @"Alternate is Meta", self,
+    altSwitch = switchButton(in, NSMakeRect(COL2, ch - 6 - ROW + 1, 170, 20), @"Alternate is Meta", self,
         @selector(setSwitch:));
 
     /* Colors. */
-    in = box(cv, 142, 150, @"Colors", &ch);
-    label(in, NSMakeRect(0, ch - 6 - ROW + 2, 58, 18), @"Theme:", NSRightTextAlignment);
-    themePop = popUp(in, NSMakeRect(62, ch - 6 - ROW, 154, ROW), self, @selector(setTheme:));
+    in = box(cv, 142, 152, @"Colors", &ch);
+    label(in, NSMakeRect(0, ch - 6 - ROW + 2, BOXX - 4, 18), @"Theme:", NSRightTextAlignment);
+    themePop = popUp(in, NSMakeRect(BOXX, ch - 6 - ROW, 170, ROW), self, @selector(setTheme:));
     useThemeButton = button(in, NSMakeRect(354, ch - 6 - ROW, 140, ROW), @"Use Theme Colors", self,
         @selector(useThemeColors:));
     {
+        /* the well x of Text, Background, Cursor, Selection: the Selection well ends under the
+           right edge of Use Theme Colors. The Text label is in the left column (its frame ends
+           4 px before the well); the other labels end 6 px before their wells (text about 8 px). */
         static NSString *titles[] = { @"Text", @"Background", @"Cursor", @"Selection" };
+        static const float wx[] = { BOXX, 222, 334, 458 }, lw[] = { BOXX - 4, 92, 68, 72 }, gap[] = { 4, 6, 6, 6 };
         for (i = 0; i < 4; i++) {
-            x = i * 124;
-            label(in, NSMakeRect(x, ch - 36 - ROW + 2, 76, 18), titles[i], NSRightTextAlignment);
-            wells[i] = [[NTColorWell alloc] initWithFrame:NSMakeRect(x + 80, ch - 36 - 24, 36, 24)];
+            x = wx[i];
+            label(in, NSMakeRect(x - gap[i] - lw[i], ch - 36 - ROW + 2, lw[i], 18), titles[i], NSRightTextAlignment);
+            wells[i] = [[NTColorWell alloc] initWithFrame:NSMakeRect(x, ch - 36 - 24, 36, 24)];
         }
     }
     label(in, NSMakeRect(0, ch - 66 - ROW + 2, 76, 18), @"Normal", NSRightTextAlignment);
-    label(in, NSMakeRect(0, ch - 94 - ROW + 2, 76, 18), @"Bright", NSRightTextAlignment);
+    label(in, NSMakeRect(0, ch - 96 - ROW + 2, 76, 18), @"Bright", NSRightTextAlignment);
     for (i = 0; i < 16; i++)
         wells[4 + i] = [[NTColorWell alloc] initWithFrame:
-            NSMakeRect(80 + (i % 8) * 44, ch - (i < 8 ? 66 : 94) - 24, 36, 24)];
+            NSMakeRect(BOXX + (i % 8) * 44, ch - (i < 8 ? 66 : 96) - 24, 36, 24)];
     for (i = 0; i < NT_PREFS_WELLS; i++) {
         [wells[i] setTag:i];
         [wells[i] setTarget:self];
@@ -258,7 +267,7 @@ static NSView *box(NSView *cv, float y, float h, NSString *title, float *ch)
     }
 
     /* Terminal. */
-    in = box(cv, 298, 90, @"Terminal", &ch);
+    in = box(cv, 300, 90, @"Terminal", &ch);
     label(in, NSMakeRect(0, ch - 6 - ROW + 2, 76, 18), @"Scrollback:", NSRightTextAlignment);
     scrollField = field(in, NSMakeRect(80, ch - 6 - ROW, 70, ROW), self);
     label(in, NSMakeRect(154, ch - 6 - ROW + 2, 40, 18), @"lines", NSLeftTextAlignment);
@@ -271,7 +280,7 @@ static NSView *box(NSView *cv, float y, float h, NSString *title, float *ch)
     for (i = 0; i < 3; i++) [bellPop addItemWithTitle:bellTitles[i]];
 
     /* New sessions. */
-    in = box(cv, 394, 90, @"New sessions", &ch);
+    in = box(cv, 396, 90, @"New sessions", &ch);
     label(in, NSMakeRect(0, ch - 6 - ROW + 2, 76, 18), @"Command:", NSRightTextAlignment);
     commandField = field(in, NSMakeRect(80, ch - 6 - ROW, 240, ROW), self);
     label(in, NSMakeRect(326, ch - 6 - ROW + 2, 170, 18), @"(empty: the login shell)", NSLeftTextAlignment);
@@ -419,9 +428,10 @@ static int indexOf(NSString **values, NSString *v)
     }
 }
 
+/* The callers end the editing first: a pending Name edit renames the profile before they
+   read its name. */
 - (void)makeProfile:(NSString *)n from:(NSString *)from
 {
-    [self endEditing];
     if (![store() newProfileNamed:n from:from]) { [self beep]; return; }
     [self setCurrent:n];
     [self refresh];
@@ -430,19 +440,23 @@ static int indexOf(NSString **values, NSString *v)
 
 - (void)newProfile:(id)sender
 {
+    [self endEditing];
     [self makeProfile:[self freeName:@"Untitled"] from:nil];
 }
 
 - (void)duplicateProfile:(id)sender
 {
-    NSString *from = [[current retain] autorelease];
+    NSString *from;
+    [self endEditing];
+    from = [[current retain] autorelease];
     [self makeProfile:[self freeName:[from stringByAppendingString:@" copy"]] from:from];
 }
 
 - (void)deleteProfile:(id)sender
 {
-    NSString *n = [[current retain] autorelease];
+    NSString *n;
     [self endEditing];
+    n = [[current retain] autorelease];
     if (![store() deleteProfile:n]) [self beep];
     /* the notification selects the default profile */
 }

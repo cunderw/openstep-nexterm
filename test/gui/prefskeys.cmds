@@ -2,9 +2,7 @@
 # Command-, (Info > Preferences...) opens the panel; Command-w (Shell > Close) with the panel
 # key closes the panel, and the pane stays.
 wait-idle 1500
-pause 12
-expect-prefs shown
-pause 12
-expect-prefs hidden
+wait-prefs shown 60
+wait-prefs hidden 60
 dump-layout prefskeys.layout
 quit

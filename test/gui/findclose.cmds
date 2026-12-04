@@ -2,9 +2,7 @@
 # Command-f opens the Find panel; Command-w (Shell > Close) with the Find panel key closes the
 # Find panel, and the pane stays.
 wait-idle 1500
-pause 12
-expect-findpanel shown
-pause 12
-expect-findpanel hidden
+wait-findpanel shown 60
+wait-findpanel hidden 60
 dump-layout findclose.layout
 quit

@@ -1,7 +1,8 @@
 # prefswell (M4.4): a colour well writes one override (Colors.KEY) of the selected profile. A
 # well set to the colour it already shows writes nothing. Use Theme Colors removes every override.
 # The colour panel, opened through a well, takes Command-w (close-pane: the closeActive: action)
-# itself: it closes and the pane stays.
+# itself: it closes and the pane stays. Closing the panel deactivates an active well (no well
+# takes colours while the panel is hidden); a change while it is hidden shows when it opens again.
 wait-idle 1500
 prefs-open
 prefs-set bg FFFFFF
@@ -20,4 +21,13 @@ close-pane
 expect-colorpanel hidden
 expect-prefs shown
 wait-count panes 1 5
+prefs-activate bg
+expect-colorpanel shown
+dump-prefs prefswell-3.prefs
+prefs-close
+expect-prefs hidden
+profile-set Default Theme Paper
+prefs-open
+expect-prefs shown
+dump-prefs prefswell-4.prefs
 quit

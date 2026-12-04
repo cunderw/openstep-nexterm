@@ -10,7 +10,7 @@ font "Courier 13 (8x16)" enabled items "Courier 10 (6x14)" "Courier 11 (7x14)" "
 altmeta yes enabled
 theme "Classic" enabled items "Classic" "Dusk" "Graphite" "Paper"
 usetheme none disabled
-fg #E5E5E5 enabled
+fg #E5E5E5 enabled active
 bg #000000 enabled
 cursorcolor #E5E5E5 enabled
 selection #E5E5E5 enabled

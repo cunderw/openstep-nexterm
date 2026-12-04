@@ -21,17 +21,25 @@
  *   dump-prefs PATH      'panel shown|hidden', 'selected "NAME"', then one line for each control:
  *                        'CONTROL VALUE enabled|disabled'. VALUE: a pop-up 'TITLE' and then
  *                        'items' with every item, a field its text in quotes, a switch yes|no,
- *                        a well #RRGGBB, a push button none. Then 'label "TEXT"' (the default
+ *                        a well #RRGGBB (and 'active' after enabled|disabled when the well
+ *                        takes the colour panel's colour), a push button none. Then 'label "TEXT"' (the default
  *                        profile label) and 'beeps N' (refused values since launch).
  *   expect-prefs shown|hidden          the panel is (not) on screen; logs "prefs shown, key yes|no"
  *   expect-colorpanel shown|hidden     the colour panel is (not) on screen (never made: hidden)
  *   expect-findpanel shown|hidden      the Find panel is (not) on screen (never made: hidden);
  *                                      logs "find panel shown, key yes|no"
+ *   wait-prefs shown|hidden SECS
+ *   wait-findpanel shown|hidden SECS   wait until the panel is (not) on screen; then log as the
+ *                        expect verb does ("prefs shown, key yes"). The deadline FAILS the test.
+ *                        For real keys (-keys): the keys file waits for the hook to reach the
+ *                        verb's line, then sends the key. As wait-view (NTTestHookView.m), the
+ *                        verb stops the verb loop and its timer runs -step again.
  */
 #import "NTTestHook.h"
 #import "NTPaneTree.h"
 #import "NTPrefsPanel.h"
 #import "NTFindPanel.h"
+#import "NTSession.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +48,11 @@
 @interface NTTestHook (PanelUsesPrefs)
 - (int)writeTo:(const char *)file data:(NSData *)d;
 @end
+
+/* wait-prefs and wait-findpanel: one wait at a time. */
+static NSTimer *panelTimer;
+static int panelFind, panelWant;
+static double panelDeadline, panelStart;
 
 static const char *controls[] = { "profile", "name", "new", "duplicate", "delete", "default",
     "font", "altmeta", "theme", "usetheme", "fg", "bg", "cursorcolor", "selection",
@@ -124,7 +137,9 @@ static char *valueText(const char *s)
         else if ([c isKindOfClass:[NSTextField class]]) NTLayoutQuoted(d, [[c stringValue] cString]);
         else if (isSwitch(controls[i])) NTLayoutPrintf(d, "%s", [c state] ? "yes" : "no");
         else NTLayoutPrintf(d, "none");
-        NTLayoutPrintf(d, " %s\n", [c isEnabled] ? "enabled" : "disabled");
+        NTLayoutPrintf(d, " %s", [c isEnabled] ? "enabled" : "disabled");
+        if ([c isKindOfClass:[NSColorWell class]] && [c isActive]) NTLayoutPrintf(d, " active");
+        NTLayoutPrintf(d, "\n");
     }
     NTLayoutPrintf(d, "label ");
     NTLayoutQuoted(d, [[[pp defaultLabel] stringValue] cString]);
@@ -190,6 +205,79 @@ static char *valueText(const char *s)
     return NT_VERB_GO;
 }
 
+/* The window of expect-prefs (0), expect-findpanel (1) or expect-colorpanel (2); nil when never made. */
+static NSWindow *panelWindow(int kind)
+{
+    if (kind == 0) return [[NTPrefsPanel sharedPanel] panel];
+    if (kind == 1) return [[NTFindPanel sharedPanel] panel];
+    return [NSColorPanel sharedColorPanelExists] ? [NSColorPanel sharedColorPanel] : nil;
+}
+
+static const char *panelWhat[] = { "prefs", "find panel", "colour panel" };
+
+/* Log "WHAT shown|hidden, key yes|no" for a panel; returns YES when it is shown. */
+- (BOOL)logPanel:(int)kind
+{
+    NSWindow *w = panelWindow(kind);
+    BOOL shown = w && [w isVisible];
+    char msg[100];
+    sprintf(msg, "%s %s, key %s", panelWhat[kind], shown ? "shown" : "hidden", w && [w isKeyWindow] ? "yes" : "no");
+    [self log:msg];
+    return shown;
+}
+
+- (void)panelTick:(NSTimer *)tm
+{
+    NSWindow *w;
+    BOOL shown;
+    char msg[200];
+
+    if (finished) {
+        [panelTimer invalidate];
+        [panelTimer release];
+        panelTimer = nil;
+        return;
+    }
+    w = panelWindow(panelFind);
+    shown = w && [w isVisible];
+    if (shown == panelWant || NTNow() > panelDeadline) {
+        [panelTimer invalidate];
+        [panelTimer release];
+        panelTimer = nil;
+        if (shown != panelWant) {
+            sprintf(msg, "wait-%s timeout: the %s is %son screen after %.1f s", panelFind ? "findpanel" : "prefs",
+                panelWhat[panelFind], shown ? "" : "not ", NTNow() - panelStart);
+            [self fail:msg];
+            return;
+        }
+        sprintf(msg, "wait-%s %s after %.0f ms", panelFind ? "findpanel" : "prefs", shown ? "shown" : "hidden",
+            (NTNow() - panelStart) * 1000.0);
+        [self log:msg];
+        [self logPanel:panelFind];
+        [self step];
+    }
+}
+
+/* wait-prefs|wait-findpanel shown|hidden SECS */
+- (int)waitPanel:(int)find rest:(char *)rest
+{
+    char what[16];
+    double secs = 0;
+
+    if (sscanf(rest, "%15s %lf", what, &secs) != 2 || secs <= 0 ||
+        (strcmp(what, "shown") != 0 && strcmp(what, "hidden") != 0)) {
+        [self fail:find ? "wait-findpanel needs shown|hidden SECS" : "wait-prefs needs shown|hidden SECS"];
+        return NT_VERB_STOP;
+    }
+    panelFind = find;
+    panelWant = strcmp(what, "shown") == 0;
+    panelStart = NTNow();
+    panelDeadline = panelStart + secs;
+    panelTimer = [[NSTimer scheduledTimerWithTimeInterval:0.05 target:self
+        selector:@selector(panelTick:) userInfo:nil repeats:YES] retain];
+    return NT_VERB_STOP;       /* not a failure: the timer runs -step again */
+}
+
 - (int)panelVerb:(const char *)verb rest:(char *)rest
 {
     NTPrefsPanel *pp = [NTPrefsPanel sharedPanel];
@@ -251,22 +339,20 @@ static char *valueText(const char *s)
         return NT_VERB_GO;
     }
     if (strcmp(verb, "dump-prefs") == 0) return [self dumpPrefs:rest];
-    if (strcmp(verb, "expect-prefs") == 0 || strcmp(verb, "expect-colorpanel") == 0 ||
-        strcmp(verb, "expect-findpanel") == 0) {
-        BOOL prefs = strcmp(verb, "expect-prefs") == 0, find = strcmp(verb, "expect-findpanel") == 0;
-        NSWindow *w = prefs ? (NSWindow *)[pp panel] : find ? (NSWindow *)[[NTFindPanel sharedPanel] panel]
-            : [NSColorPanel sharedColorPanelExists] ? (NSWindow *)[NSColorPanel sharedColorPanel] : nil;
-        BOOL want = strcmp(rest, "shown") == 0, shown = w && [w isVisible];
-        const char *what = prefs ? "prefs" : find ? "find panel" : "colour panel";
+    if (strcmp(verb, "wait-prefs") == 0) return [self waitPanel:0 rest:rest];
+    if (strcmp(verb, "wait-findpanel") == 0) return [self waitPanel:1 rest:rest];
+    if (strcmp(verb, "expect-prefs") == 0 || strcmp(verb, "expect-findpanel") == 0 ||
+        strcmp(verb, "expect-colorpanel") == 0) {
+        int kind = strcmp(verb, "expect-prefs") == 0 ? 0 : strcmp(verb, "expect-findpanel") == 0 ? 1 : 2;
+        BOOL want = strcmp(rest, "shown") == 0, shown;
         if (!want && strcmp(rest, "hidden") != 0) {
             sprintf(msg, "%s needs shown or hidden", verb);
             [self fail:msg];
             return NT_VERB_STOP;
         }
-        sprintf(msg, "%s %s, key %s", what, shown ? "shown" : "hidden", w && [w isKeyWindow] ? "yes" : "no");
-        [self log:msg];
+        shown = [self logPanel:kind];
         if (want != shown) {
-            sprintf(msg, "the %s is %son screen", what, shown ? "" : "not ");
+            sprintf(msg, "the %s is %son screen", panelWhat[kind], shown ? "" : "not ");
             [self fail:msg];
             return NT_VERB_STOP;
         }
