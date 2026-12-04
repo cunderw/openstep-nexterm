@@ -16,6 +16,9 @@
  *
  * Enter Selection puts the selected text in the text field. Jump to Selection scrolls
  * the view to the selection.
+ *
+ * This object is the panel's delegate. It takes Shell > Close (Command-w, closeActive:)
+ * when the panel is key, and closes the panel, not a terminal pane (M4.4).
  */
 #import <AppKit/AppKit.h>
 
@@ -47,4 +50,5 @@
 - (NSString *)statusText;
 - (void)clearResult;
 - (int)result;
+- (NSPanel *)panel;              /* nil before the first use */
 @end

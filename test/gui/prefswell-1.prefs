@@ -1,0 +1,42 @@
+panel shown
+selected "Default"
+profile "Default" enabled items "Default"
+name "Default" disabled
+new none enabled
+duplicate none enabled
+delete none disabled
+default none disabled
+font "Courier 13 (8x16)" enabled items "Courier 10 (6x14)" "Courier 11 (7x14)" "Courier 12 (7x16)" "Courier 13 (8x16)" "Courier 14 (9x18)" "Courier 16 (10x18)" "Courier 18 (11x21)" "Ohlfs 9 (5x14)" "Ohlfs 10 (6x14)" "Ohlfs 12 (8x18)" "Ohlfs 16 (11x21)"
+altmeta yes enabled
+theme "Classic" enabled items "Classic" "Dusk" "Graphite" "Paper"
+usetheme none enabled
+fg #E5E5E5 enabled
+bg #FFFFFF enabled
+cursorcolor #E5E5E5 enabled
+selection #B4C8E6 enabled
+color0 #000000 enabled
+color1 #AA0000 enabled
+color2 #00CD00 enabled
+color3 #CDCD00 enabled
+color4 #0000EE enabled
+color5 #CD00CD enabled
+color6 #00CDCD enabled
+color7 #E5E5E5 enabled
+color8 #7F7F7F enabled
+color9 #FF0000 enabled
+color10 #00FF00 enabled
+color11 #FFFF00 enabled
+color12 #5C5CFF enabled
+color13 #FF00FF enabled
+color14 #00FFFF enabled
+color15 #FFFFFF enabled
+scrollback "10000" enabled
+cursor "Block" enabled items "Block" "Underline" "Bar"
+blink no enabled
+bell "Beep" enabled items "Beep" "Flash" "None"
+command "" enabled
+term "xterm-256color" enabled
+cols "80" enabled
+rows "24" enabled
+label "The default profile"
+beeps 0

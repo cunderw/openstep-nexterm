@@ -1,0 +1,38 @@
+# prefspanel (M4.4): the Preferences panel edits the profiles of the store. Every control action
+# reaches the store at once (dump-profiles), and the panel shows the selected profile with the
+# enabled state of each control (dump-prefs): Name, Delete and Make Default are disabled for
+# "Default"; Delete and Make Default for the default profile. New copies the default profile,
+# Duplicate the selected one. A deleted profile leaves the default profile selected.
+wait-idle 1500
+prefs-open
+expect-prefs shown
+dump-prefs prefspanel-1.prefs
+prefs-set font Courier 10 (6x14)
+dump-profiles prefspanel-1.profiles
+prefs-click new
+dump-prefs prefspanel-2.prefs
+prefs-set name Big
+prefs-set font Ohlfs 12 (8x18)
+prefs-set altmeta no
+prefs-set theme Paper
+prefs-set scrollback 500
+prefs-set cursor Underline
+prefs-set blink yes
+prefs-set bell Flash
+prefs-set command /bin/sh
+prefs-set term vt100
+prefs-set cols 100
+prefs-set rows 30
+prefs-click default
+dump-prefs prefspanel-3.prefs
+dump-profiles prefspanel-3.profiles
+prefs-select Default
+dump-prefs prefspanel-4.prefs
+prefs-click default
+prefs-select Big
+prefs-click duplicate
+prefs-select Big
+prefs-click delete
+dump-prefs prefspanel-5.prefs
+dump-profiles prefspanel-5.profiles
+quit

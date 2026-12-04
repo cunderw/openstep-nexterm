@@ -1,0 +1,4 @@
+default "Default"
+profile "Default"
+  Font "Courier"
+  FontSize "10"

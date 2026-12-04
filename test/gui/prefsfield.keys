@@ -1,0 +1,23 @@
+# Real keys and clicks for prefsfield.cmds. Screen pixels (top-left origin) of the centred panel:
+# Scrollback field 629..699 at y 496, TERM field 629..759 at y 622, Command field 629..869 at y 590.
+# A drag to the same point is a click.
+wait-log line 8: wait-prefs 60
+pause 1
+drag 664 496 664 496
+pause 1
+key alt-a
+type abc\n
+pause 2
+drag 664 496 664 496
+pause 1
+key alt-a
+type 2000
+key tab
+pause 2
+drag 690 622 690 622
+pause 1
+key alt-a
+type vt100
+drag 750 590 750 590
+pause 2
+key alt-shift-w

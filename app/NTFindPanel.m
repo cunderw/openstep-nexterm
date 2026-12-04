@@ -53,6 +53,7 @@ static NSButton *pushButton(NSRect r, NSString *title, id target, SEL action)
         styleMask:NSTitledWindowMask | NSClosableWindowMask backing:NSBackingStoreBuffered defer:NO];
     [panel setTitle:@"Find"];
     [panel setReleasedWhenClosed:NO];
+    [panel setDelegate:self];    /* Command-w with the panel key: -closeActive: below */
     cv = [panel contentView];
 
     label = labelField(NSMakeRect(8, 74, 44, 21), @"Find:");
@@ -188,7 +189,17 @@ static NSButton *pushButton(NSRect r, NSString *title, id target, SEL action)
     [self reveal:wc from:l0 to:l1];
 }
 
+/* Shell > Close (Command-w) with the panel key. The delegate of the key window gets the action
+   before the main window, so this closes the panel, not a terminal pane. */
+- (void)closeActive:(id)sender
+{
+    if ([panel isKeyWindow]) [panel performClose:sender];
+    else NSBeep();
+}
+
 /* ------------------------------------------------------------- test hook */
+
+- (NSPanel *)panel { return panel; }
 
 - (void)setFindString:(NSString *)s { [self makePanel]; [findField setStringValue:s]; }
 - (NSString *)findString { [self makePanel]; return [findField stringValue]; }

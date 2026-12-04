@@ -1,8 +1,9 @@
 # openstep-nexterm
 
 NeXTerm.app is a terminal emulator for OPENSTEP 4.2 (Intel). It emulates a subset of xterm-256color.
-This repository is at milestone M3: windows, tabs and split panes. Each pane runs bash, vim, less, top, nano, tmux and htop, with scrollback,
-selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. The owner checks Claude Code by hand; no gate checks it.
+This repository is at milestone M4: profiles, themes and a Preferences panel, on top of windows, tabs and split panes (M3).
+Each pane runs bash, vim, less, top, nano, tmux and htop, with scrollback, selection, Copy and Paste, Services, file drag,
+mouse reports and a Find panel. The owner checks Claude Code by hand; no gate checks it.
 
 ## Layout
 
@@ -21,10 +22,13 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
 | `tools/refcheck.py` | Plays each fixture in tmux and compares the text rows and the cursor with the core. |
 | `tools/fuzzref.py` | Random streams through the core and tmux (a differential fuzz). |
 | `tools/gen-width.py`, `tools/gen-nextstep.py` | Make `core/ntwidth_tab.h` and `core/ntenc_tab.h` from Unicode data. |
+| `themes/` | The built-in themes (`Classic`, `Dusk`, `Graphite`, `Paper`) in the theme file format. |
+| `tools/gen-themes.py` | Makes `core/nttheme_tab.h` from `themes/*.plist`. `make themes-check` compares it with the committed header. |
 | `test/rec/` | Recorder scripts for `ntrec`. |
 | `test/probes/` | Probe programs: `keylog.m`, `fontenc.m`, `hello/` (Hello.app with `app.make`) (M1.0); `fgprobe.c` (foreground process group of a pty, M3.0); `winprobe.c` (the window size after the first slave open, M3.3). |
 | `test/SEQUENCES.txt` | Sequence list for M1, from the recordings. |
 | `test/KEYS.txt` | Key events in OPENSTEP through QEMU. |
+| `test/FONTS.txt` | The measured fixed-pitch fonts and the font table (M4.0). |
 | `test/run_tests.c` | Test runner: unit checks, then every fixture in `test/fixtures/MANIFEST`. |
 | `test/fixtures/` | `NAME.vt` hand fixtures, `NAME.in` scrubbed recordings (`rec-*`), `NAME.dump` expected screens. |
 | `test/REFGAPS.txt` | Known differences between the core and tmux, each with its reason. |
@@ -62,9 +66,12 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
 | Command-{ | Windows > Previous Tab | Select the previous tab (round) |
 | Command-] | Windows > Next Pane | Make the next pane in the tab active (round) |
 | Command-[ | Windows > Previous Pane | Make the previous pane in the tab active (round) |
+| Command-, | Info > Preferences... | Open the Preferences panel |
 | Command-q | Quit | Quit (it asks when a pane runs a program) |
 
-- **Scrollback.** The window keeps 10,000 lines above the screen. Shift-Page Up and Shift-Page Down move the view
+With the Preferences panel, the Find panel, the Info panel or the colour panel in front, Command-w closes that panel, not a pane.
+
+- **Scrollback.** A pane keeps the lines of its profile's Scrollback setting above the screen (10,000 by default). Shift-Page Up and Shift-Page Down move the view
   one page less one line, on the main screen only. The scroller at the right edge moves the view by line, by page or by the knob.
   Output that arrives while the view is scrolled back does not move the view. A key that sends bytes shows the live screen again.
   On the alternate screen (vim, less), Shift-Page Up goes to the program.
@@ -84,6 +91,100 @@ selection, Copy and Paste, Services, file drag, mouse reports and a Find panel. 
   there is no selection, so a first Find Next gives the oldest hit and a first Find Previous the newest. It wraps around once,
   and a hit can cross a wrapped line. The hit becomes the selection, and the view scrolls to it. No hit gives a beep and "Not found".
   Enter Selection (Command-e) puts the selected text in the Find field. Jump to Selection (Command-j) scrolls to the selection.
+- **Info panel.** Info > Info Panel... shows the app icon, the name, the version and a one-line description.
+
+## Profiles, themes and Preferences
+
+A profile is a named set of settings. Each pane uses one profile. The `Default` profile always exists; you cannot
+delete or rename it. One profile is the default profile: New Window, New Tab and a split use it.
+Shell > New Tab with Profile opens a tab with another profile.
+
+### Profile settings
+
+| Setting | Default | Values | Applies to |
+|---|---|---|---|
+| Font | Courier 13 (8x16) | a row of the font table (below) | open panes |
+| Theme | Classic | a built-in or user theme | open panes |
+| Colors | none | overrides on the theme colours (the colour wells) | open panes |
+| Scrollback | 10000 | 0-100000 lines (a smaller value drops the oldest lines) | open panes |
+| Cursor | Block | Block, Underline, Bar | open panes |
+| Blink | off | on, off | open panes |
+| Bell | Beep | Beep, Flash, None | open panes |
+| Alternate is Meta | on | on: Alternate-key sends ESC then the key | open panes |
+| Command | empty | empty: the login shell; else `/bin/sh -c COMMAND` | new panes only |
+| TERM | xterm-256color | 1-40 printable characters, no space | new panes only |
+| Size | 80 x 24 | 20-300 columns, 5-100 rows | new windows only |
+
+A program's own cursor shape (DECSCUSR) stays until the program sends `ESC [0 q` or a reset (`ESC c`); then the profile's cursor is back.
+A theme change replaces the colours that a program set with OSC 4, 10, 11 or 12. A reset (`ESC c`) gives the theme colours again.
+
+Font table (`test/FONTS.txt`). Only these rows are fixed pitch on OPENSTEP 4.2. The cell is the measured screen font advance and line height.
+
+| Family | Sizes and cells |
+|---|---|
+| Courier | 10 (6x14), 11 (7x14), 12 (7x16), 13 (8x16), 14 (9x18), 16 (10x18), 18 (11x21) |
+| Ohlfs | 9 (5x14), 10 (6x14), 12 (8x18), 16 (11x21) |
+
+### The Preferences panel
+
+Info > Preferences... (Command-,) opens the panel. Each change applies at once and is saved at once. There is no Apply button.
+
+- **Profile** selects the profile that the panel edits. **New** makes "Untitled" (then "Untitled 2" and so on), a copy of the
+  default profile. **Duplicate** makes "NAME copy", a copy of the selected profile. **Delete** deletes the selected profile;
+  its panes take the default profile. **Make Default** makes the selected profile the default profile.
+  Delete is disabled for `Default` and for the default profile. Make Default is disabled for the default profile.
+- **Name** renames the selected profile (1-40 printable characters, unique). It is disabled for `Default`.
+- **Text**: the Font pop-up (the rows of the font table) and Alternate is Meta.
+- **Colors**: the Theme pop-up, and colour wells for Text, Background, Cursor, Selection and the 16 colours (Normal 0-7,
+  Bright 8-15). A well shows the theme colour, or the profile's override. Click the border of a well to open the colour panel;
+  each colour change applies at once. A well changes only the selected profile, never a theme file. **Use Theme Colors**
+  removes every override of the profile. A theme with an inverse selection shows its text colour in the Selection well.
+- **Terminal**: Scrollback, Cursor, Blink, Bell.
+- **New sessions**: Command, TERM, Size (columns x rows). These settings do not change open panes.
+- A text field applies its value on Return and when you leave the field (Tab, a click in another field, a profile change,
+  the panel close). A value that is not valid (not a number, out of range, a duplicate name) beeps, and the field shows the
+  saved value again.
+
+### Themes
+
+| Theme | Look |
+|---|---|
+| Classic | Light grey (E5E5E5) on black, the xterm colours 0-15, inverse selection. The default; the look of M1 to M3. |
+| Paper | Black on white. Colours 1-15 are darker, so that yellow and white text stay readable on white. |
+| Graphite | Black on the OPENSTEP grey (AAAAAA). Colours 0-15 tuned for the grey. |
+| Dusk | Soft light grey on a dark blue-grey, with muted colours. |
+
+User themes are files `~/Library/NeXTerm/Themes/NAME.plist`. The app reads the folder at launch and each time the
+Preferences panel opens. A user theme with the name of a built-in theme replaces it. A file that does not parse is not
+listed. The format is an old-style property list (the built-in themes in `themes/` are examples):
+
+```
+/* NeXTerm theme. Colours are #RRGGBB. */
+{
+    Name = "Paper";                  /* optional: absent = the file name */
+    Foreground = "#000000";
+    Background = "#FFFFFF";
+    Cursor = "#000000";
+    CursorText = "#FFFFFF";          /* optional: absent = the cell background */
+    Selection = "#B4C8E6";           /* optional: absent or "inverse" = swap the text and background colours */
+    SelectionText = "#000000";       /* optional: absent = the cell's text colour */
+    Color0 = "#000000"; /* ... */ Color15 = "#FFFFFF";
+}
+```
+
+A key that is absent keeps the Classic value. The theme sets colours 0-15, the text, background, cursor and selection
+colours. Colours 16-255 (the colour cube and the grey ramp) and truecolor do not change. Limits: 64 KB for each file,
+200 keys, 255 bytes for each string. Comments (`/* */`, `//`) are allowed.
+
+### Storage
+
+The profiles are in the user defaults domain `NeXTermProfiles` (`defaults read NeXTermProfiles`). It is not the app's
+own domain `NeXTerm`, because AppKit writes its own state (for example the colour panel mode) there.
+Keys: `NTPrefsVersion` ("1"), `NTProfiles` (one dictionary for each profile, in pop-up order) and `NTDefaultProfile`.
+Every value is a string. A missing or bad value takes the default; a value out of range also takes the default.
+If the default profile is deleted, `Default` becomes the default profile again.
+In test mode (`NEXTERM_TEST` set) the domain is `NeXTermTest`; the app removes it at launch unless the first verb of
+the command file is `prefs-keep`.
 
 ## Build the tools
 
@@ -134,6 +235,12 @@ pseudo-terminal), `splitrace` (two splits at once: each shell gets the size of i
 through a window resize, a pane exit and a tab close), `tablabel` (the drawn tab bar shows the label of the active pane after
 next-pane, prev-pane and a pane exit in a hidden tab), `m3look` (the look: three tabs, a 2x2 split).
 `tablook`, `splitlook` and `m3look` end without `quit`: run them with `-shot NAME`.
+
+Tests (M4): `colorprobe` (colour readback, M4.0); `prefsmodel`, `prefspersist1` then `prefspersist2` (run them in this order,
+with nothing between them), `themes`, `colors0` (the profile store, the saved domain, user themes, today's colours and the
+Info panel, M4.2); `prefspanel`, `prefswell`, `prefsbad`, `prefsync`, `prefskeys` (`-keys`), `prefsfield` (`-keys`: Return, Tab and a click in a field) (the Preferences panel, M4.4); `findclose` (`-keys`: Command-w closes the Find panel, M4.4);
+`prefslook` ends without `quit`: run it with `-shot NAME`.
+Profile dumps: `dump-profiles` (`*.profiles`), `dump-themes` (`*.themes`), `dump-colors` (`*.colors`), `dump-prefs` (`*.prefs`).
 `tools/secondinstance.sh -vm VM -dir NAME`: step 1 checks under gdb that no freed menu cell stays in the AppKit
 key equivalent table. Step 2 starts a second instance next to a first one; it must run 25 s with no new FREED line.
 GUI tests use the `NeXTermTest` pasteboard, never the general pasteboard.
