@@ -1,0 +1,21 @@
+# Keys for tabkeys.cmds. Each wait-log waits until the hook runs the line that waits for the
+# effect, then sends the key (QEMU left alt is Command, test/KEYS.txt) or the click.
+# clickcell 10 0 is 8 px below the content top: in the tab bar, on tab 0 and not on its close box.
+# clickcell 42 0 is on the close box of tab 1 (two tabs of 329 px: the box is at x 333-343,
+# 5-15 px below the content top; the click is at x 340, 8 px down).
+wait-log line 13: wait-count 60
+key alt-t
+wait-log line 21: wait-text 60
+clickcell 10 0
+wait-log line 24: wait-text 60
+key alt-shift-bracket_right
+wait-log line 27: wait-text 60
+key alt-shift-bracket_left
+wait-log line 30: wait-count 60
+clickcell 42 0
+wait-log line 33: wait-count 60
+key alt-n
+wait-log line 37: wait-count 60
+key alt-w
+wait-log line 40: wait-count 60
+key alt-shift-w

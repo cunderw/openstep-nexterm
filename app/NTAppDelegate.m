@@ -9,6 +9,7 @@
 
 #define START_COLS 80
 #define START_ROWS 24
+#define CASCADE 24.0   /* a new window: this much right of and below the key window */
 
 @implementation NTAppDelegate
 
@@ -84,6 +85,20 @@
     const char *test = getenv("NEXTERM_TEST");
 
     controllers = [[NSMutableArray alloc] init];
+    /*
+     * AppKit 4.2 bug (tools/secondinstance.sh): each new NSMenu makes a prototype NSMenuCell
+     * with the user-key flag and releases it. -[NSButtonCell dealloc] then calls
+     * setKeyEquivalent:@"", and when no live cell holds "" the DYING cell enters the key
+     * equivalent table. A later prototype at the same address is released twice:
+     * "FREED(id): message _setControlView:" at launch, in some heap layouts only.
+     * A live cell that holds "" before the first NSMenu keeps the dying cells out. It needs
+     * the user-key flag, as the prototypes have it. It is never released.
+     */
+    {
+        id keeper = [[NSClassFromString(@"NSMenuCell") alloc] init];
+        [keeper performSelector:@selector(_useUserKeyEquivalent)];
+        [keeper setKeyEquivalent:@""];
+    }
     [self buildMenu];
     wc = [[NTWindowController alloc] initWithCols:START_COLS rows:START_ROWS delegate:self];
     if (!wc || ![wc start]) {
@@ -103,7 +118,45 @@
 
 - (NSArray *)controllers { return controllers; }
 
-- (void)newWindow:(id)sender { NSBeep(); }
+/* The window to cascade a new window from: the key window when it is one of ours, else the
+   main window, else the newest window. nil with no window. */
+- (NSWindow *)cascadeBase
+{
+    NSWindow *w;
+    int i;
+    for (i = 0; i < 2; i++) {
+        w = i == 0 ? [NSApp keyWindow] : [NSApp mainWindow];
+        if (w && [[w delegate] isKindOfClass:[NTWindowController class]] &&
+            [controllers indexOfObjectIdenticalTo:[w delegate]] != NSNotFound)
+            return w;
+    }
+    return [controllers count] ? [[controllers lastObject] window] : nil;
+}
+
+/* Shell > New Window (Command-n): an 80x24 window with one tab, cascaded from the key
+   window. A window that would leave the screen goes to the first window's place. */
+- (void)newWindow:(id)sender
+{
+    NTWindowController *wc;
+    NSWindow *base = [self cascadeBase];
+    NSRect s = [[NSScreen mainScreen] frame], f;
+
+    wc = [[NTWindowController alloc] initWithCols:START_COLS rows:START_ROWS delegate:self];
+    if (!wc) { NSBeep(); return; }
+    if (base) {
+        NSRect b = [base frame];
+        f = [[wc window] frame];
+        f.origin.x = b.origin.x + CASCADE;
+        f.origin.y = NSMaxY(b) - CASCADE - f.size.height;
+        if (f.origin.y >= 0 && NSMaxX(f) <= s.size.width) [[wc window] setFrameTopLeftPoint:NSMakePoint(f.origin.x, NSMaxY(f))];
+    }
+    if (![wc start]) {   /* no free pty: a panel told the user */
+        [wc release];
+        return;
+    }
+    [controllers addObject:wc];
+    [wc release];
+}
 
 - (void)windowController:(NTWindowController *)wc sessionDataArrived:(NTSession *)s
 {

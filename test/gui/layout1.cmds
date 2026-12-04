@@ -1,9 +1,7 @@
 # layout1 (M3.0): one window, one tab, one pane. The layout dump and a pane dump, a resize,
-# and the key equivalents of the M3 menu items that are stubs in M3.0 (the pane keys k, K, [
-# and ] moved to splitmin.cmds in M3.2: they split now). keyequiv fails unless
-# the main menu takes the key. "keyequiv t" also proves that a menu action with no target
-# reaches the window delegate (the window controller) along the responder chain.
-# (w W q h m close, quit, hide or miniaturize; c is disabled with no selection.)
+# and the layout after a pause (layout1-keys.layout, kept from M3.0). The M3 key equivalents are
+# real since M3.1 and M3.2: the tabs and windows tests check n t { }, splitmin and splitkeys
+# check k K [ ].
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -17,10 +15,6 @@ send stty size\r
 wait-text 30 100 10
 wait-idle 500
 dump-layout layout1-100x30.layout
-keyequiv n
-keyequiv t
-keyequiv { shift
-keyequiv } shift
 wait-idle 500
 dump-layout layout1-keys.layout
 dump layout1.dump

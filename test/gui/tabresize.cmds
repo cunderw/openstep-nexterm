@@ -1,0 +1,22 @@
+# tabresize (M3.1): two tabs; resize 100 30 with tab 1 shown; tab 0 (hidden at the resize)
+# also has 100x30 (stty size): every tab's panes take the new size at once.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+newtab
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+resize 100 30
+send stty size\r
+wait-text 30 100 10
+wait-idle 500
+pause 2
+dump-layout tabresize-1.layout
+tab-click 0
+send stty size\r
+wait-text 30 100 10
+wait-idle 500
+dump-layout tabresize-0.layout
+dump tabresize.dump
+quit
