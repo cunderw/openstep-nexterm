@@ -1,0 +1,6 @@
+/* Does not parse: no ";" after the second pair (test). */
+{
+    Name = "Broken";
+    Background = "#000000"
+    Foreground = "#FFFFFF";
+}

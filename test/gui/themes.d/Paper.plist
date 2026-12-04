@@ -1,0 +1,5 @@
+/* A user theme that replaces the built-in Paper (test). */
+{
+    Name = "Paper";
+    Background = "#FFFFF0";
+}

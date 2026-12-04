@@ -53,7 +53,8 @@
    nil, and the old root view out of its superview. The caller sets the first responder. */
 - (void)removePane:(NTPane *)p;
 /* Split pane p: vertical YES gives side by side. The new pane (a new session from the
-   owner's -makePaneWithFrame:) is the second child and the active pane. nil: with a beep
+   owner's -makePaneWithFrame:profile: with the default profile, owner question 4) is the
+   second child and the active pane. A split snaps its first child to that child's cells. nil: with a beep
    when p is smaller than two minimum panes and a divider in that direction, with an alert
    (NTAlert) when no pty is free. The caller sets the first responder. */
 - (NTPane *)splitPane:(NTPane *)p vertical:(BOOL)v;

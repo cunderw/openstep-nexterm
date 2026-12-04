@@ -12,7 +12,11 @@
 {
     NTSession *session;          /* not retained: the pane (NTPane) owns it */
     NSFont *fonts[4];            /* regular, bold, oblique, bold oblique */
-    float cw, ch, base;
+    NSString *fontFamily;        /* retained: the family of fonts[0] */
+    float fontSize;
+    float cw, ch, base;          /* the cell and the baseline (from the font table, NTProfile.h) */
+    float ul1, ul2;              /* underline and double underline: offsets above the cell bottom */
+    unsigned int selRGB, selTextRGB, curTextRGB;   /* the theme's; NT_THEME_NONE: see below */
     float *adv;                  /* cw for each column, for PSxshow */
     int advLen;
     NSTimer *frameTimer;
@@ -33,8 +37,26 @@
     NSScroller *scroller;        /* the scroller at the right edge (M2.4) */
     NSPasteboard *pboard;        /* retained; see -pasteboard */
 }
+/* A view with the Courier 13 cell (8x16, baseline 4). The pane sets the profile's font. */
 - (id)initWithSession:(NTSession *)s;
-+ (NSSize)cellSize;
+/* The cell of this view (each view has its own since M4.2). */
+- (NSSize)cellSize;
+- (NSString *)fontFamily;
+- (float)fontSize;
+- (float)baseline;
+/* Load the four faces of family at size (family, family-Bold, family-Oblique,
+   family-BoldOblique; a missing face takes the regular face), and set the cell and the
+   baseline. Refills the PSxshow widths and the underline offsets, marks every row dirty.
+   The view does not resize itself: the pane lays out its cells again (M4.3). */
+- (void)setFontFamily:(NSString *)family size:(float)size cell:(NSSize)cell baseline:(float)b;
+/* The theme colours that the core does not keep (nt.h, nt_theme). NT_THEME_NONE gives
+   today's behaviour: a selected cell swaps fg and bg, selected text keeps its colour, and the
+   text under a block cursor takes the cell background. */
+- (void)setSelection:(unsigned int)sel selectionText:(unsigned int)selText cursorText:(unsigned int)curText;
+- (unsigned int)selectionRGB;
+- (unsigned int)selectionTextRGB;
+- (unsigned int)cursorTextRGB;
+- (BOOL)altIsMeta;               /* Alternate as Meta (ESC prefix); YES since M1 */
 - (void)scheduleFrame;           /* after new data: draw within 25 ms */
 - (void)drawFrameNow;            /* draw the dirty rows at once */
 - (void)setFocused:(BOOL)f;

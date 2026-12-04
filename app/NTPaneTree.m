@@ -10,6 +10,7 @@
  * did-resize; moving the first responder's view out of the window loses the first responder.
  */
 #import "NTPaneTree.h"
+#import "NTProfile.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
@@ -73,9 +74,19 @@ void NTLayoutQuoted(NSMutableData *d, const char *s)
 /* Sizes along one axis: vertical YES is the width (side by side), NO the height. */
 static float lengthOf(NSRect r, BOOL vertical) { return vertical ? r.size.width : r.size.height; }
 
-static float cellLength(BOOL vertical)
+/* The cell of a new pane: the default profile's (NTProfile.h). */
+static NSSize defaultCell(void)
 {
-    NSSize c = [NTTermView cellSize];
+    return [[[NTProfileStore sharedStore] defaultProfile] cellSize];
+}
+
+/* The cell along an axis of the first pane (tree order) of subtree v. */
+static float cellLength(NSView *v, BOOL vertical)
+{
+    NSSize c;
+    while (v && ![v isKindOfClass:[NTPane class]])
+        v = [[v subviews] count] ? [[v subviews] objectAtIndex:0] : nil;
+    c = v ? [(NTPane *)v cellSize] : defaultCell();
     return vertical ? c.width : c.height;
 }
 
@@ -86,8 +97,9 @@ static NSSize minSizeOf(NSView *v)
     NSSize s0, s1, s;
     float d;
 
+    if ([v isKindOfClass:[NTPane class]]) return [(NTPane *)v sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
     if (![v isKindOfClass:[NTSplit class]] || [[v subviews] count] != 2)
-        return [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
+        return [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS cell:defaultCell()];
     a = [v subviews];
     d = [(NTSplit *)v dividerThickness];
     s0 = minSizeOf([a objectAtIndex:0]);
@@ -180,7 +192,7 @@ static float fixedOf(NSView *v, BOOL vertical)
 
 - (NSSize)minSize
 {
-    return rootView ? minSizeOf(rootView) : [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
+    return rootView ? minSizeOf(rootView) : [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS cell:defaultCell()];
 }
 
 /* panes in tree order: the first child before the second, depth first. */
@@ -248,13 +260,14 @@ static float fixedOf(NSView *v, BOOL vertical)
     NSView *c0, *c1;
     NSRect b = [s bounds];
     BOOL vert = [s isVertical];
-    float d = [s dividerThickness], room = lengthOf(b, vert) - d, cell = cellLength(vert);
+    float d = [s dividerThickness], room = lengthOf(b, vert) - d, cell;
     float fixed, min0, min1, len;
     int k;
 
     if ([a count] != 2) return;
     c0 = [a objectAtIndex:0];
     c1 = [a objectAtIndex:1];
+    cell = cellLength(c0, vert);   /* the first child snaps to its own cells */
     fixed = fixedOf(c0, vert);
     min0 = vert ? minSizeOf(c0).width : minSizeOf(c0).height;
     min1 = vert ? minSizeOf(c1).width : minSizeOf(c1).height;
@@ -332,17 +345,22 @@ static float fixedOf(NSView *v, BOOL vertical)
 - (NTPane *)splitPane:(NTPane *)p vertical:(BOOL)vert
 {
     NSRect f = [p frame];
-    NSSize min = [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
+    /* Owner question 4 (default: no): a split takes the default profile, not p's. */
+    NSString *prof = [[NTProfileStore sharedStore] defaultProfileName];
+    NSSize min, minP;
     NSView *parent = [p superview];
     NTSplit *s;
     NTPane *q;
-    float d, room, len, fixed, min1, cell = cellLength(vert);
+    float d, room, len, fixed, min1, cell;
     int cells, k;
 
     if (![self containsPane:p]) return nil;
+    min = [NTPane sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS cell:[[[NTProfileStore sharedStore] profileNamed:prof] cellSize]];
+    minP = [p sizeForCols:NT_MIN_COLS rows:NT_MIN_ROWS];
+    cell = cellLength(p, vert);
     s = [[NTSplit alloc] initWithFrame:f];
     d = [s dividerThickness];
-    if (lengthOf(f, vert) < 2 * (vert ? min.width : min.height) + d) {
+    if (lengthOf(f, vert) < (vert ? minP.width + min.width : minP.height + min.height) + d) {
         [s release];
         NSBeep();
         return nil;
@@ -360,7 +378,7 @@ static float fixedOf(NSView *v, BOOL vertical)
         len = fixed + (k > 0 ? k : 0) * cell;
     }
     q = [owner makePaneWithFrame:vert ? NSMakeRect(0, 0, room - len, f.size.height)
-                                      : NSMakeRect(0, 0, f.size.width, room - len)];
+                                      : NSMakeRect(0, 0, f.size.width, room - len) profile:prof];
     if (!q) { [s release]; return nil; }   /* no free pty: makePaneWithFrame: told the user */
     [s setVertical:vert];
     [s setDelegate:self];

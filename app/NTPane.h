@@ -26,11 +26,25 @@
     id owner;                    /* not retained: the window controller */
     int paneId;                  /* P1, P2, ... in creation order for each window */
     BOOL tornDown;
+    NSString *profileName;       /* retained (a copy): the pane's profile (NTProfile.h) */
 }
-/* The pane size (pixels) for c x r cells: the cells plus the scroller width. */
-+ (NSSize)sizeForCols:(int)c rows:(int)r;
-/* A pane with a session of the size that fits frame f. The shell does not run until -start:. */
-- (id)initWithFrame:(NSRect)f owner:(id)o paneId:(int)n;
+/* The pane size (pixels) for c x r cells of size cell: the cells plus the scroller width. */
++ (NSSize)sizeForCols:(int)c rows:(int)r cell:(NSSize)cell;
+/* The same with this pane's cell. */
+- (NSSize)sizeForCols:(int)c rows:(int)r;
+/* The cell of this pane's view. */
+- (NSSize)cellSize;
+/* A pane with a session of the size that fits frame f in the cells of profile name (the
+   default profile when no profile has that name). The view takes the profile's font and
+   theme. The shell does not run until -start:. */
+- (id)initWithFrame:(NSRect)f owner:(id)o paneId:(int)n profile:(NSString *)name;
+/* The pane's profile name, and its profile (the default profile when the name is gone). */
+- (NSString *)profileName;
+- (void)setProfileName:(NSString *)name;
+- (id)profile;                   /* NTProfile */
+/* M4.3: apply a change of the pane's profile (userInfo of NTProfileDidChangeNotification).
+   Empty in M4.2. */
+- (void)applyProfileChange:(NSDictionary *)info;
 /* Starts the login shell. NO, with the reason in *why, when no pty is free. */
 - (BOOL)start:(NSString **)why;
 - (NTSession *)session;

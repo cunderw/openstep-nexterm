@@ -2,6 +2,7 @@
  * NTPane.m: see NTPane.h.
  */
 #import "NTPane.h"
+#import "NTProfile.h"
 #import <AppKit/psops.h>
 #include <pwd.h>
 #include <string.h>
@@ -9,33 +10,51 @@
 
 @implementation NTPane
 
-+ (NSSize)sizeForCols:(int)c rows:(int)r
++ (NSSize)sizeForCols:(int)c rows:(int)r cell:(NSSize)cell
 {
-    NSSize cell = [NTTermView cellSize];
     return NSMakeSize(c * cell.width + [NSScroller scrollerWidth], r * cell.height);
 }
 
-/* Cells that fit size sz. The epsilon absorbs float error (an autoresize once gave 799.99). */
-static void cellsFor(NSSize sz, int *c, int *r)
+- (NSSize)sizeForCols:(int)c rows:(int)r
 {
-    NSSize cell = [NTTermView cellSize];
+    return [NTPane sizeForCols:c rows:r cell:[view cellSize]];
+}
+
+- (NSSize)cellSize { return [view cellSize]; }
+
+/* Cells of size cell that fit size sz. The epsilon absorbs float error (an autoresize once
+   gave 799.99). */
+static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
+{
     *c = (int)((sz.width - [NSScroller scrollerWidth]) / cell.width + 0.01);
     *r = (int)(sz.height / cell.height + 0.01);
     if (*c < 1) *c = 1;
     if (*r < 1) *r = 1;
 }
 
-- (id)initWithFrame:(NSRect)f owner:(id)o paneId:(int)n
+- (id)initWithFrame:(NSRect)f owner:(id)o paneId:(int)n profile:(NSString *)name
 {
+    NTProfile *prof = [[NTProfileStore sharedStore] profileNamed:name];
+    const NTFontRow *row;
+    nt_theme th;
     int c, r;
 
+    if (!prof) prof = [[NTProfileStore sharedStore] defaultProfile];
+    row = [prof fontRow];
     [super initWithFrame:f];
     owner = o;
     paneId = n;
-    cellsFor(f.size, &c, &r);
+    profileName = [[prof name] copy];
+    cellsFor(f.size, NSMakeSize(row->cw, row->ch), &c, &r);
     session = [[NTSession alloc] initWithCols:c rows:r client:self];
     if (!session) { [self release]; return nil; }
     view = [[NTTermView alloc] initWithSession:session];
+    [view setFontFamily:[NSString stringWithCString:row->family] size:row->size
+        cell:NSMakeSize(row->cw, row->ch) baseline:row->base];
+    /* The theme: Classic (the Default profile) is the core's own start colours. */
+    [prof getTheme:&th];
+    nt_theme_apply([session term], &th);
+    [view setSelection:th.selection selectionText:th.selection_text cursorText:th.cursor_text];
     scroller = [[NSScroller alloc] initWithFrame:NSMakeRect(0, 0, [NSScroller scrollerWidth], f.size.height)];
     [self setAutoresizesSubviews:NO];
     [self addSubview:view];
@@ -51,6 +70,7 @@ static void cellsFor(NSSize sz, int *c, int *r)
     [scroller release];
     [view release];
     [session release];
+    [profileName release];
     [super dealloc];
 }
 
@@ -62,6 +82,19 @@ static void cellsFor(NSSize sz, int *c, int *r)
 - (int)cols { return nt_cols([session term]); }
 - (int)rows { return nt_rows([session term]); }
 - (BOOL)isTornDown { return tornDown; }
+- (NSString *)profileName { return profileName; }
+- (void)setProfileName:(NSString *)name { [profileName autorelease]; profileName = [name copy]; }
+
+- (id)profile
+{
+    NTProfile *p = [[NTProfileStore sharedStore] profileNamed:profileName];
+    return p ? p : [[NTProfileStore sharedStore] defaultProfile];
+}
+
+/* M4.3 writes the body (the plan, "How an open session takes a change"). */
+- (void)applyProfileChange:(NSDictionary *)info
+{
+}
 - (BOOL)isOpaque { return YES; }
 
 - (const char *)title { return nt_title([session term]); }
@@ -91,11 +124,11 @@ static void cellsFor(NSSize sz, int *c, int *r)
 
 - (void)layoutCells
 {
-    NSSize sz = [self frame].size, cell = [NTTermView cellSize];
+    NSSize sz = [self frame].size, cell = [view cellSize];
     float sw = [NSScroller scrollerWidth];
     int c, r;
 
-    cellsFor(sz, &c, &r);
+    cellsFor(sz, cell, &c, &r);
     [view setFrame:NSMakeRect(0, sz.height - r * cell.height, c * cell.width, r * cell.height)];
     [scroller setFrame:NSMakeRect(sz.width - sw, 0, sw, sz.height)];
     if (!tornDown && (c != nt_cols([session term]) || r != nt_rows([session term]))) {

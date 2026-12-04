@@ -18,8 +18,10 @@
 #import <AppKit/psops.h>
 #include <string.h>
 
+/* The cell of a new view: Courier 13 (test/FONTS.txt). The pane sets the profile's font. */
 #define CELL_W 8.0
 #define CELL_H 16.0
+#define BASELINE 4.0
 #define FONT_SIZE 13.0
 #define FRAME_DELAY 0.025
 #define SYNC_HOLD 0.150
@@ -48,26 +50,67 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 
 @implementation NTTermView
 
-+ (NSSize)cellSize { return NSMakeSize(CELL_W, CELL_H); }
+- (NSSize)cellSize { return NSMakeSize(cw, ch); }
+- (NSString *)fontFamily { return fontFamily; }
+- (float)fontSize { return fontSize; }
+- (float)baseline { return base; }
+- (unsigned int)selectionRGB { return selRGB; }
+- (unsigned int)selectionTextRGB { return selTextRGB; }
+- (unsigned int)cursorTextRGB { return curTextRGB; }
+- (BOOL)altIsMeta { return altIsMeta; }
+
+- (void)setFontFamily:(NSString *)family size:(float)size cell:(NSSize)cell baseline:(float)b
+{
+    static NSString *suffix[4] = { @"", @"-Bold", @"-Oblique", @"-BoldOblique" };
+    NSFont *f[4];
+    float d;
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        f[i] = [[NSFont fontWithName:[family stringByAppendingString:suffix[i]] size:size] retain];
+        if (!f[i] && i > 0) f[i] = [f[0] retain];
+    }
+    if (!f[0]) return;   /* no such font: keep the old one */
+    for (i = 0; i < 4; i++) {
+        [fonts[i] release];
+        fonts[i] = f[i];
+    }
+    [fontFamily release];
+    fontFamily = [family copy];
+    fontSize = size;
+    cw = cell.width;
+    ch = cell.height;
+    base = b;
+    for (i = 0; i < advLen; i++) adv[i] = cw;
+    /* Underline and double underline: a gap of ch/8 (2 at 16 px: today's rows 2 and 0 above
+       the cell bottom), inside the cell also at 14 px with baseline 3 (2 and 1). */
+    d = (float)(int)(ch / 8);
+    ul1 = base - d;
+    ul2 = ul1 - d;
+    if (ul2 < 0) ul2 = 0;
+    if (ul1 <= ul2) ul1 = ul2 + 1;
+    if (session) nt_mark_all_dirty([session term]);
+    [self setNeedsDisplay:YES];
+}
+
+- (void)setSelection:(unsigned int)sel selectionText:(unsigned int)selText cursorText:(unsigned int)curText
+{
+    selRGB = sel;
+    selTextRGB = selText;
+    curTextRGB = curText;
+    if (session) nt_mark_all_dirty([session term]);
+}
 
 - (id)initWithSession:(NTSession *)s
 {
-    static NSString *names[4] = { @"Courier", @"Courier-Bold", @"Courier-Oblique", @"Courier-BoldOblique" };
     nt_term *t = [s term];
-    int i;
 
     [super initWithFrame:NSMakeRect(0, 0, nt_cols(t) * CELL_W, nt_rows(t) * CELL_H)];
     session = s;
-    cw = CELL_W;
-    ch = CELL_H;
-    for (i = 0; i < 4; i++) {
-        fonts[i] = [[NSFont fontWithName:names[i] size:FONT_SIZE] retain];
-        if (!fonts[i]) fonts[i] = [fonts[0] retain];
-    }
-    base = (float)(int)(-[fonts[0] descender] + (ch - FONT_SIZE) / 2 + 0.99);
     advLen = MAXCOLS;
     adv = (float *)malloc(sizeof(float) * advLen);
-    for (i = 0; i < advLen; i++) adv[i] = cw;
+    selRGB = selTextRGB = curTextRGB = NT_THEME_NONE;
+    [self setFontFamily:@"Courier" size:FONT_SIZE cell:NSMakeSize(CELL_W, CELL_H) baseline:BASELINE];
     altIsMeta = YES;
     [self registerForDraggedTypes:[NSArray arrayWithObject:NSFilenamesPboardType]];
     [self allocateGState];
@@ -85,6 +128,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [frameTimer invalidate];
     [frameTimer release];
     for (i = 0; i < 4; i++) [fonts[i] release];
+    [fontFamily release];
     free(adv);
     [pboard release];
     [super dealloc];
@@ -303,7 +347,10 @@ static unsigned int half(unsigned int fg, unsigned int bg)
         /* a selected cell draws inverse; the right half of a wide character follows its left half */
         if (selRow && !(c->width == 0 && x > 0)) sel = nt_sel_has(t, x, line);
         else if (!selRow) sel = 0;
-        if (sel) { tmp = f; f = b; b = tmp; }
+        if (sel && selRGB != NT_THEME_NONE) {   /* a theme selection colour */
+            b = selRGB;
+            if (selTextRGB != NT_THEME_NONE) f = selTextRGB;
+        } else if (sel) { tmp = f; f = b; b = tmp; }
         if (c->attr & NT_ATTR_FAINT) f = half(f, b);
         fgv[x] = f;
         bgv[x] = b;
@@ -320,7 +367,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
         !(blinkOff && nt_cursor_blink(t));
     shape = nt_cursor_shape(t);
     if (cursorHere && focused && shape == NT_CURSOR_BLOCK) {
-        fgv[cx] = bgv[cx];
+        fgv[cx] = curTextRGB != NT_THEME_NONE ? curTextRGB : bgv[cx];
         bgv[cx] = curRGB;
         if (wid[cx] == 2 && cx + 1 < cols) bgv[cx + 1] = curRGB;
     }
@@ -366,8 +413,8 @@ static unsigned int half(unsigned int fg, unsigned int bg)
         float w = (wid[x] == 2 ? 2 : 1) * cw;
         if (!(a & (NT_ATTR_UNDERLINE | NT_ATTR_DUNDERLINE | NT_ATTR_STRIKE)) || (a & NT_ATTR_INVISIBLE)) continue;
         color(fgv[x]);
-        if (a & (NT_ATTR_UNDERLINE | NT_ATTR_DUNDERLINE)) PSrectfill(x * cw, py + base - 2, w, 1);
-        if (a & NT_ATTR_DUNDERLINE) PSrectfill(x * cw, py + base - 4, w, 1);
+        if (a & (NT_ATTR_UNDERLINE | NT_ATTR_DUNDERLINE)) PSrectfill(x * cw, py + ul1, w, 1);
+        if (a & NT_ATTR_DUNDERLINE) PSrectfill(x * cw, py + ul2, w, 1);
         if (a & NT_ATTR_STRIKE) PSrectfill(x * cw, py + (float)(int)(ch / 2), w, 1);
     }
 

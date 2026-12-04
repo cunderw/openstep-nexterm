@@ -1,0 +1,6 @@
+# colors0 (M4.2): the Default profile gives today's colours and cell (Classic, Courier 13, 8x16,
+# baseline 4), and the start layout of layout1.
+wait-idle 1500
+dump-colors colors0.colors
+dump-layout colors0.layout
+quit

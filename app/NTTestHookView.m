@@ -229,7 +229,7 @@ static unsigned long pixelAt(const unsigned char *d, int bpr, int bpp, int x, in
 {
     NTTermView *v = [wc view];
     nt_term *t = [[wc session] term];
-    NSSize cell = [NTTermView cellSize];
+    NSSize cell = [v cellSize];
     NSBitmapImageRep *bm;
     NSColor *c;
     NSRect r;

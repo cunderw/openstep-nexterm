@@ -1,0 +1,8 @@
+/* A user theme (test). */
+{
+    Name = "Night";
+    Foreground = "#C0C0C0";
+    Background = "#101828";
+    Cursor = "#FFCC00";
+    Color1 = "#FF5050";
+}

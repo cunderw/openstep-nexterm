@@ -1,0 +1,11 @@
+# prefspersist1 (M4.2): save a profile and make it the default, then quit. prefspersist2 (the
+# next test in name order) starts with prefs-keep and reads it back from disk at launch.
+wait-idle 1500
+profile-new Saved
+profile-set Saved FontSize 14
+profile-set Saved Theme Paper
+profile-set Saved Colors.Foreground #102030
+profile-set Saved Scrollback 500
+profile-default Saved
+dump-profiles prefspersist1.profiles
+quit

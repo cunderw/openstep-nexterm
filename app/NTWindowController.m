@@ -11,6 +11,7 @@
 #import "NTPaneTree.h"
 #import "NTTabBar.h"
 #import "NTAlert.h"
+#import "NTProfile.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -65,16 +66,19 @@ static NSString *utf8String(const char *s)
     [box setAutoresizesSubviews:NO];
     [window setContentView:box];
     [box release];
-    pane = [[NTPane alloc] initWithFrame:[self tabArea] owner:self paneId:++lastPaneId];
+    pane = [[NTPane alloc] initWithFrame:[self tabArea] owner:self paneId:++lastPaneId
+        profile:[[NTProfileStore sharedStore] defaultProfileName]];
     if (!pane) { [self release]; return nil; }
     tree = [[NTPaneTree alloc] initWithPane:pane owner:self];
     [pane release];
     [tabs addObject:tree];
     [tree release];
     [box addSubview:[tree rootView]];
-    [window setResizeIncrements:[NTTermView cellSize]];
+    [window setResizeIncrements:[pane cellSize]];
     [window setTitle:@"NeXTerm"];
     [window setDelegate:self];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(profileDidChange:)
+        name:NTProfileDidChangeNotification object:nil];
     [window setFrameTopLeftPoint:NSMakePoint(80, screen.size.height - 60)];
     [window makeFirstResponder:[pane view]];
     return self;
@@ -83,6 +87,7 @@ static NSString *utf8String(const char *s)
 - (void)dealloc
 {
     int i;
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
     for (i = 0; i < (int)[tabs count]; i++) [[tabs objectAtIndex:i] teardown];
     [window setDelegate:nil];
     [window release];
@@ -136,7 +141,9 @@ static NSString *utf8String(const char *s)
 
 - (NSSize)contentSizeForCols:(int)c rows:(int)r
 {
-    NSSize s = [NTPane sizeForCols:c rows:r];
+    NTPane *p = [self activePane];
+    NSSize s = p ? [p sizeForCols:c rows:r]
+                 : [NTPane sizeForCols:c rows:r cell:[[[NTProfileStore sharedStore] defaultProfile] cellSize]];
     if ([self barShown]) s.height += [NTTabBar barHeight];
     return s;
 }
@@ -154,7 +161,12 @@ static NSString *utf8String(const char *s)
 
 - (NTPane *)makePaneWithFrame:(NSRect)f
 {
-    NTPane *p = [[NTPane alloc] initWithFrame:f owner:self paneId:lastPaneId + 1];
+    return [self makePaneWithFrame:f profile:[[NTProfileStore sharedStore] defaultProfileName]];
+}
+
+- (NTPane *)makePaneWithFrame:(NSRect)f profile:(NSString *)name
+{
+    NTPane *p = [[NTPane alloc] initWithFrame:f owner:self paneId:lastPaneId + 1 profile:name];
     NSString *why = nil;
 
     if (!p || ![p start:&why]) {
@@ -356,7 +368,7 @@ static int runningIn(NTPaneTree *t)
 
 - (NSSize)windowWillResize:(NSWindow *)w toSize:(NSSize)frameSize
 {
-    NSSize cell = [NTTermView cellSize], min = NSZeroSize, m;
+    NSSize cell = [[self activePane] cellSize], min = NSZeroSize, m;   /* the active pane's cell */
     NSRect f = NSMakeRect(0, 0, frameSize.width, frameSize.height);
     NSRect c = [NSWindow contentRectForFrameRect:f styleMask:STYLE];
     float sw = [NSScroller scrollerWidth], bar = [self barShown] ? [NTTabBar barHeight] : 0;
@@ -607,6 +619,20 @@ static int runningIn(NTPaneTree *t)
     [[old rootView] removeFromSuperview];
     activeTab = i;
     [self showActiveTab];
+}
+
+/* ------------------------------------------------------------ profiles */
+
+/* M4.3: apply the change to every pane whose profile it names (the plan, "How an open
+   session takes a change"). */
+- (void)profileDidChange:(NSNotification *)n
+{
+}
+
+/* M4.3: a new tab with the profile [sender title]. */
+- (void)newTabWithProfile:(id)sender
+{
+    NSBeep();
 }
 
 /* Menu items: the pane items ask the pane code (NTPaneTree.m). Next and Previous Tab stay

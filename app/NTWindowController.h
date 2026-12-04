@@ -38,12 +38,15 @@
 - (int)activeTabIndex;
 - (NTPaneTree *)treeAtIndex:(int)i;
 - (NTPane *)paneWithId:(int)n;   /* in any tab of this window; nil when none */
-/* The window content size for one pane of c x r cells: the pane, plus the bar when shown. */
+/* The window content size for one pane of c x r cells: the pane, plus the bar when shown.
+   The cells are the active pane's (the default profile's before the first pane exists). */
 - (NSSize)contentSizeForCols:(int)c rows:(int)r;
 /* Resize the window to one pane of c x r cells (the same path as a user resize). */
 - (void)setCols:(int)c rows:(int)r;
-/* A started pane with the next id and frame f, or nil when no pty is free (an alert tells
-   the user why; NTAlert). New tabs (M3.1) and splits (M3.2) call it. */
+/* A started pane with the next id, frame f and profile name (NTProfile.h), or nil when no
+   pty is free (an alert tells the user why; NTAlert). New tabs (M3.1) and splits (M3.2)
+   call it. -makePaneWithFrame: takes the default profile. */
+- (NTPane *)makePaneWithFrame:(NSRect)f profile:(NSString *)name;
 - (NTPane *)makePaneWithFrame:(NSRect)f;
 /* Close pane p now: report its shell, tear it down, drop it from its tab; an empty tab
    closes, and the last pane of the window closes the window. */
@@ -76,6 +79,12 @@
 - (void)selectTabAtIndex:(int)i;
 - (void)closeTab:(id)sender;               /* the tab close box; sender: the tab bar */
 - (void)tabBarClicked:(id)sender;          /* the tab bar's action */
+
+/* Profiles (M4.2 seams; M4.3 writes the bodies). The controller observes
+   NTProfileDidChangeNotification (NTProfile.h) while it lives. */
+- (void)profileDidChange:(NSNotification *)n;   /* M4.2: nothing */
+- (void)newTabWithProfile:(id)sender;           /* Shell > New Tab with Profile; the item title
+                                                   is the profile name. M4.2: beeps */
 @end
 
 @interface NSObject (NTWindowControllerDelegate)

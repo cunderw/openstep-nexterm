@@ -1,0 +1,7 @@
+theme "Classic" builtin
+theme "Dusk" builtin
+theme "Graphite" builtin
+theme "Paper" user
+theme "Night" user
+theme "Untitled" user
+error "Broken.plist" line 5: expected ';'

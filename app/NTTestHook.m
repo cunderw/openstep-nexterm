@@ -600,6 +600,9 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
         if (r == NT_VERB_NOTMINE) r = [self findVerb:verb rest:raw];
         if (r == NT_VERB_NOTMINE) r = [self tabsVerb:verb rest:raw];
         if (r == NT_VERB_NOTMINE) r = [self panesVerb:verb rest:raw];
+        if (r == NT_VERB_NOTMINE) r = [self prefsVerb:verb rest:raw];
+        if (r == NT_VERB_NOTMINE) r = [self applyVerb:verb rest:raw];
+        if (r == NT_VERB_NOTMINE) r = [self panelVerb:verb rest:raw];
         if (r == NT_VERB_NOTMINE) { [self fail:"unknown verb"]; return NO; }
         if (r == NT_VERB_STOP) return NO;
     }
@@ -718,12 +721,14 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
 {
     NSRect f = [[wc window] frame], s = [[NSScreen mainScreen] frame];
     NSRect c = [NSWindow contentRectForFrameRect:f styleMask:[[wc window] styleMask]];
-    char buf[320];
+    NSSize cell = [[wc view] cellSize];
+    char buf[360];
 
-    sprintf(buf, "pid %d\nwindow %d %d %d %d\nscreen %d %d\ncontent %d %d %d %d\n", getpid(),
+    sprintf(buf, "pid %d\nwindow %d %d %d %d\nscreen %d %d\ncontent %d %d %d %d\ncell %d %d\n", getpid(),
             (int)f.origin.x, (int)f.origin.y, (int)f.size.width, (int)f.size.height,
             (int)s.size.width, (int)s.size.height,
-            (int)c.origin.x, (int)c.origin.y, (int)c.size.width, (int)c.size.height);
+            (int)c.origin.x, (int)c.origin.y, (int)c.size.width, (int)c.size.height,
+            (int)cell.width, (int)cell.height);
     [self fileNamed:"hook.ready" text:buf];
     timer = [[NSTimer scheduledTimerWithTimeInterval:TICK target:self selector:@selector(tick:)
         userInfo:nil repeats:YES] retain];

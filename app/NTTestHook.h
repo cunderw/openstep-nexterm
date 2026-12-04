@@ -11,7 +11,8 @@
  * Files in NEXTERM_TEST_DIR:
  *   hook.ready   pid, window frame, screen size and content rect, when the window is up:
  *                "pid N", "window X Y W H", "screen W H", "content X Y W H" (screen
- *                coordinates, origin at the bottom left)
+ *                coordinates, origin at the bottom left), "cell W H" (the active pane's cell
+ *                in pixels, M4.2)
  *   hook.probe   the probe key, when it arrived
  *   hook.log     each verb with the time since start
  *   hook.result  "PASS" or "FAIL line N: VERB: REASON" (written last, by rename)
@@ -90,8 +91,9 @@
  *
  * Other verbs go to the category dispatchers in turn: NTTestHookView.m (scrollback view,
  * M2.4), NTTestHookInput.m (mouse, pasteboard, Services, drop, M2.5), NTTestHookFind.m
- * (Find, M2.6), NTTestHookTabs.m (tabs and windows, M3.1) and NTTestHookPanes.m (split
- * panes, M3.2). A verb that none of them takes fails as "unknown verb".
+ * (Find, M2.6), NTTestHookTabs.m (tabs and windows, M3.1), NTTestHookPanes.m (split
+ * panes, M3.2), NTTestHookPrefs.m (profiles and themes, M4.2), NTTestHookApply.m (M4.3) and
+ * NTTestHookPanel.m (M4.4). A verb that none of them takes fails as "unknown verb".
  */
 #import <AppKit/AppKit.h>
 #import "NTWindowController.h"
@@ -178,4 +180,19 @@ int NTTestUnescape(char *s);
 
 @interface NTTestHook (Panes)
 - (int)panesVerb:(const char *)verb rest:(char *)rest;
+@end
+
+/* M4.2: profiles and themes (NTTestHookPrefs.m). */
+@interface NTTestHook (Prefs)
+- (int)prefsVerb:(const char *)verb rest:(char *)rest;
+@end
+
+/* M4.3: live apply (NTTestHookApply.m). Empty in M4.2. */
+@interface NTTestHook (Apply)
+- (int)applyVerb:(const char *)verb rest:(char *)rest;
+@end
+
+/* M4.4: the Preferences panel (NTTestHookPanel.m). Empty in M4.2. */
+@interface NTTestHook (Panel)
+- (int)panelVerb:(const char *)verb rest:(char *)rest;
 @end

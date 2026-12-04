@@ -75,7 +75,7 @@ static int paneNumber(const char *s)
     char idArg[32], msg[300];
     int col, row, i;
     NTPane *p;
-    NSSize cell = [NTTermView cellSize];
+    NSSize cell;
     NSPoint pt;
     NSEvent *ev;
     double ts;
@@ -89,6 +89,7 @@ static int paneNumber(const char *s)
         [self fail:"pane-click: the cell is not in the pane"];
         return NT_VERB_STOP;
     }
+    cell = [[p view] cellSize];
     pt = NSMakePoint(col * cell.width + cell.width / 2, ([p rows] - 1 - row) * cell.height + cell.height / 2);
     pt = [[p view] convertPoint:pt toView:nil];
     /* Each event gets its own timestamp: -takeActivatingClick: compares it. */

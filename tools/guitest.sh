@@ -18,7 +18,8 @@
 #                                       of cell COL,ROW (0-based), with Shift held when "shift" is given
 #                  dragcell C1 R1 C2 R2 [shift]
 #                                       press the left button on cell C1,R1, move to C2,R2, release
-#                  (cells from the "content" line of hook.ready, 8x16 pixels, the view at the top left)
+#                  (cells from the "content" line of hook.ready, the view at the top left; the cell
+#                  size from its "cell W H" line, 8x16 pixels when that line is absent)
 #                  clickpane LAYOUT ID COL ROW [N]
 #                                       N left clicks (default 1) at the centre of cell COL,ROW of
 #                                       pane ID (P1, P2, ...): the pane's "at X,Y" from the "pane"
@@ -37,7 +38,8 @@
 # Steps: launch with nxlaunch and NEXTERM_TEST, wait for hook.ready, click the window and send a
 # probe key until the view gets it (OPENSTEP gives keys to an nxlaunch'd window only after a click),
 # run the -keys actions, wait for hook.result, take the shot, stop the app, get each dump named by a
-# "dump", "dump-view", "dump-layout" or "dump-pane" verb and diff it with test/gui/<dump name>. Every wait has a deadline, and a deadline is a FAIL.
+# "dump", "dump-view", "dump-layout", "dump-pane", "dump-profiles", "dump-themes", "dump-colors" or
+# "dump-prefs" verb and diff it with test/gui/<dump name>. Every wait has a deadline, and a deadline is a FAIL.
 # The last line is GUITEST-PASS or GUITEST-FAIL; the exit status follows it.
 #
 # The build VM needs what the user's VM has: vim, less, nano, top and ncurses (import
@@ -173,7 +175,7 @@ stop_app() {
 }
 
 # ---------------------------------------------------------------- launch
-g "if [ ! -d $T ]; then mkdir $T; fi; chmod 777 $T; rm -f $T/hook.* $T/*.dump $T/*.layout $T/*.stats $T/app.log $T/app.pid; [ -x $APP/NeXTerm ] && [ -x $NXL ] && echo HAVE-APP" > "$OUT/precheck.txt"
+g "if [ ! -d $T ]; then mkdir $T; fi; chmod 777 $T; rm -f $T/hook.* $T/*.dump $T/*.layout $T/*.stats $T/*.view $T/*.profiles $T/*.themes $T/*.colors $T/*.prefs $T/app.log $T/app.pid; [ -x $APP/NeXTerm ] && [ -x $NXL ] && echo HAVE-APP" > "$OUT/precheck.txt"
 grep -q "HAVE-APP" "$OUT/precheck.txt" || { cat "$OUT/precheck.txt"; echo "GUITEST-FAIL $TEST: app or nxlaunch missing in $VM:$GD (build first)"; exit 1; }
 g put "$CMDS" "$T/test.cmds" >/dev/null
 syslog_count() { g 'egrep -c "FREED|objc" /usr/adm/messages' | tr -dc '0-9'; }
@@ -196,6 +198,8 @@ else
   WX=$1 WY=$2 WW=$3 WH=$4 SW=$5 SH=$6
   set -- $(echo "$READY" | awk '/^content/ {print $2, $3, $4, $5}')
   KX=${1:-0} KY=${2:-0} KW=${3:-0} KH=${4:-0}
+  set -- $(echo "$READY" | awk '/^cell/ {print $2, $3}')
+  CW=${1:-8} CH=${2:-16}
   CX=$((WX + WW / 2)); CY=$((SH - (WY + WH / 2)))
   # ------------------------------------------------------------ focus probe
   PROBE=
@@ -235,12 +239,12 @@ if [ -z "$FAILWHY" ] && [ -n "$KEYS" ]; then
         [ "$KW" -gt 0 ] || { fail "keys: $act: no content line in hook.ready"; break; }
         set -- $arg; shf=0
         case " $arg " in *" shift "*) shf=1;; esac
-        px=$((KX + $1 * 8 + 4)); py=$((SH - (KY + KH) + $2 * 16 + 8))
+        px=$((KX + $1 * CW + CW / 2)); py=$((SH - (KY + KH) + $2 * CH + CH / 2))
         if [ "$act" = clickcell ]; then
           n=1; case "${3:-}" in [0-9]*) n=$3;; esac
           qmp "$SW" "$SH" "$px" "$py" cells "$n" "$shf" >/dev/null
         else
-          qmp "$SW" "$SH" "$px" "$py" cells drag $((KX + $3 * 8 + 4)) $((SH - (KY + KH) + $4 * 16 + 8)) "$shf" >/dev/null
+          qmp "$SW" "$SH" "$px" "$py" cells drag $((KX + $3 * CW + CW / 2)) $((SH - (KY + KH) + $4 * CH + CH / 2)) "$shf" >/dev/null
         fi;;
       clickpane)
         [ "$KW" -gt 0 ] || { fail "keys: clickpane: no content line in hook.ready"; break; }
@@ -248,7 +252,7 @@ if [ -z "$FAILWHY" ] && [ -n "$KEYS" ]; then
         # "pane P2 tab 0 36x24 at 346,0 size 312x384 ...": X and Y of the pane's top-left
         set -- $(g "cat $T/$lf 2>/dev/null" | awk -v id="$pid" '$1 == "pane" && $2 == id {split($7, a, ","); print a[1], a[2]}')
         [ $# -eq 2 ] || { fail "keys: clickpane: no pane $pid in $T/$lf"; break; }
-        px=$((KX + $1 + col * 8 + 4)); py=$((SH - (KY + KH) + $2 + row * 16 + 8))
+        px=$((KX + $1 + col * CW + CW / 2)); py=$((SH - (KY + KH) + $2 + row * CH + CH / 2))
         qmp "$SW" "$SH" "$px" "$py" cells "$n" 0 >/dev/null
         say "keys: clickpane $pid at screen $px,$py";;
       pause) wait1 "$arg";;
@@ -307,7 +311,8 @@ fi
 # ---------------------------------------------------------------- dumps
 CHECKED=0; UNCHECKED=0
 if [ -z "$FAILWHY" ]; then
-  for d in $(awk '$1 == "dump" || $1 == "dump-view" || $1 == "dump-layout" || $1 == "stats" {print $2}
+  for d in $(awk '$1 == "dump" || $1 == "dump-view" || $1 == "dump-layout" || $1 == "stats" ||
+                 $1 == "dump-profiles" || $1 == "dump-themes" || $1 == "dump-colors" || $1 == "dump-prefs" {print $2}
                  $1 == "dump-pane" {print $3}' "$CMDS"); do
     b=$(basename "$d")
     g get "$T/$d" "$OUT/$b" >/dev/null 2>&1

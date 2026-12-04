@@ -89,7 +89,7 @@ static void escaped(NSString *str, char *res, int size)
     char *kind = strtok(rest, " "), *b = strtok(0, " "), *c = strtok(0, " "), *r = strtok(0, " "), *w;
     int button, col, row, clicks = 1, type, down = 0, up = 0, drag = 0;
     unsigned int flags = 0;
-    NSSize cell = [NTTermView cellSize];
+    NSSize cell = [v cellSize];
     NSPoint p;
     NSEvent *ev;
 

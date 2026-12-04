@@ -6,16 +6,40 @@
 #import "NTTestHook.h"
 #import "NTFindPanel.h"
 #import "NTAlert.h"
+#import "NTProfile.h"
+#import "NTPrefsPanel.h"
+#include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 
 #define START_COLS 80
 #define START_ROWS 24
 #define CASCADE 24.0   /* a new window: this much right of and below the key window */
 
+/* YES when the first verb (the first line that is not blank or a # comment) of the test
+   command file is prefs-keep (NTTestHookPrefs.m). */
+static BOOL firstVerbIsPrefsKeep(const char *file)
+{
+    FILE *f = fopen(file, "r");
+    char buf[512], *p;
+    BOOL keep = NO;
+
+    if (!f) return NO;
+    while (fgets(buf, sizeof(buf), f)) {
+        for (p = buf; *p == ' ' || *p == '\t'; p++) ;
+        if (*p == '#' || *p == '\n' || *p == '\r' || !*p) continue;
+        keep = strncmp(p, "prefs-keep", 10) == 0 && (p[10] == 0 || p[10] == ' ' || p[10] == '\n' || p[10] == '\r');
+        break;
+    }
+    fclose(f);
+    return keep;
+}
+
 @implementation NTAppDelegate
 
 /*
- * Main menu: Shell, Edit (with the OPENSTEP Find submenu), Windows, Services, Hide, Quit.
+ * Main menu: Info (Preferences..., M4.2), Shell (with New Tab with Profile, M4.2), Edit (with
+ * the OPENSTEP Find submenu), Windows, Services, Hide, Quit.
  * The Shell and Windows actions have no target: they go along the responder chain (the
  * term view, the pane, the window, the window controller, NSApp, this delegate).
  * A Shift key equivalent is the shifted character (test/KEYS.txt, "M3 keys and ptys").
@@ -25,7 +49,10 @@
 - (void)buildMenu
 {
     NSMenu *main = [[NSMenu alloc] initWithTitle:@"NeXTerm"];
+    NSMenu *info = [[NSMenu alloc] initWithTitle:@"Info"];
     NSMenu *shell = [[NSMenu alloc] initWithTitle:@"Shell"];
+    NSMenu *withProfile = [[NSMenu alloc] initWithTitle:@"New Tab with Profile"];
+    NSArray *names = [[NTProfileStore sharedStore] profileNames];
     NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
     NSMenu *find = [[NSMenu alloc] initWithTitle:@"Find"];
     NSMenu *windows = [[NSMenu alloc] initWithTitle:@"Windows"];
@@ -34,8 +61,23 @@
     NSArray *types = [NSArray arrayWithObject:NSStringPboardType];
     id item;
 
+    /* Command-, is free (test/KEYS.txt: alt-comma arrives as Command 002C). */
+    item = [info addItemWithTitle:@"Preferences..." action:@selector(orderFrontPreferences:) keyEquivalent:@","];
+    [item setTarget:self];
+    item = [main addItemWithTitle:@"Info" action:0 keyEquivalent:@""];
+    [main setSubmenu:info forItem:item];
+
     [shell addItemWithTitle:@"New Window" action:@selector(newWindow:) keyEquivalent:@"n"];
     [shell addItemWithTitle:@"New Tab" action:@selector(newTab:) keyEquivalent:@"t"];
+    /* One item for each profile, at launch (M4.3 rebuilds it on a change). The action goes
+       to the key window's controller; the item title is the profile name. */
+    {
+        int i;
+        for (i = 0; i < (int)[names count]; i++)
+            [withProfile addItemWithTitle:[names objectAtIndex:i] action:@selector(newTabWithProfile:) keyEquivalent:@""];
+    }
+    item = [shell addItemWithTitle:@"New Tab with Profile" action:0 keyEquivalent:@""];
+    [shell setSubmenu:withProfile forItem:item];
     [shell addItemWithTitle:@"Split Side by Side" action:@selector(splitVertically:) keyEquivalent:@"k"];
     [shell addItemWithTitle:@"Split Top and Bottom" action:@selector(splitHorizontally:) keyEquivalent:@"K"];
     [shell addItemWithTitle:@"Close" action:@selector(closeActive:) keyEquivalent:@"w"];
@@ -100,6 +142,9 @@
         [keeper performSelector:@selector(_useUserKeyEquivalent)];
         [keeper setKeyEquivalent:@""];
     }
+    /* Test mode: a profile left by one test must not shape the next test's first window. */
+    if (test && test[0] && !firstVerbIsPrefsKeep(test)) [NTProfileStore clearDomain];
+    [NTProfileStore sharedStore];   /* loads the profiles and the themes */
     [self buildMenu];
     wc = [[NTWindowController alloc] initWithCols:START_COLS rows:START_ROWS delegate:self];
     if (!wc || ![wc start]) {
@@ -118,6 +163,12 @@
 }
 
 - (NSArray *)controllers { return controllers; }
+
+/* Info > Preferences... (Command-,). */
+- (void)orderFrontPreferences:(id)sender
+{
+    [[NTPrefsPanel sharedPanel] show];
+}
 
 /* The window to cascade a new window from: the key window when it is one of ours, else the
    main window, else the newest window. nil with no window. */
