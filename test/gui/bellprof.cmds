@@ -1,0 +1,22 @@
+# bellprof (M4.3): a bell under Bell beep, flash and none. beep calls NSBeep(); flash fills the
+# view with the text colour and draws it again 100 ms later; none does nothing.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send printf '\\a'; echo b1-""done\r
+wait-text b1-done 10
+wait-idle 500
+expect-bells 1 0
+profile-set Default Bell flash
+send printf '\\a'; echo b2-""done\r
+wait-text b2-done 10
+wait-idle 500
+expect-bells 1 1
+expect-blank 10 0 79
+profile-set Default Bell none
+send printf '\\a'; echo b3-""done\r
+wait-text b3-done 10
+wait-idle 500
+expect-bells 1 1
+dump-colors bellprof.colors
+quit

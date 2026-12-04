@@ -219,7 +219,7 @@ static int runningIn(NTPaneTree *t)
     NTPaneTree *t = [self treeOfPane:p];
 
     if ((ev & NT_EV_TITLE) && p == [self activePane]) [self updateTitle];
-    if (ev & NT_EV_BELL) NSBeep();
+    if (ev & NT_EV_BELL) { beeps++; NSBeep(); }
     /* The tab mark: output or a bell in a tab that is not the active tab (no output mark in
        the quiet time after a resize of hidden panes). */
     if (t && t != [self activeTree] && ![t activity] && ((ev & NT_EV_BELL) || NTNow() >= quietUntil)) {
@@ -628,6 +628,10 @@ static int runningIn(NTPaneTree *t)
 - (void)profileDidChange:(NSNotification *)n
 {
 }
+
+- (NSString *)bellModeOfPane:(NTPane *)p { return [[p profile] bell]; }
+- (int)beepCount { return beeps; }
+- (int)flashCount { return flashes; }
 
 /* M4.3: a new tab with the profile [sender title]. */
 - (void)newTabWithProfile:(id)sender

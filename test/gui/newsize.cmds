@@ -1,0 +1,14 @@
+# newsize (M4.3): Default Columns 100, Rows 30. The open window keeps 80x24; a new window is
+# 100x30 (818x480).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+profile-set Default Columns 100
+profile-set Default Rows 30
+newwindow
+wait-idle 1500
+send echo n-$(stty size)\r
+wait-text n-30 100 10
+wait-idle 500
+dump-layout newsize.layout
+quit

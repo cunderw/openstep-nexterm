@@ -1,0 +1,29 @@
+pane P2 profile "Gone"
+font Courier 13 cell 8x16 baseline 4
+fg #000000
+bg #FFFFFF
+cursor #000000
+cursortext none
+selection #B4C8E6
+selectiontext none
+color 0 #000000
+color 1 #B21818
+color 2 #127A12
+color 3 #8A6200
+color 4 #1A3FB8
+color 5 #8E1F8E
+color 6 #0E6E7A
+color 7 #5E5E5E
+color 8 #4A4A4A
+color 9 #D21F1F
+color 10 #168516
+color 11 #946A00
+color 12 #2E5BE0
+color 13 #B02AB0
+color 14 #0C7884
+color 15 #727272
+color 208 #FF8700
+cursor block blink no
+bell beep
+scrollback 10000
+altmeta yes

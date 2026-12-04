@@ -1,0 +1,29 @@
+pane P1 profile "Default"
+font Courier 13 cell 8x16 baseline 4
+fg #C5C8CE
+bg #262A33
+cursor #C5C8CE
+cursortext none
+selection #424B5F
+selectiontext none
+color 0 #5C6270
+color 1 #D08080
+color 2 #93B87A
+color 3 #D4B870
+color 4 #7FA4D6
+color 5 #B890C8
+color 6 #76B8BA
+color 7 #C5C8CE
+color 8 #8C92A0
+color 9 #E09A9A
+color 10 #A9CC90
+color 11 #E2CC88
+color 12 #99B9E4
+color 13 #CCA8DA
+color 14 #90CCCE
+color 15 #E6E8EC
+color 208 #FF8700
+cursor block blink no
+bell beep
+scrollback 10000
+altmeta yes

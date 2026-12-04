@@ -33,7 +33,9 @@
  *                        fg, bg, cursor (nt_rgb), cursortext, selection, selectiontext (the
  *                        view; "none", or "inverse" for the selection), 'color N #RRGGBB' for
  *                        0-15 and 208, 'cursor SHAPE blink yes|no' (the core),
- *                        'bell MODE' and 'scrollback N' (the profile), 'altmeta yes|no' (the view)
+ *                        'bell MODE' (the window's mode for this pane's bell), 'scrollback N'
+ *                        (the core: nt_history_limit), 'altmeta yes|no' (the view). Every value is
+ *                        the one the pane uses, not the profile's stored value (M4.3).
  */
 #import "NTTestHook.h"
 #import "NTPane.h"
@@ -161,7 +163,6 @@ static void hex(NSMutableData *d, const char *label, unsigned int rgb)
     NSMutableData *d = [NSMutableData data];
     NTPane *p;
     NTTermView *v;
-    NTProfile *prof;
     nt_term *t;
     int i, shape;
 
@@ -177,7 +178,6 @@ static void hex(NSMutableData *d, const char *label, unsigned int rgb)
     if (!p) { [self fail:"dump-colors: no pane"]; return NT_VERB_STOP; }
     v = [p view];
     t = [[p session] term];
-    prof = [p profile];
     NTLayoutPrintf(d, "pane P%d profile ", [p paneId]);
     NTLayoutQuoted(d, [[p profileName] cString]);
     NTLayoutPrintf(d, "\nfont %s %d cell %dx%d baseline %d\n", [[v fontFamily] cString], (int)[v fontSize],
@@ -194,8 +194,9 @@ static void hex(NSMutableData *d, const char *label, unsigned int rgb)
     shape = nt_cursor_shape(t);
     NTLayoutPrintf(d, "cursor %s blink %s\n", shape >= 0 && shape <= 2 ? shapes[shape] : "?",
         nt_cursor_blink(t) ? "yes" : "no");
-    NTLayoutPrintf(d, "bell %s\nscrollback %d\naltmeta %s\n", [[prof bell] cString], [prof scrollback],
-        [v altIsMeta] ? "yes" : "no");
+    /* The applied values: the bell mode the window uses at a bell, the core's scrollback length. */
+    NTLayoutPrintf(d, "bell %s\nscrollback %d\naltmeta %s\n", [[wc bellModeOfPane:p] cString],
+        nt_history_limit(t), [v altIsMeta] ? "yes" : "no");
     return [self writeTo:file data:d];
 }
 

@@ -169,6 +169,11 @@ int nt_set_history(nt_term *t, int lines)
     return 0;
 }
 
+int nt_history_limit(nt_term *t)
+{
+    return t->hist_want;
+}
+
 int nt_history_count(nt_term *t)
 {
     return t->hist_count;

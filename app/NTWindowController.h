@@ -25,6 +25,7 @@
     BOOL closing;
     BOOL confirmed;              /* a confirm said yes: windowShouldClose: does not ask again */
     double quietUntil;           /* NTNow time: until then output in a hidden tab sets no mark */
+    int beeps, flashes;          /* bells of this window's panes: NSBeep() calls and visual bells (M4.3) */
 }
 - (id)initWithCols:(int)c rows:(int)r delegate:(id)d;
 /* Starts the shell and shows the window. NO when no pty is free (an alert told the user). */
@@ -85,6 +86,11 @@
 - (void)profileDidChange:(NSNotification *)n;   /* M4.2: nothing */
 - (void)newTabWithProfile:(id)sender;           /* Shell > New Tab with Profile; the item title
                                                    is the profile name. M4.2: beeps */
+/* The bell mode of pane p: its profile's Bell (beep, flash or none), read at each bell. */
+- (NSString *)bellModeOfPane:(NTPane *)p;
+/* The bells that this window gave so far (the test hook's expect-bells). */
+- (int)beepCount;
+- (int)flashCount;
 @end
 
 @interface NSObject (NTWindowControllerDelegate)

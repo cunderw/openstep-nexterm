@@ -280,6 +280,8 @@ void nt_set_cursor_default(nt_term *t, int shape, int blink);
 
 /* Lines kept above the main screen. Default 10,000. 0 turns it off. */
 int nt_set_history(nt_term *t, int lines);
+/* The length that nt_set_history set last (10,000 after nt_new). */
+int nt_history_limit(nt_term *t);
 int nt_history_count(nt_term *t);
 /*
  * Line i of the scrollback: 0 is the oldest, nt_history_count()-1 the newest

@@ -92,7 +92,9 @@ static void eviction(void)
     nt_term *t = nt_new(4, 2);
     unsigned long before;
 
+    CHECK("limit default 10000", nt_history_limit(t) == 10000);
     nt_set_history(t, 3);
+    CHECK("limit set 3", nt_history_limit(t) == 3);
     before = nt_history_pushed(t);
     feed(t, "1\r\n2\r\n3\r\n4\r\n5\r\n6");
     CHECK("evict 3 count", nt_history_count(t) == 3);
@@ -142,6 +144,7 @@ static void growth(void)
     line_is("set history oldest", t, -2500, "8000");
     feed_numbers(t, 10500, 10501);
     line_is("set history evicts at the new length", t, -2500, "8001");
+    CHECK("limit set 2500", nt_history_limit(t) == 2500);
     nt_set_history(t, 5000);
     feed_numbers(t, 10501, 11501);
     CHECK("set history grows again", nt_history_count(t) == 3500);

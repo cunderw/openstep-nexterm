@@ -1,0 +1,61 @@
+# fontsize (M4.3): a font change of Default. One pane in the active tab: the window keeps
+# 80x24 and takes the new cell (Courier 10, 6x14: content 498x336), then Courier 13 gives the
+# start layout again. No line goes into the scrollback on the way (no transient resize).
+# With a split (P1 338 px, P2 312 px wide, 384 px high): the window keeps its size and each
+# pane floors to the new cell (P1 53x27, P2 49x27). Then tab 1 (profile Other, Courier 13)
+# shows while Default goes back to Courier 13: the hidden tab's panes floor to 40x24 and
+# 36x24, and stty size agrees in each pane after the switch.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+profile-new Other
+send echo a-$(stty size)\r
+wait-text a-24 80 10
+wait-idle 500
+dump-layout fontsize-0.layout
+profile-set Default FontSize 10
+wait-idle 1500
+send clear; echo b-$(stty size)\r
+wait-text b-24 80 10
+wait-idle 500
+dump-layout fontsize-10.layout
+dump-colors fontsize-10.colors
+profile-set Default FontSize 13
+wait-idle 1500
+send clear; echo c-$(stty size)\r
+wait-text c-24 80 10
+wait-idle 500
+dump-layout fontsize-13.layout
+expect-history 0 10000
+split v
+wait-idle 1000
+send PS1='$ '; clear\r
+wait-idle 1000
+profile-set Default FontSize 10
+wait-idle 1500
+dump-layout fontsize-split.layout
+send clear; echo d-$(stty size)\r
+wait-text d-27 49 10
+wait-idle 500
+prev-pane
+send clear; echo e-$(stty size)\r
+wait-text e-27 53 10
+wait-idle 500
+newtab-profile Other
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+profile-set Default FontSize 13
+wait-idle 1500
+dump-layout fontsize-hidden.layout
+tab-click 0
+wait-idle 1000
+send clear; echo f-$(stty size)\r
+wait-text f-24 40 10
+wait-idle 500
+next-pane
+send clear; echo g-$(stty size)\r
+wait-text g-24 36 10
+wait-idle 500
+dump-layout fontsize-end.layout
+quit

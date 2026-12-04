@@ -1,0 +1,18 @@
+# splitprof (M4.3): a tab with profile Big (Courier 18, 11x21) is 58x18 cells in 658x384. A
+# split takes the default profile (owner question 4: no): P3 is Default (8x16) and P2 keeps
+# Big. Each pane floors to its own cells: P2 29x18 in 337 px, P3 36x24 in 313 px.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+profile-new Big
+profile-set Big FontSize 18
+newtab-profile Big
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+split v
+wait-idle 1500
+dump-colors splitprof-p2.colors P2
+dump-colors splitprof-p3.colors P3
+dump-layout splitprof.layout
+quit

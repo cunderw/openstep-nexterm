@@ -1,0 +1,9 @@
+windows 1 current 0
+window 0 key tabs 2 active 1 bar yes content 658x404 title "NeXTerm"
+tab 0 panes 2 active P1 mark no label "bash"
+tree 0 V(P1,P2)
+pane P1 tab 0 40x24 at 0,20 size 338x384 active
+pane P2 tab 0 36x24 at 346,20 size 312x384
+tab 1 panes 1 active P3 mark no label "bash"
+tree 1 P3
+pane P3 tab 1 80x24 at 0,20 size 658x384 active focus

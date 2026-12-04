@@ -1,0 +1,19 @@
+# scrollprof (M4.3): Scrollback 100 on the open session: 300 lines leave 100 in the scrollback.
+# Scrollback 50 on the open session drops the oldest 50. A new tab takes 50 at its start.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+profile-set Default Scrollback 100
+send for i in {1..300}; do echo line $i; done; echo fill-""done\r
+wait-text fill-done 60
+wait-idle 500
+expect-history 100 100
+dump-colors scrollprof-100.colors
+profile-set Default Scrollback 50
+expect-history 50 50
+dump-colors scrollprof-50.colors
+newtab
+wait-idle 1500
+dump-colors scrollprof-new.colors
+expect-history 0 50
+quit
