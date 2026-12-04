@@ -363,9 +363,10 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
     if (!wc && strcmp(verb, "pause") != 0 && strcmp(verb, "wait-gone") != 0 &&
         strcmp(verb, "expect-closed") != 0 && strcmp(verb, "expect-reaped") != 0 &&
         strcmp(verb, "wait-count") != 0 && strcmp(verb, "dump-layout") != 0 &&
-        strcmp(verb, "allow-exit") != 0 && strcmp(verb, "quit") != 0) {
+        strcmp(verb, "allow-exit") != 0 && strcmp(verb, "newwindow") != 0 &&
+        strcmp(verb, "window") != 0 && strcmp(verb, "quit") != 0) {
         [self fail:"the window is closed: only pause, wait-gone, expect-closed, expect-reaped, "
-            "wait-count, dump-layout, allow-exit and quit are allowed"];
+            "wait-count, dump-layout, allow-exit, newwindow, window and quit are allowed"];
         return NO;
     }
     if (strcmp(verb, "expect-pending") == 0) {

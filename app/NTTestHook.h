@@ -26,8 +26,7 @@
  *   expect-pending   fail unless the session holds bytes that the pty input queue did not take
  *   close            close the window as the close box does. The app then stays up (test mode
  *                    only) and the hook lets go of the window controller, so it can be freed.
- *                    After close, only pause, wait-gone, expect-closed, expect-reaped and quit
- *                    are allowed.
+ *                    After close, only the no-window verbs below are allowed.
  *   wait-gone SECS   wait until the shell of EVERY pane closed so far is gone (kill 0 gives ESRCH)
  *   expect-closed    fail unless the master fd of every pane closed so far is closed. (A fd
  *                    number that a later pane reuses reads as open: check before new panes.)
@@ -55,7 +54,8 @@
  *                        as test/KEYS.txt measured; give the shifted character, K or {, with
  *                        shift) to [[NSApp mainMenu] performKeyEquivalent:]. Fails unless YES.
  * With no window (after close, or after the last window closed under allow-exit) only pause,
- * wait-gone, expect-closed, expect-reaped, wait-count, dump-layout, allow-exit and quit run.
+ * wait-gone, expect-closed, expect-reaped, wait-count, dump-layout, allow-exit, newwindow,
+ * window and quit run (newwindow and window: NTTestHookTabs.m, M3.1).
  * quit, hook.quit and a failure terminate the app without the quit confirm (-skipsQuitConfirm).
  *
  * Layout dump (one line each; the units fill in more lines, the format stays):
