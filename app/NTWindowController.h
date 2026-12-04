@@ -81,11 +81,26 @@
 - (void)closeTab:(id)sender;               /* the tab close box; sender: the tab bar */
 - (void)tabBarClicked:(id)sender;          /* the tab bar's action */
 
-/* Profiles (M4.2 seams; M4.3 writes the bodies). The controller observes
-   NTProfileDidChangeNotification (NTProfile.h) while it lives. */
-- (void)profileDidChange:(NSNotification *)n;   /* M4.2: nothing */
+/*
+ * Profiles (M4.3). The controller observes NTProfileDidChangeNotification (NTProfile.h) while
+ * it lives, and applies a change to every pane of every tab whose profile it names
+ * (-[NTPane applyProfileKeys:]): "set" applies its Keys; "rename" renames the panes; "delete"
+ * moves the panes of a deleted profile to the default profile and applies every key; "reset"
+ * and "reload" do that for panes whose profile is gone and apply every key to every pane.
+ * A cell change: a one-pane active tab keeps cols x rows and the window resizes (keeping its
+ * top-left corner, clamped to the screen, where it floors to fewer cells); a pane in a split or
+ * in a hidden tab keeps its pixels and floors to its new cell. Only panes whose cols or rows
+ * change get SIGWINCH. The resize increments follow the active pane's cell.
+ */
+- (void)profileDidChange:(NSNotification *)n;
 - (void)newTabWithProfile:(id)sender;           /* Shell > New Tab with Profile; the item title
-                                                   is the profile name. M4.2: beeps */
+                                                   is the profile name */
+/* A new tab whose pane takes profile name (New Tab: the default profile). NO when no tab was
+   made (no free pty: an alert told the user). */
+- (BOOL)newTabWithProfileNamed:(NSString *)name;
+/* Resize the window to one pane of c x r cells of the active pane: the top-left corner stays,
+   and the window stays on the screen (fewer cells when it does not fit). */
+- (void)fitCols:(int)c rows:(int)r;
 /* The bell mode of pane p: its profile's Bell (beep, flash or none), read at each bell. */
 - (NSString *)bellModeOfPane:(NTPane *)p;
 /* The bells that this window gave so far (the test hook's expect-bells). */

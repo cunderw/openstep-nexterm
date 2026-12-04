@@ -8,7 +8,7 @@ wait-idle 1000
 profile-set Default Theme Paper
 split h
 wait-idle 1000
-send clear; for i in {0..15}; do printf '\\e[38;5;%dm%3d ' $i $i; done; printf '\\e[0m\\n'; for i in {0..15}; do printf '\\e[48;5;%dm    ' $i; done; printf '\\e[0m\\n\\e[1mbold\\e[0m \\e[4munderline\\e[0m \\e[7minverse\\e[0m \\e[2mfaint\\e[0m \\e[38;5;208m208\\e[0m\\n'; echo pal-""done\r
+send PS1='$ '; clear; for i in {0..15}; do printf '\\e[38;5;%dm%3d ' $i $i; done; printf '\\e[0m\\n'; for i in {0..15}; do printf '\\e[48;5;%dm    ' $i; done; printf '\\e[0m\\n\\e[1mbold\\e[0m \\e[4munderline\\e[0m \\e[7minverse\\e[0m \\e[2mfaint\\e[0m \\e[38;5;208m208\\e[0m\\n'; echo pal-""done\r
 wait-text pal-done 10
 wait-idle 500
 prev-pane

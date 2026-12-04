@@ -24,6 +24,7 @@
 #define BASELINE 4.0
 #define FONT_SIZE 13.0
 #define FRAME_DELAY 0.025
+#define FLASH_SECS 0.1
 #define SYNC_HOLD 0.150
 #define MAXCOLS 1024
 
@@ -58,6 +59,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (unsigned int)selectionTextRGB { return selTextRGB; }
 - (unsigned int)cursorTextRGB { return curTextRGB; }
 - (BOOL)altIsMeta { return altIsMeta; }
+- (void)setAltIsMeta:(BOOL)a { altIsMeta = a; }
 
 - (void)setFontFamily:(NSString *)family size:(float)size cell:(NSSize)cell baseline:(float)b
 {
@@ -66,14 +68,24 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     float d;
     int i;
 
+    BOOL fake[4];
+
     for (i = 0; i < 4; i++) {
         f[i] = [[NSFont fontWithName:[family stringByAppendingString:suffix[i]] size:size] retain];
-        if (!f[i] && i > 0) f[i] = [f[0] retain];
+        fake[i] = NO;
+        if (!f[i] && i > 0) {
+            f[i] = [f[0] retain];
+            fake[i] = (i & 1) != 0;   /* bold or bold oblique: the second pass */
+        }
     }
-    if (!f[0]) return;   /* no such font: keep the old one */
+    if (!f[0]) {   /* no such font: keep the old one */
+        for (i = 1; i < 4; i++) [f[i] release];
+        return;
+    }
     for (i = 0; i < 4; i++) {
         [fonts[i] release];
         fonts[i] = f[i];
+        fakeBold[i] = fake[i];
     }
     family = [family copy];   /* copy first: family may be fontFamily itself */
     [fontFamily release];
@@ -125,6 +137,8 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (void)dealloc
 {
     int i;
+    [flashTimer invalidate];
+    [flashTimer release];
     [blinkTimer invalidate];
     [blinkTimer release];
     [frameTimer invalidate];
@@ -146,6 +160,9 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [frameTimer invalidate];
     [frameTimer release];
     frameTimer = nil;
+    [flashTimer invalidate];
+    [flashTimer release];
+    flashTimer = nil;
     probeTarget = nil;
     [self forgetAnchor];   /* the static anchor pointer must not outlive this view */
     session = nil;
@@ -406,6 +423,10 @@ static unsigned int half(unsigned int fg, unsigned int bg)
         color(fgv[s]);
         PSmoveto(s * cw, py + base);
         PSxshow(str, adv, n);
+        if (fakeBold[fnt[s]]) {   /* no bold face: the regular face again, 1 px to the right */
+            PSmoveto(s * cw + 1, py + base);
+            PSxshow(str, adv, n);
+        }
         x = last + 1;
     }
 
@@ -538,6 +559,51 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [self drawRow:cy];
     [self unlockFocus];
     [[self window] flushWindow];
+}
+
+- (void)cursorDefaultChanged
+{
+    blinkOff = NO;
+    [self redrawCursorRow];   /* a blink-only change marks no row dirty */
+}
+
+- (void)historyChanged
+{
+    if (!session) return;
+    [self followPushes];
+    [self clampScroll];
+    [self updateScroller];
+    nt_mark_all_dirty([session term]);
+    [self drawFrameNow];
+}
+
+- (void)flashEnd:(NSTimer *)tm
+{
+    [flashTimer release];
+    flashTimer = nil;
+    if (!session) return;
+    nt_mark_all_dirty([session term]);
+    [self drawFrameNow];
+}
+
+- (void)flash
+{
+    nt_term *t = [session term];
+    NSRect b = [self bounds];
+
+    if (!session || ![self window] || ![[self window] isVisible]) return;
+    if (frameTimer) [self drawFrameNow];   /* pending output first */
+    [self lockFocus];
+    curColor = 0xFFFFFFFF;
+    color(nt_rgb(t, NT_COLOR_DEFAULT, !nt_mode(t, NT_MODE_REVERSE)));
+    PSrectfill(0, 0, b.size.width, b.size.height);
+    curColor = 0xFFFFFFFF;
+    [self unlockFocus];
+    [[self window] flushWindow];
+    [flashTimer invalidate];
+    [flashTimer release];
+    flashTimer = [[NSTimer scheduledTimerWithTimeInterval:FLASH_SECS target:self
+        selector:@selector(flashEnd:) userInfo:nil repeats:NO] retain];
 }
 
 - (void)blinkTick:(NSTimer *)tm

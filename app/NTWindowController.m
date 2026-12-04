@@ -219,7 +219,16 @@ static int runningIn(NTPaneTree *t)
     NTPaneTree *t = [self treeOfPane:p];
 
     if ((ev & NT_EV_TITLE) && p == [self activePane]) [self updateTitle];
-    if (ev & NT_EV_BELL) { beeps++; NSBeep(); }
+    if (ev & NT_EV_BELL) {   /* the bell mode of the pane's profile, read at each bell */
+        NSString *mode = [self bellModeOfPane:p];
+        if ([mode isEqualToString:@"flash"]) {
+            flashes++;
+            [[p view] flash];
+        } else if (![mode isEqualToString:@"none"]) {
+            beeps++;
+            NSBeep();
+        }
+    }
     /* The tab mark: output or a bell in a tab that is not the active tab (no output mark in
        the quiet time after a resize of hidden panes). */
     if (t && t != [self activeTree] && ![t activity] && ((ev & NT_EV_BELL) || NTNow() >= quietUntil)) {
@@ -252,7 +261,10 @@ static int runningIn(NTPaneTree *t)
     NTPaneTree *t = [self treeOfPane:p];
     if (!t) return;
     [t setActivePane:p];
-    if (t == [self activeTree]) [self updateTitle];
+    if (t == [self activeTree]) {
+        [self updateTitle];
+        [window setResizeIncrements:[p cellSize]];   /* the active pane's cell */
+    }
     [self redrawBar];
 }
 
@@ -276,6 +288,7 @@ static int runningIn(NTPaneTree *t)
     [[window contentView] addSubview:[t rootView]];
     [t setActivity:NO];
     [window makeFirstResponder:[[t activePane] view]];
+    [window setResizeIncrements:[[t activePane] cellSize]];
     [self updateTitle];
     [window display];   /* every view, the bar too: the root view's cells draw in full */
 }
@@ -544,21 +557,28 @@ static int runningIn(NTPaneTree *t)
     [self dropTabAtIndex:i];
 }
 
-/* A new tab with one pane that fills the tab area, after the last tab; it becomes the active tab. */
-- (void)newTab:(id)sender
+/* A new tab with one pane that fills the tab area, after the last tab; it becomes the active
+   tab. The pane takes profile name and floors to its cells in the tab area. */
+- (BOOL)newTabWithProfileNamed:(NSString *)name
 {
     NTPane *p;
     NTPaneTree *t;
 
-    if (closing) return;
+    if (closing) return NO;
     /* With one tab the tab area grows by the bar later; its size stays. */
-    p = [self makePaneWithFrame:NSMakeRect(0, 0, [self tabArea].size.width, [self tabArea].size.height)];
-    if (!p) return;
+    p = [self makePaneWithFrame:NSMakeRect(0, 0, [self tabArea].size.width, [self tabArea].size.height) profile:name];
+    if (!p) return NO;
     t = [[NTPaneTree alloc] initWithPane:p owner:self];
     [tabs addObject:t];
     [t release];
     [self syncBar];
     [self selectTabAtIndex:[tabs count] - 1];
+    return YES;
+}
+
+- (void)newTab:(id)sender
+{
+    [self newTabWithProfileNamed:[[NTProfileStore sharedStore] defaultProfileName]];
 }
 
 - (void)selectNextTab:(id)sender
@@ -623,20 +643,99 @@ static int runningIn(NTPaneTree *t)
 
 /* ------------------------------------------------------------ profiles */
 
-/* M4.3: apply the change to every pane whose profile it names (the plan, "How an open
-   session takes a change"). */
+- (void)fitCols:(int)c rows:(int)r
+{
+    NSRect f = [window frame], sc = [[NSScreen mainScreen] frame], nf;
+    NSSize cs;
+    float top = NSMaxY(f);
+
+    for (;;) {
+        cs = [self contentSizeForCols:c rows:r];
+        nf = [NSWindow frameRectForContentRect:NSMakeRect(0, 0, cs.width, cs.height) styleMask:STYLE];
+        if (nf.size.width > sc.size.width && c > NT_MIN_COLS) c--;
+        else if (nf.size.height > sc.size.height && r > NT_MIN_ROWS) r--;
+        else break;
+    }
+    nf.origin.x = f.origin.x;
+    nf.origin.y = top - nf.size.height;
+    if (NSMaxX(nf) > sc.size.width) nf.origin.x = sc.size.width - nf.size.width;
+    if (nf.origin.x < 0) nf.origin.x = 0;
+    if (nf.origin.y < 0) nf.origin.y = 0;
+    [window setFrame:nf display:NO];
+    [self windowDidResize:nil];
+}
+
+/* The plan, "How an open session takes a change". Every affected pane takes its new values
+   (and its new cell) first; then one layout pass, so no pane resizes twice. */
 - (void)profileDidChange:(NSNotification *)n
 {
+    NSDictionary *info = [n userInfo];
+    NSString *change = [info objectForKey:@"Change"], *name = [info objectForKey:@"Name"];
+    NTProfileStore *st = [NTProfileStore sharedStore];
+    NSArray *keys = nil;
+    NSMutableArray *changed = [NSMutableArray array];   /* panes whose cell changed */
+    NTPaneTree *at = [self activeTree];
+    NTPane *one = nil;
+    int i, j, oc = 0, orow = 0;
+    BOOL all = NO;
+
+    if (closing || !at) return;
+    if ([change isEqualToString:@"rename"]) {
+        NSString *old = [info objectForKey:@"OldName"];
+        for (i = 0; i < (int)[tabs count]; i++)
+            for (j = 0; j < [[tabs objectAtIndex:i] paneCount]; j++) {
+                NTPane *p = [[tabs objectAtIndex:i] paneAtIndex:j];
+                if ([[p profileName] isEqualToString:old]) [p setProfileName:name];
+            }
+        return;
+    }
+    if ([change isEqualToString:@"set"]) keys = [info objectForKey:@"Keys"];
+    else if ([change isEqualToString:@"reset"] || [change isEqualToString:@"reload"]) all = YES;
+    else if (![change isEqualToString:@"delete"]) return;   /* new, default: no open pane changes */
+    for (i = 0; i < (int)[tabs count]; i++) {
+        NTPaneTree *t = [tabs objectAtIndex:i];
+        for (j = 0; j < [t paneCount]; j++) {
+            NTPane *p = [t paneAtIndex:j];
+            BOOL hit = all;
+            if (![st profileNamed:[p profileName]]) {   /* deleted: the default profile */
+                [p setProfileName:[st defaultProfileName]];
+                hit = YES;
+            } else if (keys && [[p profileName] isEqualToString:name])
+                hit = YES;
+            if (!hit) continue;
+            if (t == at && [t paneCount] == 1) { oc = [p cols]; orow = [p rows]; }   /* before the new cell */
+            if ([p applyProfileKeys:keys]) {
+                [changed addObject:p];
+                if (t == at && [t paneCount] == 1) one = p;
+            }
+        }
+    }
+    if ([changed count] == 0) return;
+    /* A one-pane active tab keeps cols x rows: the window takes the new cell size. Its
+       windowDidResize: gives every tab the new tab area (hidden panes floor in it). */
+    if (one) [self fitCols:oc rows:orow];
+    /* Every other changed pane keeps its pixels and floors to its new cell. A hidden pane
+       whose cells change redraws: no tab mark for that (QUIET_SECS). */
+    for (i = 0; i < (int)[changed count]; i++) {
+        NTPane *p = [changed objectAtIndex:i];
+        int c = [p cols], r = [p rows];
+        [p layoutCells];
+        if (([p cols] != c || [p rows] != r) && [self treeOfPane:p] != at) quietUntil = NTNow() + QUIET_SECS;
+    }
+    [window setResizeIncrements:[[self activePane] cellSize]];
+    if ([window isVisible]) [window display];
 }
 
 - (NSString *)bellModeOfPane:(NTPane *)p { return [[p profile] bell]; }
 - (int)beepCount { return beeps; }
 - (int)flashCount { return flashes; }
 
-/* M4.3: a new tab with the profile [sender title]. */
+/* Shell > New Tab with Profile > NAME: the item title is the profile name. */
 - (void)newTabWithProfile:(id)sender
 {
-    NSBeep();
+    NSString *name = [sender respondsToSelector:@selector(title)] ? [(id <NSMenuItem>)sender title] : nil;
+    if (!name || ![[NTProfileStore sharedStore] profileNamed:name]) { NSBeep(); return; }
+    [self newTabWithProfileNamed:name];
 }
 
 /* Menu items: the pane items ask the pane code (NTPaneTree.m). Next and Previous Tab stay

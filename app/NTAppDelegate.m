@@ -12,8 +12,6 @@
 #include <string.h>
 #include <stdlib.h>
 
-#define START_COLS 80
-#define START_ROWS 24
 #define CASCADE 24.0   /* a new window: this much right of and below the key window */
 #define APP_VERSION @"Version 0.4"
 #define INFO_W 400.0
@@ -38,6 +36,10 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
     return keep;
 }
 
+@interface NTAppDelegate (Private)
+- (void)rebuildProfileMenu:(NSNotification *)n;
+@end
+
 @implementation NTAppDelegate
 
 /*
@@ -55,7 +57,6 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
     NSMenu *info = [[NSMenu alloc] initWithTitle:@"Info"];
     NSMenu *shell = [[NSMenu alloc] initWithTitle:@"Shell"];
     NSMenu *withProfile = [[NSMenu alloc] initWithTitle:@"New Tab with Profile"];
-    NSArray *names = [[NTProfileStore sharedStore] profileNames];
     NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
     NSMenu *find = [[NSMenu alloc] initWithTitle:@"Find"];
     NSMenu *windows = [[NSMenu alloc] initWithTitle:@"Windows"];
@@ -74,13 +75,10 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
 
     [shell addItemWithTitle:@"New Window" action:@selector(newWindow:) keyEquivalent:@"n"];
     [shell addItemWithTitle:@"New Tab" action:@selector(newTab:) keyEquivalent:@"t"];
-    /* One item for each profile, at launch (M4.3 rebuilds it on a change). The action goes
-       to the key window's controller; the item title is the profile name. */
-    {
-        int i;
-        for (i = 0; i < (int)[names count]; i++)
-            [withProfile addItemWithTitle:[names objectAtIndex:i] action:@selector(newTabWithProfile:) keyEquivalent:@""];
-    }
+    /* One item for each profile (-rebuildProfileMenu: on a change). The action goes to the
+       key window's controller; the item title is the profile name. */
+    profileMenu = withProfile;
+    [self rebuildProfileMenu:nil];
     item = [shell addItemWithTitle:@"New Tab with Profile" action:0 keyEquivalent:@""];
     [shell setSubmenu:withProfile forItem:item];
     [shell addItemWithTitle:@"Split Side by Side" action:@selector(splitVertically:) keyEquivalent:@"k"];
@@ -127,6 +125,24 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
     [NSApp registerServicesMenuSendTypes:types returnTypes:types];
 }
 
+/* New Tab with Profile: one item for each profile, in store order. n: a profile change, or
+   nil at launch. Only a change of the profile list rebuilds it. */
+- (void)rebuildProfileMenu:(NSNotification *)n
+{
+    NSString *c = n ? [[n userInfo] objectForKey:@"Change"] : nil;
+    NSArray *names = [[NTProfileStore sharedStore] profileNames], *items;
+    int i;
+
+    if (c && !([c isEqualToString:@"new"] || [c isEqualToString:@"rename"] || [c isEqualToString:@"delete"] ||
+               [c isEqualToString:@"reset"] || [c isEqualToString:@"reload"]))
+        return;
+    items = [NSArray arrayWithArray:[profileMenu itemArray]];
+    for (i = 0; i < (int)[items count]; i++) [profileMenu removeItem:[items objectAtIndex:i]];
+    for (i = 0; i < (int)[names count]; i++)
+        [profileMenu addItemWithTitle:[names objectAtIndex:i] action:@selector(newTabWithProfile:) keyEquivalent:@""];
+    [profileMenu sizeToFit];
+}
+
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
     NTWindowController *wc;
@@ -151,7 +167,10 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
     if (test && test[0] && !firstVerbIsPrefsKeep(test)) [NTProfileStore clearDomain];
     [NTProfileStore sharedStore];   /* loads the profiles and the themes */
     [self buildMenu];
-    wc = [[NTWindowController alloc] initWithCols:START_COLS rows:START_ROWS delegate:self];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(rebuildProfileMenu:)
+        name:NTProfileDidChangeNotification object:nil];
+    wc = [[NTWindowController alloc] initWithCols:[[[NTProfileStore sharedStore] defaultProfile] columns]
+        rows:[[[NTProfileStore sharedStore] defaultProfile] rows] delegate:self];
     if (!wc || ![wc start]) {
         [NSApp terminate:nil];
         return;
@@ -251,15 +270,17 @@ static void infoLabel(NSView *v, NSRect r, NSString *s, NSFont *f)
     return [controllers count] ? [[controllers lastObject] window] : nil;
 }
 
-/* Shell > New Window (Command-n): an 80x24 window with one tab, cascaded from the key
-   window. A window that would leave the screen goes to the first window's place. */
+/* Shell > New Window (Command-n): a window of the default profile's Columns x Rows with one
+   tab, cascaded from the key window. A window that would leave the screen goes to the first
+   window's place. */
 - (void)newWindow:(id)sender
 {
     NTWindowController *wc;
     NSWindow *base = [self cascadeBase];
     NSRect s = [[NSScreen mainScreen] frame], f;
 
-    wc = [[NTWindowController alloc] initWithCols:START_COLS rows:START_ROWS delegate:self];
+    wc = [[NTWindowController alloc] initWithCols:[[[NTProfileStore sharedStore] defaultProfile] columns]
+        rows:[[[NTProfileStore sharedStore] defaultProfile] rows] delegate:self];
     if (!wc) { NSBeep(); return; }
     if (base) {
         NSRect b = [base frame];

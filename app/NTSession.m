@@ -29,12 +29,12 @@ double NTNow(void)
 }
 
 /* Environment for the child: ours first, then the app's own without the ones we set. */
-static char **childEnv(struct passwd *pw, const char *shell)
+static char **childEnv(struct passwd *pw, const char *shell, const char *term)
 {
     static const char *drop[] = { "TERM=", "TERMCAP=", "COLORTERM=", "TERM_PROGRAM=", "HOME=",
         "USER=", "LOGNAME=", "SHELL=", "PATH=", "LINES=", "COLUMNS=", "NEXTERM_", 0 };
     static char *env[256];
-    static char home[1100], user[300], logname[300], sh[1100];
+    static char home[1100], user[300], logname[300], sh[1100], termv[64];
     char **e;
     int n = 0, i, skip;
 
@@ -42,7 +42,8 @@ static char **childEnv(struct passwd *pw, const char *shell)
     sprintf(user, "USER=%.250s", pw ? pw->pw_name : "me");
     sprintf(logname, "LOGNAME=%.250s", pw ? pw->pw_name : "me");
     sprintf(sh, "SHELL=%.1000s", shell);
-    env[n++] = "TERM=xterm-256color";
+    sprintf(termv, "TERM=%.50s", term && term[0] ? term : "xterm-256color");
+    env[n++] = termv;
     env[n++] = "COLORTERM=truecolor";
     env[n++] = "TERM_PROGRAM=NeXTerm";
     env[n++] = home;
@@ -92,23 +93,41 @@ static BOOL failSpawn;
 
 - (BOOL)start:(NSString **)why
 {
+    return [self start:why command:nil term:nil];
+}
+
+- (BOOL)start:(NSString **)why command:(NSString *)cmd term:(NSString *)termName
+{
     struct passwd *pw = getpwuid(getuid());
-    static char shell[1024], argv0[1100];
-    const char *base;
-    char *argv[2];
+    static char shell[1024], argv0[1100], command[4096], termc[64];
+    const char *base, *path;
+    char *argv[4];
 
     strcpy(shell, (pw && pw->pw_shell && pw->pw_shell[0]) ? pw->pw_shell : "/bin/sh");
-    base = strrchr(shell, '/');
-    sprintf(argv0, "-%s", base ? base + 1 : shell);   /* a login shell */
-    argv[0] = argv0;
-    argv[1] = 0;
+    termc[0] = 0;
+    if (termName) strncat(termc, [termName cString], sizeof(termc) - 1);
+    if (cmd && [cmd length] > 0) {   /* the profile's Command: /bin/sh -c COMMAND */
+        command[0] = 0;
+        strncat(command, [cmd cString], sizeof(command) - 1);
+        path = "/bin/sh";
+        argv[0] = "sh";
+        argv[1] = "-c";
+        argv[2] = command;
+        argv[3] = 0;
+    } else {
+        path = shell;
+        base = strrchr(shell, '/');
+        sprintf(argv0, "-%s", base ? base + 1 : shell);   /* a login shell */
+        argv[0] = argv0;
+        argv[1] = 0;
+    }
     if (pw && pw->pw_dir) chdir(pw->pw_dir);
     signal(SIGPIPE, SIG_IGN);
     if (failSpawn) {   /* the hook's fail-next-spawn: as if every pty were in use */
         failSpawn = NO;
         master = NT_PTY_NOPTY;
     } else
-        master = nt_pty_spawn(nt_rows(term), nt_cols(term), shell, argv, childEnv(pw, shell), &pid, 0);
+        master = nt_pty_spawn(nt_rows(term), nt_cols(term), path, argv, childEnv(pw, shell, termc), &pid, 0);
     if (master < 0) {
         if (why && (master == NT_PTY_NOFORK || master == NT_PTY_NOPIPE))
             *why = [NSString stringWithFormat:@"Cannot start the shell: %s failed (%s).",

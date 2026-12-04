@@ -27,6 +27,9 @@
 - (id)initWithCols:(int)c rows:(int)r client:(id)cl;
 /* Starts the login shell. Returns NO and puts the reason in *why when no pty is free. */
 - (BOOL)start:(NSString **)why;
+/* The same with a profile's Command and Term (M4.3): an empty or nil command starts the login
+   shell, else /bin/sh -c COMMAND; term (nil: xterm-256color) goes into TERM. */
+- (BOOL)start:(NSString **)why command:(NSString *)cmd term:(NSString *)termName;
 - (nt_term *)term;
 - (void)write:(const char *)buf length:(int)n;
 - (void)resizeCols:(int)c rows:(int)r;

@@ -8,6 +8,10 @@
 #include <string.h>
 #include <libc.h>
 
+@interface NTPane (Private)
+- (void)setLabelName;
+@end
+
 @implementation NTPane
 
 + (NSSize)sizeForCols:(int)c rows:(int)r cell:(NSSize)cell
@@ -36,7 +40,6 @@ static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
 {
     NTProfile *prof = [[NTProfileStore sharedStore] profileNamed:name];
     const NTFontRow *row;
-    nt_theme th;
     int c, r;
 
     if (!prof) prof = [[NTProfileStore sharedStore] defaultProfile];
@@ -49,12 +52,10 @@ static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
     session = [[NTSession alloc] initWithCols:c rows:r client:self];
     if (!session) { [self release]; return nil; }
     view = [[NTTermView alloc] initWithSession:session];
-    [view setFontFamily:[NSString stringWithCString:row->family] size:row->size
-        cell:NSMakeSize(row->cw, row->ch) baseline:row->base];
-    /* The theme: Classic (the Default profile) is the core's own start colours. */
-    [prof getTheme:&th];
-    nt_theme_apply([session term], &th);
-    [view setSelection:th.selection selectionText:th.selection_text cursorText:th.cursor_text];
+    /* Every value of the profile (not on screen yet: nothing draws). Classic and Courier 13
+       (the Default profile) are the view's and the core's own start values. */
+    [self applyProfileKeys:nil];
+    [self setLabelName];
     scroller = [[NSScroller alloc] initWithFrame:NSMakeRect(0, 0, [NSScroller scrollerWidth], f.size.height)];
     [self setAutoresizesSubviews:NO];
     [self addSubview:view];
@@ -74,7 +75,33 @@ static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
     [super dealloc];
 }
 
-- (BOOL)start:(NSString **)why { return [session start:why]; }
+/* The label with no title: the base name of the login shell, or of the first word of the
+   profile's Command (what -start: runs). */
+- (void)setLabelName
+{
+    NSString *cmd = [[self profile] command];
+    const char *s, *b, *e;
+    int n;
+
+    if ([cmd length] > 0) s = [cmd cString];
+    else {
+        struct passwd *pw = getpwuid(getuid());
+        s = (pw && pw->pw_shell && pw->pw_shell[0]) ? pw->pw_shell : "/bin/sh";
+    }
+    while (*s == ' ' || *s == '\t') s++;
+    for (e = s; *e && *e != ' ' && *e != '\t'; e++) ;
+    for (b = e; b > s && b[-1] != '/'; b--) ;
+    n = e - b < (int)sizeof(labelName) - 1 ? e - b : (int)sizeof(labelName) - 1;
+    memcpy(labelName, b, n);
+    labelName[n] = 0;
+}
+
+- (BOOL)start:(NSString **)why
+{
+    NTProfile *prof = [self profile];
+    [self setLabelName];
+    return [session start:why command:[prof command] term:[prof term]];
+}
 - (NTSession *)session { return session; }
 - (NTTermView *)view { return view; }
 - (NSScroller *)scroller { return scroller; }
@@ -91,9 +118,58 @@ static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
     return p ? p : [[NTProfileStore sharedStore] defaultProfile];
 }
 
-/* M4.3 writes the body (the plan, "How an open session takes a change"). */
-- (void)applyProfileChange:(NSDictionary *)info
+- (BOOL)applyProfileChange:(NSDictionary *)info
 {
+    return [self applyProfileKeys:[info objectForKey:@"Keys"]];
+}
+
+static BOOL wants(NSArray *keys, NSString *k) { return !keys || [keys containsObject:k]; }
+
+- (BOOL)applyProfileKeys:(NSArray *)keys
+{
+    NTProfile *prof = [self profile];
+    nt_term *t = [session term];
+    BOOL cellChanged = NO, redraw = NO;
+
+    if (tornDown) return NO;
+    if (wants(keys, @"Font") || wants(keys, @"FontSize")) {
+        const NTFontRow *row = [prof fontRow];
+        NSSize old = [view cellSize];
+        NSString *fam = [NSString stringWithCString:row->family];
+        if (![fam isEqualToString:[view fontFamily]] || [view fontSize] != row->size ||
+            old.width != row->cw || old.height != row->ch || [view baseline] != row->base) {
+            [view setFontFamily:fam size:row->size cell:NSMakeSize(row->cw, row->ch) baseline:row->base];
+            cellChanged = old.width != row->cw || old.height != row->ch;
+            redraw = YES;
+        }
+    }
+    if (wants(keys, @"Theme") || wants(keys, @"Colors")) {
+        nt_theme th;
+        [prof getTheme:&th];
+        nt_theme_apply(t, &th);   /* marks every row dirty, sets no event */
+        [view setSelection:th.selection selectionText:th.selection_text cursorText:th.cursor_text];
+        redraw = YES;
+    }
+    if (wants(keys, @"CursorShape") || wants(keys, @"CursorBlink")) {
+        nt_set_cursor_default(t, [prof cursorShape], [prof cursorBlink]);
+        if (!redraw) [view cursorDefaultChanged];
+    }
+    if (wants(keys, @"Scrollback") && [prof scrollback] != nt_history_limit(t)) {
+        nt_set_history(t, [prof scrollback]);
+        [view historyChanged];
+    }
+    if (wants(keys, @"AltIsMeta")) [view setAltIsMeta:[prof altIsMeta]];
+    /* The margin and every cell in the new colours or font, now: a theme change sets no core
+       event, so nothing else would draw the margin. A cell change draws after the caller's
+       layout (the window displays). Hidden tabs draw when they show. */
+    if (redraw && !cellChanged) {
+        if ([self window] && [[self window] isVisible]) {
+            [self display];
+            [[self window] flushWindow];
+        } else
+            [self setNeedsDisplay:YES];
+    }
+    return cellChanged;
 }
 - (BOOL)isOpaque { return YES; }
 
@@ -101,15 +177,8 @@ static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
 
 - (const char *)label
 {
-    static char shell[256];
     const char *t = [self title];
-    if (t[0]) return t;
-    if (!shell[0]) {
-        struct passwd *pw = getpwuid(getuid());
-        const char *s = (pw && pw->pw_shell && pw->pw_shell[0]) ? pw->pw_shell : "/bin/sh", *b = strrchr(s, '/');
-        strncpy(shell, b ? b + 1 : s, sizeof(shell) - 1);
-    }
-    return shell;
+    return t[0] ? t : labelName;
 }
 
 - (void)teardown

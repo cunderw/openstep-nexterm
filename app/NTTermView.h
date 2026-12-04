@@ -13,6 +13,7 @@
     NTSession *session;          /* not retained: the pane (NTPane) owns it */
     NSFont *fonts[4];            /* regular, bold, oblique, bold oblique */
     NSString *fontFamily;        /* retained: the family of fonts[0] */
+    BOOL fakeBold[4];            /* face i is missing and bold: draw it twice, 1 px apart (Ohlfs) */
     float fontSize;
     float cw, ch, base;          /* the cell and the baseline (from the font table, NTProfile.h) */
     float ul1, ul2;              /* underline and double underline: offsets above the cell bottom */
@@ -22,6 +23,7 @@
     NSTimer *frameTimer;
     double syncStart;
     NSTimer *blinkTimer;
+    NSTimer *flashTimer;         /* the visual bell: draws every row again when it fires (M4.3) */
     BOOL blinkOff, focused, altIsMeta;
     BOOL activatingClick;        /* see -takeActivatingClick: ... */
     double activatingTime;       /* ... the timestamp, */
@@ -45,9 +47,10 @@
 - (float)fontSize;
 - (float)baseline;
 /* Load the four faces of family at size (family, family-Bold, family-Oblique,
-   family-BoldOblique; a missing face takes the regular face), and set the cell and the
-   baseline. Refills the PSxshow widths and the underline offsets, marks every row dirty.
-   The view does not resize itself: the pane lays out its cells again (M4.3). */
+   family-BoldOblique; a missing face takes the regular face, and a missing bold face then
+   draws the regular face twice, 1 px apart), and set the cell and the baseline. Refills the
+   PSxshow widths and the underline offsets, marks every row dirty. The view does not resize
+   itself: the pane lays out its cells again (M4.3). */
 - (void)setFontFamily:(NSString *)family size:(float)size cell:(NSSize)cell baseline:(float)b;
 /* The theme colours that the core does not keep (nt.h, nt_theme). NT_THEME_NONE gives
    today's behaviour: a selected cell swaps fg and bg, selected text keeps its colour, and the
@@ -56,7 +59,14 @@
 - (unsigned int)selectionRGB;
 - (unsigned int)selectionTextRGB;
 - (unsigned int)cursorTextRGB;
-- (BOOL)altIsMeta;               /* Alternate as Meta (ESC prefix); YES since M1 */
+- (BOOL)altIsMeta;               /* Alternate as Meta (ESC prefix); the profile's AltIsMeta */
+- (void)setAltIsMeta:(BOOL)a;
+/* M4.3, after a profile change in the core (NTPane -applyProfileKeys:). */
+- (void)cursorDefaultChanged;    /* the cursor default (shape, blink): draw the cursor row now */
+- (void)historyChanged;          /* nt_set_history: clamp the view, update the scroller, draw */
+/* The visual bell: fill the view with the text colour now, draw every row again 100 ms later.
+   Nothing when the view is not on screen. */
+- (void)flash;
 - (void)scheduleFrame;           /* after new data: draw within 25 ms */
 - (void)drawFrameNow;            /* draw the dirty rows at once */
 - (void)setFocused:(BOOL)f;

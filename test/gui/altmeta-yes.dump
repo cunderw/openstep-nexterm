@@ -1,4 +1,4 @@
-size 80x24 cursor 0,1 visible alt=0 modes=?7;?25
+size 80x24 cursor 1,0 visible alt=0 modes=?7;?25
 row 0 |^[bx                                                                            |
 row 1 |                                                                                |
 row 2 |                                                                                |
