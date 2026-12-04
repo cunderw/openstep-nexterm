@@ -13,7 +13,7 @@
     NTSession *session;          /* not retained: the pane (NTPane) owns it */
     NSFont *fonts[4];            /* regular, bold, oblique, bold oblique */
     NSString *fontFamily;        /* retained: the family of fonts[0] */
-    BOOL fakeBold[4];            /* face i is missing and bold: draw it twice, 1 px apart (Ohlfs 12, 16; not under FAKE_BOLD_MIN_CW) */
+    BOOL fakeBold[4];            /* face i is missing and bold: draw it twice, 1 px apart (Ohlfs 16; not under FAKE_BOLD_MIN_CW) */
     float fontSize;
     float cw, ch, base;          /* the cell and the baseline (from the font table, NTProfile.h) */
     float ul1, ul2;              /* underline and double underline: offsets above the cell bottom */

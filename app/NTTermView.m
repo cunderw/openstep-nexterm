@@ -25,7 +25,7 @@
 #define FONT_SIZE 13.0
 #define FRAME_DELAY 0.025
 #define FLASH_SECS 0.1
-#define FAKE_BOLD_MIN_CW 7   /* no bold second pass in a narrower cell (M4.3 design review) */
+#define FAKE_BOLD_MIN_CW 9   /* no bold second pass in a narrower cell (M4.3 design review) */
 #define SYNC_HOLD 0.150
 #define MAXCOLS 1024
 
@@ -77,7 +77,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
         if (!f[i] && i > 0) {
             f[i] = [f[0] retain];
             /* bold or bold oblique: the second pass, but not in a cell under FAKE_BOLD_MIN_CW px
-               (Ohlfs 9 and 10: W w M m fill to solid blocks) */
+               (Ohlfs 9, 10 and 12, cells of 5, 6 and 8 px: W w M m fill to solid blocks) */
             fake[i] = (i & 1) != 0 && cell.width >= FAKE_BOLD_MIN_CW;
         }
     }

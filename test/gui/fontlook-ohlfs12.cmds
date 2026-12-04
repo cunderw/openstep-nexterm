@@ -1,4 +1,4 @@
-# fontlook-ohlfs12 (M4.3 look, guitest.sh -shot m4-font-ohlfs12): Default takes Ohlfs 12 (8x18; no bold face: the regular face drawn twice, 1 px apart) on the open
+# fontlook-ohlfs12 (M4.3 look, guitest.sh -shot m4-font-ohlfs12): Default takes Ohlfs 12 (8x18; no bold face, and no second pass in an 8 px cell) on the open
 # window (it keeps 80x24 and resizes), then a split. Each pane shows box drawing, blocks, ASCII
 # and accented letters, bold, underline, double underline, strike and italic. The file ends
 # without quit (the shot).
