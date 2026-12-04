@@ -13,7 +13,7 @@ split v
 wait-idle 1000
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
-send printf 'line one\\nline two\\n' > /tmp/sr.txt; vim /tmp/sr.txt\r
+send printf 'line one\\nline two\\n' > /tmp/sr.txt; vim -i NONE /tmp/sr.txt\r
 wait-idle 3000
 prev-pane
 split h

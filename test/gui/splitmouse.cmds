@@ -1,7 +1,8 @@
 # splitmouse (M3.2): vim with :set mouse=a in P2 while P1 is active. The first pane-click in P2
 # only makes P2 active: the vim ruler stays 1,1. A second click moves the cursor (ruler 2,6).
 # Then in P2 a double click selects a word (Copy gives "beta") and a file drop types the
-# quoted name, as in the M2 select and drop tests.
+# quoted name, as in the M2 select and drop tests. vim -i NONE: no viminfo, so vim does not put
+# the cursor where an earlier run left it in /tmp/sm.txt.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -9,7 +10,7 @@ split v
 wait-idle 1000
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
-send printf 'line one\\nline two\\nline three\\n' > /tmp/sm.txt; vim /tmp/sm.txt\r
+send printf 'line one\\nline two\\nline three\\n' > /tmp/sm.txt; vim -i NONE /tmp/sm.txt\r
 wait-idle 3000
 send :set mouse=a\r
 wait-idle 1000

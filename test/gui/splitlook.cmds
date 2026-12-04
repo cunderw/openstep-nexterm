@@ -7,7 +7,7 @@ split v
 wait-idle 1000
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
-send printf 'line one\\nline two\\nline three\\n' > /tmp/look.txt; vim /tmp/look.txt\r
+send printf 'line one\\nline two\\nline three\\n' > /tmp/look.txt; vim -i NONE /tmp/look.txt\r
 wait-idle 3000
 split h
 wait-idle 1000
