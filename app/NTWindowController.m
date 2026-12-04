@@ -1,5 +1,6 @@
 /*
  * NTWindowController.m: window, title, bell, focus, and resize in cell steps.
+ * The window content is the term view with a scroller at its right edge.
  */
 #import "NTWindowController.h"
 #include <string.h>
@@ -21,17 +22,33 @@ static NSString *utf8String(const char *s)
 {
     NSRect content, screen = [[NSScreen mainScreen] frame];
     NSSize cell = [NTTermView cellSize];
+    NSView *box;
+    NSScroller *scroller;
 
     [super init];
     delegate = d;
     session = [[NTSession alloc] initWithCols:c rows:r client:self];
     if (!session) { [self release]; return nil; }
     view = [[NTTermView alloc] initWithSession:session];
-    content = NSMakeRect(0, 0, c * cell.width, r * cell.height);
+    content.origin = NSZeroPoint;
+    content.size = [view contentSizeForCols:c rows:r];
     window = [[NSWindow alloc] initWithContentRect:content styleMask:STYLE
         backing:NSBackingStoreBuffered defer:NO];
     [window setReleasedWhenClosed:NO];
-    [window setContentView:view];
+    /* The content: the term view at the origin, the scroller at the right edge. */
+    box = [[NSView alloc] initWithFrame:content];
+    [box setAutoresizesSubviews:YES];
+    [view setFrame:NSMakeRect(0, 0, c * cell.width, r * cell.height)];
+    [view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
+    [box addSubview:view];
+    scroller = [[NSScroller alloc] initWithFrame:NSMakeRect(c * cell.width, 0,
+        [NSScroller scrollerWidth], r * cell.height)];
+    [scroller setAutoresizingMask:NSViewMinXMargin | NSViewHeightSizable];
+    [box addSubview:scroller];
+    [scroller release];
+    [view setScroller:scroller];
+    [window setContentView:box];
+    [box release];
     [window setResizeIncrements:cell];
     [window setTitle:@"NeXTerm"];
     [window setDelegate:self];
@@ -76,7 +93,8 @@ static NSString *utf8String(const char *s)
         [window setTitle:t[0] ? utf8String(t) : @"NeXTerm"];
     }
     if (ev & NT_EV_BELL) NSBeep();
-    if (ev & NT_EV_COLORS) nt_mark_all_dirty([s term]);
+    /* A selection that moved or went away: its cells must draw again. */
+    if (ev & (NT_EV_COLORS | NT_EV_SELECTION)) nt_mark_all_dirty([s term]);
     [view scheduleFrame];
     if ([delegate respondsToSelector:@selector(windowController:sessionDataArrived:)])
         [delegate windowController:self sessionDataArrived:s];
@@ -97,18 +115,20 @@ static NSString *utf8String(const char *s)
     NSSize cell = [NTTermView cellSize];
     NSRect f = NSMakeRect(0, 0, frameSize.width, frameSize.height);
     NSRect c = [NSWindow contentRectForFrameRect:f styleMask:STYLE];
-    int cols = (int)(c.size.width / cell.width + 0.5), rows = (int)(c.size.height / cell.height + 0.5);
+    float sw = [NSScroller scrollerWidth];
+    int cols = (int)((c.size.width - sw) / cell.width + 0.5), rows = (int)(c.size.height / cell.height + 0.5);
 
     if (cols < MIN_COLS) cols = MIN_COLS;
     if (rows < MIN_ROWS) rows = MIN_ROWS;
-    c.size = NSMakeSize(cols * cell.width, rows * cell.height);
+    c.size = [view contentSizeForCols:cols rows:rows];
     return [NSWindow frameRectForContentRect:c styleMask:STYLE].size;
 }
 
 - (void)windowDidResize:(NSNotification *)n
 {
     NSSize cell = [NTTermView cellSize], sz = [view frame].size;
-    int cols = (int)(sz.width / cell.width), rows = (int)(sz.height / cell.height);
+    /* The term view is a subview now: round, so that an autoresize of 799.99 still gives 100. */
+    int cols = (int)(sz.width / cell.width + 0.5), rows = (int)(sz.height / cell.height + 0.5);
     nt_term *t = [session term];
 
     if (cols < 1 || rows < 1 || (cols == nt_cols(t) && rows == nt_rows(t))) return;

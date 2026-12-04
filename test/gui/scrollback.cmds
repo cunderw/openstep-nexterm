@@ -1,0 +1,41 @@
+# scrollback: Shift-Page Up pages the view back by rows - 1 lines. Output that arrives while the
+# view is scrolled back does not move its rows. The scroller moves the view by line, page and knob.
+# A key that sends bytes shows the live screen. press sends a keyDown: event through the window.
+# Look: guitest.sh -shot NAME. The file ends scrolled back half-way, after more output.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send for i in {1..300}; do echo line $i; done; echo fill-""done\r
+wait-text fill-done 60
+wait-idle 500
+press pgup shift
+press pgup shift
+dump-view scrollback-page.view
+expect-scroller 0.8351 0.0792
+# three lines and a prompt arrive; the view rows must not move
+send for i in 1 2 3; do echo more $i; done\r
+wait-text more 3 10
+wait-idle 500
+dump-view scrollback-hold.view
+expect-scroller 0.8233 0.0782
+press pgdn shift
+scroller up
+scroller pageup
+scroller down
+scroller pagedown
+scroller up
+dump-view scrollback-scroller.view
+scroller 0
+dump-view scrollback-oldest.view
+expect-scroller 0 0.0782
+press x
+wait-text $ x 10
+dump-view scrollback-bottom.view
+expect-scroller 1 0.0782
+press backspace
+scroller 0.5
+send echo late-""output\r
+wait-text late-output 10
+wait-idle 500
+dump-view scrollback-mid.view
+expect-scroller 0.4947 0.0777

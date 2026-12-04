@@ -6,6 +6,12 @@
  * a width array of whole cells) for each run of one foreground colour and font.
  * Only dirty rows are drawn, at most every 25 ms. When the core reports a
  * scroll of a full-width region, NSCopyBits moves the pixels first.
+ *
+ * Scrollback: the view shows lines -scrollBack .. -scrollBack+rows-1 (line space,
+ * nt.h). While scrollBack > 0, each push into the scrollback adds one to it, so
+ * the view keeps showing the same lines; then it is clamped to the history count.
+ * While scrollBack > 0 there is no scroll copy and no cursor, and every frame
+ * draws all rows. The alternate screen has no scrollback view (scrollBack 0).
  */
 #import "NTTermView.h"
 #import "NTGlyphs.h"
@@ -86,6 +92,8 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 
 - (void)detach
 {
+    [scroller setTarget:nil];
+    scroller = nil;
     [blinkTimer invalidate];
     [blinkTimer release];
     blinkTimer = nil;
@@ -96,7 +104,12 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     session = nil;
 }
 
-- (NSSize)contentSizeForCols:(int)c rows:(int)r { return NSMakeSize(c * cw, r * ch); }
+/* The window content: the cells and the scroller at the right edge. */
+- (NSSize)contentSizeForCols:(int)c rows:(int)r
+{
+    return NSMakeSize(c * cw + [NSScroller scrollerWidth], r * ch);
+}
+
 - (BOOL)isOpaque { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
 - (unsigned long)frames { return frames; }
@@ -104,19 +117,123 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (double)drawTotalMs { return drawTotal * 1000.0; }
 - (double)drawMaxMs { return drawMax * 1000.0; }
 - (void)setProbeTarget:(id)t { probeTarget = t; }
-- (int)scrollBack { return scrollBack; }
 
-/* M2.4 writes the scrollback view. Until then the view shows only the live screen. */
+/* ------------------------------------------------------------- scrollback */
+
+/* Keep scrollBack in 0 .. the history count (0 on the alternate screen). A view that
+   leaves the scrollback this way has history on the screen: every row must draw again. */
+- (void)clampScroll
+{
+    nt_term *t = [session term];
+    int hist = nt_history_count(t), was = scrollBack;
+
+    if (nt_mode(t, NT_MODE_ALT_SCREEN)) scrollBack = 0;
+    if (scrollBack > hist) scrollBack = hist;
+    if (scrollBack < 0) scrollBack = 0;
+    if (was > 0 && scrollBack == 0) nt_mark_all_dirty(t);
+}
+
+/* Call before each use of scrollBack: while the view is scrolled back, it follows
+   the pushes into the scrollback, so that it shows the same lines. */
+- (void)followPushes
+{
+    unsigned long now;
+
+    if (!session) return;
+    now = nt_history_pushed([session term]);
+    if (scrollBack > 0) scrollBack += (long)(now - lastPushed);
+    lastPushed = now;
+    [self clampScroll];
+}
+
+/* Up to date also between a push and the next frame. */
+- (int)scrollBack
+{
+    [self followPushes];
+    return scrollBack;
+}
+
+/* The scroller: value 0 puts the oldest line at the top, 1 is the live screen. */
+- (void)updateScroller
+{
+    nt_term *t;
+    int hist, rows;
+    float v, p;
+    BOOL on;
+
+    if (!session || !scroller) return;
+    t = [session term];
+    hist = nt_mode(t, NT_MODE_ALT_SCREEN) ? 0 : nt_history_count(t);
+    rows = nt_rows(t);
+    on = hist > 0;
+    v = on ? (float)(hist - scrollBack) / hist : 1.0;
+    p = (float)rows / (hist + rows);
+    if (on != [scroller isEnabled]) [scroller setEnabled:on];
+    if (v != [scroller floatValue] || p != [scroller knobProportion])
+        [scroller setFloatValue:v knobProportion:p];
+}
+
+/* Show n lines above the bottom (clamped), and draw every row now. */
+- (void)scrollTo:(int)n
+{
+    if (!session) return;
+    [self followPushes];
+    if (n == scrollBack) return;
+    scrollBack = n;
+    [self clampScroll];
+    [self updateScroller];
+    if ([self window] && [[self window] isVisible]) {
+        [self display];
+        [[self window] flushWindow];
+    }
+}
+
 - (void)revealLine:(int)line
 {
+    int rows;
+
+    if (!session) return;
+    [self followPushes];
+    rows = nt_rows([session term]);
+    if (line < -scrollBack) [self scrollTo:-line];
+    else if (line > -scrollBack + rows - 1) [self scrollTo:rows - 1 - line];
 }
 
 - (void)setScroller:(id)s
 {
+    scroller = s;
+    [scroller setTarget:self];
+    [scroller setAction:@selector(scrollerAction:)];
+    [self updateScroller];
 }
 
 - (void)scrollToBottom
 {
+    if (scrollBack != 0) [self scrollTo:0];
+}
+
+/* The scroller's action: one line, one page (rows - 1), or the knob. */
+- (void)scrollerAction:(NSScroller *)sender
+{
+    int rows, page;
+
+    if (!session) return;
+    [self followPushes];
+    rows = nt_rows([session term]);
+    page = rows > 1 ? rows - 1 : 1;
+    switch ([sender hitPart]) {
+    case NSScrollerDecrementLine: [self scrollTo:scrollBack + 1]; break;
+    case NSScrollerIncrementLine: [self scrollTo:scrollBack - 1]; break;
+    case NSScrollerDecrementPage: [self scrollTo:scrollBack + page]; break;
+    case NSScrollerIncrementPage: [self scrollTo:scrollBack - page]; break;
+    case NSScrollerKnob:
+    case NSScrollerKnobSlot:
+        [self scrollTo:(int)((1.0 - [sender floatValue]) * nt_history_count([session term]) + 0.5)];
+        break;
+    default: break;
+    }
+    /* scrollTo: does not touch the scroller when nothing moved: put the knob back on the line. */
+    [self updateScroller];
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -127,19 +244,35 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     static int code[MAXCOLS];
     static unsigned char fnt[MAXCOLS], wid[MAXCOLS];
     static char str[MAXCOLS + 1];
+    static nt_cell vrow[MAXCOLS];
+    static const nt_cell blank = { 0, NT_COLOR_DEFAULT, NT_COLOR_DEFAULT, 0, 1, 0 };
     nt_term *t = [session term];
-    const nt_cell *r = nt_row(t, y);
+    int line = y - scrollBack, nc;
+    const nt_cell *r = nt_line(t, line, &nc);
     int cols = nt_cols(t), rows = nt_rows(t);
     int reverse = nt_mode(t, NT_MODE_REVERSE);
-    int x, e, s, last, n, cx, cy, curFont = -1, shape, cursorHere;
+    int x, e, s, last, n, cx, cy, curFont = -1, shape, cursorHere, x0, l0, x1, l1, selRow, sel = 0;
     float py = (rows - 1 - y) * ch;
     unsigned int curRGB = nt_cursor_rgb(t);
 
     if (cols > MAXCOLS) cols = MAXCOLS;
+    /* A scrollback line has only its first nc cells; the rest draw blank. So does a wide
+       character whose right half is past the end (the rule of nt_dump_view). */
+    if (!r || line < 0) {
+        n = !r ? 0 : nc > cols ? cols : nc;
+        for (x = 0; x < cols; x++)
+            vrow[x] = x < n && !(r[x].width == 2 && x + 1 >= n) ? r[x] : blank;
+        r = vrow;
+    }
+    selRow = nt_sel_get(t, &x0, &l0, &x1, &l1) && line >= l0 && line <= l1;
     for (x = 0; x < cols; x++) {
         const nt_cell *c = &r[x];
         unsigned int f = nt_rgb(t, c->fg, 1), b = nt_rgb(t, c->bg, 0), tmp;
         if (((c->attr & NT_ATTR_INVERSE) != 0) != (reverse != 0)) { tmp = f; f = b; b = tmp; }
+        /* a selected cell draws inverse; the right half of a wide character follows its left half */
+        if (selRow && !(c->width == 0 && x > 0)) sel = nt_sel_has(t, x, line);
+        else if (!selRow) sel = 0;
+        if (sel) { tmp = f; f = b; b = tmp; }
         if (c->attr & NT_ATTR_FAINT) f = half(f, b);
         fgv[x] = f;
         bgv[x] = b;
@@ -152,7 +285,8 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     }
 
     /* A focused block cursor is part of the colours: cursor colour behind, cell background in front. */
-    cursorHere = nt_cursor(t, &cx, &cy) && cy == y && cx < cols && !(blinkOff && nt_cursor_blink(t));
+    cursorHere = scrollBack == 0 && nt_cursor(t, &cx, &cy) && cy == y && cx < cols &&
+        !(blinkOff && nt_cursor_blink(t));
     shape = nt_cursor_shape(t);
     if (cursorHere && focused && shape == NT_CURSOR_BLOCK) {
         fgv[cx] = bgv[cx];
@@ -227,6 +361,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     int y, top, bot;
 
     if (!session) return;
+    [self followPushes];
     curColor = 0xFFFFFFFF;
     color(nt_rgb(t, NT_COLOR_DEFAULT, nt_mode(t, NT_MODE_REVERSE)));
     PSrectfill(0, 0, b.size.width, b.size.height);
@@ -246,6 +381,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [frameTimer release];
     frameTimer = nil;
     if (!session) return;
+    [self followPushes];
     if (nt_mode(t, NT_MODE_SYNC)) {
         if (syncStart == 0) syncStart = t0;
         if (t0 - syncStart < SYNC_HOLD) {
@@ -260,17 +396,24 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [self lockFocus];
     curColor = 0xFFFFFFFF;
     n = nt_take_scroll(t, &top, &bot);
-    if (n != 0) {
-        int lo = top + (n > 0 ? n : 0), hi = bot + (n < 0 ? n : 0);
-        NSRect src = NSMakeRect(0, (rows - 1 - hi) * ch, nt_cols(t) * cw, (hi - lo + 1) * ch);
-        NSCopyBits([self gState], src, NSMakePoint(0, src.origin.y + n * ch));
-        copyFrames++;
+    if (scrollBack > 0) {
+        /* The view shows other lines than the screen: no copy, and every row. */
+        for (y = 0; y < rows; y++) [self drawRow:y];
+        any = rows;
+    } else {
+        if (n != 0) {
+            int lo = top + (n > 0 ? n : 0), hi = bot + (n < 0 ? n : 0);
+            NSRect src = NSMakeRect(0, (rows - 1 - hi) * ch, nt_cols(t) * cw, (hi - lo + 1) * ch);
+            NSCopyBits([self gState], src, NSMakePoint(0, src.origin.y + n * ch));
+            copyFrames++;
+        }
+        for (y = 0; y < rows; y++)
+            if (nt_dirty(t, y)) { [self drawRow:y]; any++; }
     }
-    for (y = 0; y < rows; y++)
-        if (nt_dirty(t, y)) { [self drawRow:y]; any++; }
     [self unlockFocus];
     [[self window] flushWindow];
     nt_clear_dirty(t);
+    [self updateScroller];
     if (any == rows) fullFrames++;
     frames++;
     dt = NTNow() - t0;
@@ -308,6 +451,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     if (!session) return;
     if (frameTimer) [self drawFrameNow];
     if (frameTimer || ![self window] || ![[self window] isVisible]) return;
+    if (scrollBack > 0) return;   /* no cursor in the scrollback; the row shows another line */
     nt_cursor(t, &cx, &cy);
     [self lockFocus];
     curColor = 0xFFFFFFFF;
@@ -363,8 +507,23 @@ static unsigned int half(unsigned int fg, unsigned int bg)
             na ? a[0] : 0, [ev modifierFlags]]];
         return;
     }
+    /* Shift-Page Up and Shift-Page Down (Shift only) page the scrollback by rows - 1 on the
+       main screen. On the alternate screen the key goes to the program. */
+    if (nb >= 1 && (b[0] == NSPageUpFunctionKey || b[0] == NSPageDownFunctionKey) &&
+        ([ev modifierFlags] & (NSShiftKeyMask | NSControlKeyMask | NSAlternateKeyMask | NSCommandKeyMask))
+            == NSShiftKeyMask &&
+        !nt_mode([session term], NT_MODE_ALT_SCREEN)) {
+        int rows = nt_rows([session term]), page = rows > 1 ? rows - 1 : 1;
+        [self followPushes];
+        [self scrollTo:scrollBack + (b[0] == NSPageUpFunctionKey ? page : -page)];
+        return;
+    }
     n = nt_key_openstep([session term], a, na, b, nb, [ev modifierFlags], altIsMeta, buf, sizeof(buf));
-    if (n > 0) [session write:buf length:n];
+    /* a key that sends bytes shows the live screen first */
+    if (n > 0) {
+        [self scrollToBottom];
+        [session write:buf length:n];
+    }
 }
 
 @end

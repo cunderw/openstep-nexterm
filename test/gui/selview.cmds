@@ -1,0 +1,16 @@
+# selview: selected cells draw inverse, also in the scrollback. sel-set selects scrollback line -10
+# (line space); Shift-Page Up shows it at view row 13. expect-color reads the drawn pixels back:
+# the blanks between "sel N" and "gap" of the selected row have the default foreground as their
+# background, and the same cells of the row below keep the default background.
+# Look: guitest.sh -shot NAME.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send for i in {1..60}; do echo "sel $i      gap      end"; done; echo sel-""done\r
+wait-text sel-done 20
+wait-idle 500
+sel-set 0 -10 79 -10
+press pgup shift
+dump-view selview.view
+expect-color 13 7 10 E5E5E5
+expect-blank 14 7 10
