@@ -1,0 +1,14 @@
+# find-real: real keys through QEMU (find-real.keys). Command-f opens the Find panel, the
+# needle is typed, and Return twice gives two Find Next: marker-40 (view top -239), then
+# marker-150 (Find Next puts it on the bottom row: top -152). Line N is line N - 279.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send for i in {1..300}; do case $i in 40|150) echo "line $i    mar""ker-$i";; *) echo line $i;; esac; done; echo fill-""done\r
+wait-text fill-done 60
+wait-idle 500
+wait-view -239 60
+wait-view -152 60
+dump-view find-real.view
+expect-find found
+quit

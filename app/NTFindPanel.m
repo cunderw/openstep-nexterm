@@ -204,6 +204,9 @@ static NSButton *pushButton(NSRect r, NSString *title, id target, SEL action)
         [status setStringValue:@"Not found"];
         NSBeep();
     }
+    /* Return ends the editing of the field, so a second Return would do nothing.
+       Select the text again: each Return in the panel is one more Find Next. */
+    if ([panel isKeyWindow]) [findField selectText:nil];
 }
 
 - (void)orderFrontFindPanel:(id)sender
