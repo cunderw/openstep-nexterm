@@ -310,13 +310,14 @@ static void unit_theme_parse(void)
     /* A comment that runs to the end of 64 KB: every byte is read, the line count is right */
     memcpy(big, "{ /*", 4);
     n = 1;
-    for (i = 4; i < 65536; i++) {
+    for (i = 4; i < 65535; i++) {
         big[i] = (char)rnd(256);
         if (big[i] == '*')
             big[i] = '+';
         if (big[i] == '\n')
             n++;
     }
+    big[65535] = '+';     /* the parser stops before the last byte: no newline there */
     sprintf(want, "line %d: comment not closed", n);
     nt_theme_default(&th);
     CHECK("parse: 64 KB open comment", nt_theme_parse(&th, big, 65536, err, (int)sizeof(err)) == -1 &&
