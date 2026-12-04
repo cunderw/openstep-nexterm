@@ -1,0 +1,6 @@
+# Real keys for findclose.cmds (key names: test/KEYS.txt). Each key goes during a pause of
+# 12 s; the expect-findpanel line after the pause checks it.
+wait-log line 5: pause 60
+key alt-f
+wait-log find panel shown, key yes 60
+key alt-w

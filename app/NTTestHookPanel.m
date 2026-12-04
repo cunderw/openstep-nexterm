@@ -25,10 +25,13 @@
  *                        profile label) and 'beeps N' (refused values since launch).
  *   expect-prefs shown|hidden          the panel is (not) on screen; logs "prefs shown, key yes|no"
  *   expect-colorpanel shown|hidden     the colour panel is (not) on screen (never made: hidden)
+ *   expect-findpanel shown|hidden      the Find panel is (not) on screen (never made: hidden);
+ *                                      logs "find panel shown, key yes|no"
  */
 #import "NTTestHook.h"
 #import "NTPaneTree.h"
 #import "NTPrefsPanel.h"
+#import "NTFindPanel.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -248,12 +251,13 @@ static char *valueText(const char *s)
         return NT_VERB_GO;
     }
     if (strcmp(verb, "dump-prefs") == 0) return [self dumpPrefs:rest];
-    if (strcmp(verb, "expect-prefs") == 0 || strcmp(verb, "expect-colorpanel") == 0) {
-        BOOL prefs = strcmp(verb, "expect-prefs") == 0;
-        NSWindow *w = prefs ? (NSWindow *)[pp panel]
+    if (strcmp(verb, "expect-prefs") == 0 || strcmp(verb, "expect-colorpanel") == 0 ||
+        strcmp(verb, "expect-findpanel") == 0) {
+        BOOL prefs = strcmp(verb, "expect-prefs") == 0, find = strcmp(verb, "expect-findpanel") == 0;
+        NSWindow *w = prefs ? (NSWindow *)[pp panel] : find ? (NSWindow *)[[NTFindPanel sharedPanel] panel]
             : [NSColorPanel sharedColorPanelExists] ? (NSWindow *)[NSColorPanel sharedColorPanel] : nil;
         BOOL want = strcmp(rest, "shown") == 0, shown = w && [w isVisible];
-        const char *what = prefs ? "prefs" : "colour panel";
+        const char *what = prefs ? "prefs" : find ? "find panel" : "colour panel";
         if (!want && strcmp(rest, "hidden") != 0) {
             sprintf(msg, "%s needs shown or hidden", verb);
             [self fail:msg];

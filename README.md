@@ -69,7 +69,7 @@ mouse reports and a Find panel. The owner checks Claude Code by hand; no gate ch
 | Command-, | Info > Preferences... | Open the Preferences panel |
 | Command-q | Quit | Quit (it asks when a pane runs a program) |
 
-With the Preferences panel, the Info panel or the colour panel in front, Command-w closes that panel, not a pane.
+With the Preferences panel, the Find panel, the Info panel or the colour panel in front, Command-w closes that panel, not a pane.
 
 - **Scrollback.** A pane keeps the lines of its profile's Scrollback setting above the screen (10,000 by default). Shift-Page Up and Shift-Page Down move the view
   one page less one line, on the main screen only. The scroller at the right edge moves the view by line, by page or by the knob.
@@ -238,7 +238,7 @@ next-pane, prev-pane and a pane exit in a hidden tab), `m3look` (the look: three
 
 Tests (M4): `colorprobe` (colour readback, M4.0); `prefsmodel`, `prefspersist1` then `prefspersist2` (run them in this order,
 with nothing between them), `themes`, `colors0` (the profile store, the saved domain, user themes, today's colours and the
-Info panel, M4.2); `prefspanel`, `prefswell`, `prefsbad`, `prefsync`, `prefskeys` (`-keys`) (the Preferences panel, M4.4);
+Info panel, M4.2); `prefspanel`, `prefswell`, `prefsbad`, `prefsync`, `prefskeys` (`-keys`) (the Preferences panel, M4.4); `findclose` (`-keys`: Command-w closes the Find panel, M4.4);
 `prefslook` ends without `quit`: run it with `-shot NAME`.
 Profile dumps: `dump-profiles` (`*.profiles`), `dump-themes` (`*.themes`), `dump-colors` (`*.colors`), `dump-prefs` (`*.prefs`).
 `tools/secondinstance.sh -vm VM -dir NAME`: step 1 checks under gdb that no freed menu cell stays in the AppKit

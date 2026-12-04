@@ -1,0 +1,10 @@
+# findclose (M4.4, with findclose.keys): real keys through QEMU (left alt is Command).
+# Command-f opens the Find panel; Command-w (Shell > Close) with the Find panel key closes the
+# Find panel, and the pane stays.
+wait-idle 1500
+pause 12
+expect-findpanel shown
+pause 12
+expect-findpanel hidden
+dump-layout findclose.layout
+quit
