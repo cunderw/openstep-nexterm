@@ -1,0 +1,9 @@
+# Real mouse and keys for select-real.cmds.
+wait-log line 10: 60
+pause 1
+dragcell 5 0 26 0
+pause 1
+key alt-c
+wait-log line 13: 90
+pause 1
+key alt-v

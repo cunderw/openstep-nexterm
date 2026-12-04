@@ -1,0 +1,19 @@
+# services: the Services paths of the view. With no selection the view takes no string send.
+# A double click selects a word; the send path writes it. The return path pastes text.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+pboard sentinel-services
+send echo service-word other\r
+wait-idle 1000
+mouse click 0 0 0
+service-send none
+mouse click 0 3 1 2
+service-send
+expect-pboard service-word
+service-return echo ret""urned-from-service
+send \r
+wait-text returned-from-service 10
+wait-idle 500
+dump-view services.dump
+quit

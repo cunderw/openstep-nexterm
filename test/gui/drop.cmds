@@ -1,0 +1,13 @@
+# drop: a file drag onto the view types the names shell-quoted, with a space after each.
+# printf '<%s>\n' must get two arguments, "/tmp/a b" and "/tmp/it's".
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send printf '<%s>\\n' 
+drop /tmp/a\x20b /tmp/it's
+wait-idle 500
+send \r
+wait-text </tmp/it's> 10
+wait-idle 500
+dump drop.dump
+quit

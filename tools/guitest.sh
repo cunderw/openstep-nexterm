@@ -13,6 +13,12 @@
 #                  key KEY...           vm.py key KEY... (QEMU names: ctrl-c, up, alt_r-b ...)
 #                  drag X1 Y1 X2 Y2     press the left button at X1,Y1, move to X2,Y2, release
 #                                       (screen pixels, top-left origin; the window frame is in hook.ready)
+#                  clickcell COL ROW [N] [shift]
+#                                       N left clicks (default 1; 2 is a double click) at the centre
+#                                       of cell COL,ROW (0-based), with Shift held when "shift" is given
+#                  dragcell C1 R1 C2 R2 [shift]
+#                                       press the left button on cell C1,R1, move to C2,R2, release
+#                  (cells from the "content" line of hook.ready, 8x16 pixels, the view at the top left)
 #                  pause SECS
 #                  shot NAME            vm.py shot NAME (a screenshot while the test runs, for
 #                                       screens that are gone at the end, such as tmux or htop)
@@ -87,6 +93,8 @@ g() {
 vmpy() { (cd "$Q" && python3 ./vm.py -vm "$VM" "$@"); }
 # QMP: "qmp SW SH X Y KEY" clicks at screen pixel X,Y (top-left origin), then sends one key (QEMU qcode).
 # "qmp SW SH X1 Y1 drag X2 Y2" drags with the left button instead.
+# "qmp SW SH X Y cells N SHIFT" clicks N times; "qmp SW SH X1 Y1 cells drag X2 Y2 SHIFT" drags
+# (SHIFT 1 holds the Shift key).
 qmp() {
   python3 - "$Q/vms/$VM/qmp.sock" "$@" <<'PY'
 import json, socket, sys, time
@@ -112,6 +120,27 @@ if key == "drag":
         move(x + (x2 - x) * i // 20, y + (y2 - y) * i // 20); time.sleep(0.05)
     time.sleep(0.3)
     ev({"type": "btn", "data": {"down": False, "button": "left"}})
+    sys.exit(0)
+def shift(down):
+    ev({"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": "shift"}}}); time.sleep(0.1)
+if key == "cells":
+    # "cells N SHIFT": N clicks; "cells drag X2 Y2 SHIFT": a drag. Shift is "1" or "0".
+    if sys.argv[7] == "drag":
+        x2, y2, sh_ = int(sys.argv[8]), int(sys.argv[9]), sys.argv[10] == "1"
+        if sh_: shift(True)
+        ev({"type": "btn", "data": {"down": True, "button": "left"}}); time.sleep(0.3)
+        for i in range(1, 21):
+            move(x + (x2 - x) * i // 20, y + (y2 - y) * i // 20); time.sleep(0.05)
+        time.sleep(0.3)
+        ev({"type": "btn", "data": {"down": False, "button": "left"}}); time.sleep(0.1)
+        if sh_: shift(False)
+        sys.exit(0)
+    n, sh_ = int(sys.argv[7]), sys.argv[8] == "1"
+    if sh_: shift(True)
+    for i in range(n):
+        ev({"type": "btn", "data": {"down": True, "button": "left"}}); time.sleep(0.05)
+        ev({"type": "btn", "data": {"down": False, "button": "left"}}); time.sleep(0.08)
+    if sh_: shift(False)
     sys.exit(0)
 ev({"type": "btn", "data": {"down": True, "button": "left"}}); time.sleep(0.1)
 ev({"type": "btn", "data": {"down": False, "button": "left"}}); time.sleep(1.0)
@@ -159,6 +188,8 @@ else
   echo "$READY" > "$OUT/hook.ready"
   set -- $(echo "$READY" | awk '/^window/ {print $2, $3, $4, $5} /^screen/ {print $2, $3}' | tr '\n' ' ')
   WX=$1 WY=$2 WW=$3 WH=$4 SW=$5 SH=$6
+  set -- $(echo "$READY" | awk '/^content/ {print $2, $3, $4, $5}')
+  KX=${1:-0} KY=${2:-0} KW=${3:-0} KH=${4:-0}
   CX=$((WX + WW / 2)); CY=$((SH - (WY + WH / 2)))
   # ------------------------------------------------------------ focus probe
   PROBE=
@@ -194,6 +225,17 @@ if [ -z "$FAILWHY" ] && [ -n "$KEYS" ]; then
       type) vmpy type "$arg";;
       key) vmpy key $arg;;
       drag) set -- $arg; qmp "$SW" "$SH" "$1" "$2" drag "$3" "$4" >/dev/null;;
+      clickcell|dragcell)
+        [ "$KW" -gt 0 ] || { fail "keys: $act: no content line in hook.ready"; break; }
+        set -- $arg; shf=0
+        case " $arg " in *" shift "*) shf=1;; esac
+        px=$((KX + $1 * 8 + 4)); py=$((SH - (KY + KH) + $2 * 16 + 8))
+        if [ "$act" = clickcell ]; then
+          n=1; case "${3:-}" in [0-9]*) n=$3;; esac
+          qmp "$SW" "$SH" "$px" "$py" cells "$n" "$shf" >/dev/null
+        else
+          qmp "$SW" "$SH" "$px" "$py" cells drag $((KX + $3 * 8 + 4)) $((SH - (KY + KH) + $4 * 16 + 8)) "$shf" >/dev/null
+        fi;;
       pause) wait1 "$arg";;
       shot) vmpy shot "$arg" >> "$OUT/shot.txt" || { fail "keys: shot $arg failed"; break; };;
       check-children)

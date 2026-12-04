@@ -1,0 +1,60 @@
+# mouse: the exact report bytes under cat -v (no echo). Columns and rows are 0-based in the
+# verb and 1-based in the report. Each block sets the modes, runs cat -v, then resets them.
+#   Shift-click under ?1000: no bytes, a selection from the anchor of the plain click before.
+#   ?1000 (X10): press, a drag that gives nothing, release (button 3), right button, Control, Alternate.
+#   ?1002 + ?1006 (SGR): a drag in the same cell gives nothing, a drag to a new cell gives 32+b.
+#   ?9: presses only, no modifiers.
+#   ?1005 at 100 columns: columns 96 and 100 as two UTF-8 bytes.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send m() { printf "$1"; stty -echo; cat -v; stty echo; printf "$2"; }\r
+wait-idle 1000
+send clear\r
+wait-idle 1000
+mouse click 0 2 0
+send m '\\033[?1000h' '\\033[?1000l'\r
+wait-idle 1500
+mouse click 0 6 0 shift
+mouse down 0 3 2
+mouse drag 0 5 2
+mouse up 0 5 2
+mouse click 2 10 2
+mouse click 0 1 1 ctrl
+mouse click 0 0 0 alt
+send \n
+wait-text ^[[M(!!^[[M+!! 10
+send \x04
+wait-idle 1000
+dump-view mouse-sel.dump
+send m '\\033[?1002h\\033[?1006h' '\\033[?1006l\\033[?1002l'\r
+wait-idle 1500
+mouse down 0 3 2
+mouse drag 0 3 2
+mouse drag 0 6 2
+mouse drag 0 6 3
+mouse up 0 6 3
+mouse click 2 0 0
+send \n
+wait-text ^[[<2;1;1M^[[<2;1;1m 10
+send \x04
+wait-idle 1000
+send m '\\033[?9h' '\\033[?9l'\r
+wait-idle 1500
+mouse click 0 3 2 ctrl
+send \n
+wait-text ^[[M $# 10
+send \x04
+wait-idle 1000
+resize 100 24
+wait-idle 1000
+send m '\\033[?1000h\\033[?1005h' '\\033[?1005l\\033[?1000l'\r
+wait-idle 1500
+mouse click 0 99 0
+mouse click 0 95 1
+send \n
+wait-text ^[[M#M-BM-^@" 10
+send \x04
+wait-idle 1000
+dump mouse.dump
+quit
