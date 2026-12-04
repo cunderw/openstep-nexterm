@@ -36,5 +36,7 @@ dump-layout tabkeys-w.layout
 wait-count windows 0 60
 dump-layout tabkeys-shiftw.layout
 wait-gone 10
+# the app reaps on a 0.5 s timer; wait-gone also ends for a zombie
+pause 2
 expect-reaped
 quit

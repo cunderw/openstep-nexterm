@@ -1,6 +1,7 @@
 # tabdraw (M3.1): a pane view that left the window (a tab switch) and came back draws right:
 # the scroll copy (NSCopyBits on the view's gState; scroll_copies in tabdraw.stats) and the
-# rows read back from the window. Slow lines make frames that scroll by one line.
+# rows read back from the window. Slow lines (sleep 1: the guest sleep takes whole seconds)
+# make frames that scroll by one line.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -9,7 +10,7 @@ wait-idle 1500
 send PS1='$ '; clear\r
 wait-idle 1000
 tab-click 0
-send i=0; while [ $i -lt 30 ]; do echo fill-$i; i=$((i+1)); done; for j in 1 2 3 4 5 6; do echo slow-$j; sleep 0.3; done; printf '\\033[7m        \\033[0m\\n'; sleep 0.5; echo after-1; sleep 0.5; echo DO""NE\r
+send i=0; while [ $i -lt 30 ]; do echo fill-$i; i=$((i+1)); done; for j in 1 2 3 4 5 6; do echo slow-$j; sleep 1; done; printf '\\033[7m        \\033[0m\\n'; sleep 1; echo after-1; sleep 1; echo DO""NE\r
 wait-text DONE 30
 wait-idle 500
 stats tabdraw.stats

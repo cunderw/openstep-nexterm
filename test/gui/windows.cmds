@@ -1,5 +1,6 @@
 # windows (M3.1): newwindow (80x24, cascaded, the key window and the hook's window); text in
 # each window; window 0 again; close window 1 (the close box path); its shell is reaped.
+# Then Command-n (keyequiv n: the menu key equivalent) makes a window again.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
@@ -29,4 +30,8 @@ pause 1
 dump-layout windows-closed.layout
 expect-closed
 expect-reaped
+keyequiv n
+wait-count windows 2 10
+wait-idle 1500
+dump-layout windows-key-n.layout
 quit

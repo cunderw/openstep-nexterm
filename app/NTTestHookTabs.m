@@ -8,9 +8,11 @@
  *                    active tab (when it has two or more tabs).
  *   tab-click N [close]
  *                    a left mouse down and up at the centre of tab N of the hook's window, or
- *                    of its close box, through -[NSWindow sendEvent:]. Fails when the bar is
- *                    not shown or tab N does not exist, and unless the click changed the
- *                    window (another active tab, or one tab less).
+ *                    of its close box, through -[NSWindow sendEvent:]. When that changes
+ *                    nothing, it hit-tests the content view at the point and calls mouseDown:
+ *                    and mouseUp: of the hit view, which must be the bar (the log names the
+ *                    path). Fails when the bar is not shown or tab N does not exist, and
+ *                    unless the click changed the window (another active tab, or one tab less).
  *   newwindow        the menu action newWindow: (the app delegate). Fails unless the app has
  *                    one more window; the new window becomes the hook's window.
  *   window N         make window N (the app delegate's list) key, and the hook's window.
@@ -88,6 +90,8 @@ static NTTabBar *barOf(NTWindowController *c)
     BOOL close = part && strcmp(part, "close") == 0, done;
     NSRect r;
     NSPoint p;
+    NSEvent *down, *up;
+    const char *how = "sendEvent";
 
     if (!num || (part && !close)) { [self fail:"tab-click needs N [close]"]; return NT_VERB_STOP; }
     n = atoi(num);
@@ -95,11 +99,27 @@ static NTTabBar *barOf(NTWindowController *c)
     if (n < 0 || n >= tabs) { [self fail:"tab-click: no such tab"]; return NT_VERB_STOP; }
     r = close ? [bar closeRectOfTab:n] : [bar rectOfTab:n];
     p = [bar convertPoint:NSMakePoint(NSMidX(r), NSMidY(r)) toView:nil];
-    [[wc window] sendEvent:[self mouse:NSLeftMouseDown at:p]];
-    [[wc window] sendEvent:[self mouse:NSLeftMouseUp at:p]];
+    down = [self mouse:NSLeftMouseDown at:p];
+    up = [self mouse:NSLeftMouseUp at:p];
+    [[wc window] sendEvent:down];
+    [[wc window] sendEvent:up];
     done = close ? [wc tabCount] == tabs - 1 : [wc activeTabIndex] == n;
-    sprintf(msg, "tab-click %d%s: sendEvent at %d,%d (window), tabs %d to %d, active %d to %d", n,
-        close ? " close" : "", (int)p.x, (int)p.y, tabs, [wc tabCount], act, [wc activeTabIndex]);
+    if (!done) {
+        /* sendEvent: did not deliver: hit-test the content view and call the hit view. */
+        NSView *hit = [[[wc window] contentView] hitTest:p];
+        how = "hitTest";
+        if (hit != (NSView *)bar) {
+            sprintf(msg, "tab-click %d: sendEvent changed nothing, and hitTest at %d,%d gives %s, not the bar", n,
+                (int)p.x, (int)p.y, hit ? [NSStringFromClass([hit class]) cString] : "nil");
+            [self fail:msg];
+            return NT_VERB_STOP;
+        }
+        [bar mouseDown:down];
+        [bar mouseUp:up];
+        done = close ? [wc tabCount] == tabs - 1 : [wc activeTabIndex] == n;
+    }
+    sprintf(msg, "tab-click %d%s: %s at %d,%d (window), tabs %d to %d, active %d to %d", n,
+        close ? " close" : "", how, (int)p.x, (int)p.y, tabs, [wc tabCount], act, [wc activeTabIndex]);
     [self log:msg];
     [self logWindow:"tab-click"];
     if (!done) {

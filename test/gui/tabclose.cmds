@@ -26,6 +26,7 @@ wait-idle 500
 dump-layout tabclose-1.layout
 dump tabclose.dump
 wait-gone 10
+pause 2
 expect-closed
 expect-reaped
 quit

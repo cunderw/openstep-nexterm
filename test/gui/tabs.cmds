@@ -1,12 +1,17 @@
 # tabs (M3.1): OSC titles "one" and "two", newtab twice, tab-click 0, next-tab, prev-tab (wraps).
 # Each tab has its own shell: stty size and an echo marker in each, a dump of each tab's pane.
 # The bar appears with the second tab; the window grows by the bar and the rows stay 24.
+# keyequiv (the menu key equivalents, nil target: they reach the key window's controller):
+# Command-} and Command-{ with one tab stay enabled and change nothing; with three tabs they
+# move; Command-t makes a fourth tab.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
 send printf '\\033]0;one\\007'; echo tab-""zero; stty size\r
 wait-text tab-zero 10
 wait-idle 500
+keyequiv } shift
+keyequiv { shift
 dump-layout tabs-1.layout
 newtab
 wait-idle 1500
@@ -36,4 +41,11 @@ dump-layout tabs-prev.layout
 dump-pane P1 tabs-p1.dump
 dump-pane P2 tabs-p2.dump
 dump-pane P3 tabs-p3.dump
+keyequiv } shift
+dump-layout tabs-key-next.layout
+keyequiv { shift
+dump-layout tabs-key-prev.layout
+keyequiv t
+wait-idle 1500
+dump-layout tabs-key-t.layout
 quit
