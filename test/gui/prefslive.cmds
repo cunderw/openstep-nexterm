@@ -1,0 +1,14 @@
+# prefslive (M4.4 with M4.3): a theme chosen in the Preferences panel applies to the open pane at
+# once. The panel's Theme pop-up writes the profile; the pane redraws in Paper: colours and fg/bg
+# in dump-colors, and the drawn pixels of a blank row (expect-color) are Paper's background.
+wait-idle 1500
+send PS1='$ '; clear\r
+wait-idle 1000
+prefs-open
+expect-prefs shown
+expect-color 10 0 79 000000
+prefs-set theme Paper
+dump-prefs prefslive.prefs
+dump-colors prefslive.colors
+expect-color 10 0 79 FFFFFF
+quit

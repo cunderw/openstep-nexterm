@@ -117,6 +117,12 @@ Shell > New Tab with Profile opens a tab with another profile.
 
 A program's own cursor shape (DECSCUSR) stays until the program sends `ESC [0 q` or a reset (`ESC c`); then the profile's cursor is back.
 A theme change replaces the colours that a program set with OSC 4, 10, 11 or 12. A reset (`ESC c`) gives the theme colours again.
+A font change keeps the columns and rows of a window with one pane; the window size changes. In a split, the window keeps
+its size and each pane takes as many cells as fit. A hidden tab changes when it shows. The window never gets smaller
+than the minimum size of a hidden tab.
+Ohlfs has no bold face: bold text draws the regular face two times, 1 px apart.
+A new window is clamped to the screen (the columns first, then the rows).
+Open panes follow a renamed profile. When you delete a profile, its open panes take the default profile at once.
 
 Font table (`test/FONTS.txt`). Only these rows are fixed pitch on OPENSTEP 4.2. The cell is the measured screen font advance and line height.
 
@@ -239,7 +245,11 @@ next-pane, prev-pane and a pane exit in a hidden tab), `m3look` (the look: three
 Tests (M4): `colorprobe` (colour readback, M4.0); `prefsmodel`, `prefspersist1` then `prefspersist2` (run them in this order,
 with nothing between them), `themes`, `colors0` (the profile store, the saved domain, user themes, today's colours and the
 Info panel, M4.2); `prefspanel`, `prefswell`, `prefsbad`, `prefsync`, `prefskeys` (`-keys`), `prefsfield` (`-keys`: Return, Tab and a click in a field) (the Preferences panel, M4.4); `findclose` (`-keys`: Command-w closes the Find panel, M4.4);
-`prefslook` ends without `quit`: run it with `-shot NAME`.
+`theme`, `themeall`, `fontsize`, `fontohlfs`, `cursorprof`, `cursordraw`, `cursortext`, `scrollprof`, `bellprof`,
+`cmdprof`, `newsize`, `altmeta`, `splitprof`, `profdel`, `profrename`, `fitmin` (live apply of profile changes, M4.3);
+`prefslive` (a theme from the Preferences panel applies to the open pane, M4.4).
+`prefslook`, `themelook-classic`, `themelook-paper`, `themelook-graphite`, `themelook-dusk`, `fontlook-small`,
+`fontlook-large`, `fontlook-ohlfs`, `fontlook-ohlfs12` and `fontlook-ohlfs16` end without `quit`: run them with `-shot NAME`.
 Profile dumps: `dump-profiles` (`*.profiles`), `dump-themes` (`*.themes`), `dump-colors` (`*.colors`), `dump-prefs` (`*.prefs`).
 `tools/secondinstance.sh -vm VM -dir NAME`: step 1 checks under gdb that no freed menu cell stays in the AppKit
 key equivalent table. Step 2 starts a second instance next to a first one; it must run 25 s with no new FREED line.
