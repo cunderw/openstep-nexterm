@@ -1,0 +1,30 @@
+# colorprobe (M4.0 P1): can expect-color read an RGB colour back from the window, or only grey?
+# The first expect-blank runs before any draw and logs the planes and bits of a new window.
+# The first printf draws grey truecolor blocks of 4 cells on row 0 (E5E5E5, AAAAAA, 808080,
+# FFFFFF); the window has drawn no colour yet, so these checks read a grey-only window.
+# The second printf draws colour blocks on row 0: CD0000, 00CD00, 1E50A0, AAAAAA, FFFFFF.
+# Each expect-blank before the checks logs the planes and bits at that time. hook.log holds the
+# read values (expect-color logs the first pixel of each block).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+expect-blank 10 0 79
+send clear; printf '\\e[48;2;229;229;229m    \\e[48;2;170;170;170m    \\e[48;2;128;128;128m    \\e[48;2;255;255;255m    \\e[0m greys-done\\n'\r
+wait-text greys-done 10
+wait-idle 500
+expect-blank 10 0 79
+expect-color 0 0 3 E5E5E5
+expect-color 0 4 7 AAAAAA
+expect-color 0 8 11 808080
+expect-color 0 12 15 FFFFFF
+send clear; printf '\\e[48;2;205;0;0m    \\e[48;2;0;205;0m    \\e[48;2;30;80;160m    \\e[48;2;170;170;170m    \\e[48;2;255;255;255m    \\e[0m blocks-done\\n'\r
+wait-text blocks-done 10
+wait-idle 500
+expect-blank 10 0 79
+expect-color 0 0 3 CD0000
+expect-color 0 4 7 00CD00
+expect-color 0 8 11 1E50A0
+expect-color 0 12 15 AAAAAA
+expect-color 0 16 19 FFFFFF
+dump colorprobe.dump
+quit

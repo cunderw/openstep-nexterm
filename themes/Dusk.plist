@@ -1,0 +1,26 @@
+/* NeXTerm theme. Colours are #RRGGBB.
+   Dusk: soft light grey on a dark blue-grey, with muted colours. Lower contrast than
+   Classic; colours 1-15 are 4.5:1 or more on the background, black is a dim slate. */
+{
+    Name = "Dusk";
+    Foreground = "#C5C8CE";     /* text: soft light grey, 8.5:1 */
+    Background = "#262A33";     /* dark blue-grey */
+    Cursor = "#C5C8CE";         /* the text colour; the text under it takes the background */
+    Selection = "#424B5F";      /* lighter blue-grey; text on it 5.2:1 */
+    Color0 = "#5C6270";         /* black as dim slate, 2.3:1 (darker than every other colour) */
+    Color1 = "#D08080";         /* red as dusty rose, 4.8:1 */
+    Color2 = "#93B87A";         /* green as sage, 6.4:1 */
+    Color3 = "#D4B870";         /* yellow as sand, 7.4:1 */
+    Color4 = "#7FA4D6";         /* blue as slate blue, 5.5:1 */
+    Color5 = "#B890C8";         /* magenta as lilac, 5.3:1 */
+    Color6 = "#76B8BA";         /* cyan as sea green, 6.3:1 */
+    Color7 = "#C5C8CE";         /* white as the text grey, 8.5:1 */
+    Color8 = "#8C92A0";         /* bright black as mid slate, 4.6:1 */
+    Color9 = "#E09A9A";         /* bright red, 6.3:1 */
+    Color10 = "#A9CC90";        /* bright green, 8.0:1 */
+    Color11 = "#E2CC88";        /* bright yellow, 9.0:1 */
+    Color12 = "#99B9E4";        /* bright blue, 7.1:1 */
+    Color13 = "#CCA8DA";        /* bright magenta, 6.9:1 */
+    Color14 = "#90CCCE";        /* bright cyan, 8.0:1 */
+    Color15 = "#E6E8EC";        /* bright white, 11.7:1 */
+}

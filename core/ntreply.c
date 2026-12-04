@@ -93,6 +93,18 @@ void nt_set_default_colors(nt_term *t, unsigned int fg, unsigned int bg, unsigne
     nt_mark_all_dirty(t);
 }
 
+void nt_theme_apply(nt_term *t, const nt_theme *th)
+{
+    int i;
+
+    for (i = 0; i < 16; i++)
+        t->palette[i] = t->theme_palette[i] = th->ansi[i] & 0xFFFFFF;
+    t->def_fg = t->theme_fg = th->fg & 0xFFFFFF;
+    t->def_bg = t->theme_bg = th->bg & 0xFFFFFF;
+    t->def_cursor = t->theme_cursor = th->cursor & 0xFFFFFF;
+    nt_mark_all_dirty(t);
+}
+
 unsigned int nt_rgb(nt_term *t, unsigned int color, int is_fg)
 {
     if (NT_COLOR_IS_RGB(color))

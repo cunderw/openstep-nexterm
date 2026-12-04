@@ -1,0 +1,26 @@
+/* NeXTerm theme. Colours are #RRGGBB.
+   Classic: the colours of NeXTerm before themes. The xterm palette, light grey on black.
+   It must stay equal to nt_theme_default() (test/t_theme.c checks this). */
+{
+    Name = "Classic";
+    Foreground = "#E5E5E5";     /* text: xterm light grey */
+    Background = "#000000";     /* black */
+    Cursor = "#E5E5E5";         /* the text colour; the text under it takes the background */
+    Selection = "inverse";      /* selected cells swap text and background */
+    Color0 = "#000000";         /* black */
+    Color1 = "#CD0000";         /* red */
+    Color2 = "#00CD00";         /* green */
+    Color3 = "#CDCD00";         /* yellow */
+    Color4 = "#0000EE";         /* blue */
+    Color5 = "#CD00CD";         /* magenta */
+    Color6 = "#00CDCD";         /* cyan */
+    Color7 = "#E5E5E5";         /* white */
+    Color8 = "#7F7F7F";         /* bright black */
+    Color9 = "#FF0000";         /* bright red */
+    Color10 = "#00FF00";        /* bright green */
+    Color11 = "#FFFF00";        /* bright yellow */
+    Color12 = "#5C5CFF";        /* bright blue */
+    Color13 = "#FF00FF";        /* bright magenta */
+    Color14 = "#00FFFF";        /* bright cyan */
+    Color15 = "#FFFFFF";        /* bright white */
+}

@@ -80,7 +80,8 @@ int nt_resize(nt_term *t, int cols, int rows);
 int nt_cols(nt_term *t);
 int nt_rows(nt_term *t);
 
-/* Full reset (RIS). */
+/* Full reset (RIS). The colours go back to the theme (NT_EV_COLORS when they change),
+   the cursor to the default of nt_set_cursor_default. */
 void nt_reset(nt_term *t);
 
 /* --------------------------------------------------------------- input */
@@ -145,12 +146,16 @@ void nt_mark_all_dirty(nt_term *t);
  */
 int nt_cursor(nt_term *t, int *x, int *y);
 
-/* Cursor style from DECSCUSR (CSI Ps SP q). */
+/*
+ * Cursor style from DECSCUSR (CSI Ps SP q). Ps 1-6 set the shape and the blink.
+ * Ps 0 and RIS give the shape of nt_set_cursor_default and the blink of ?12
+ * (which nt_set_cursor_default and RIS set to the default blink).
+ */
 #define NT_CURSOR_BLOCK     0
 #define NT_CURSOR_UNDERLINE 1
 #define NT_CURSOR_BAR       2
 int nt_cursor_shape(nt_term *t);   /* NT_CURSOR_* */
-int nt_cursor_blink(nt_term *t);   /* 1 when the style asks for blink (DECSCUSR 0,1,3,5 or ?12) */
+int nt_cursor_blink(nt_term *t);   /* 1 for DECSCUSR 1, 3, 5; for Ps 0 the ?12 blink */
 
 /* Modes for nt_mode(). */
 #define NT_MODE_APP_CURSOR    1     /* ?1    DECCKM */
@@ -205,6 +210,71 @@ void nt_set_default_colors(nt_term *t, unsigned int fg, unsigned int bg, unsigne
 /* The colour to draw for a colour value. is_fg picks the default for NT_COLOR_DEFAULT. */
 unsigned int nt_rgb(nt_term *t, unsigned int color, int is_fg);
 unsigned int nt_cursor_rgb(nt_term *t);
+
+/* ---------------------------------------------------------------- themes */
+
+/*
+ * A theme: palette 0..15, the default foreground and background, the cursor and
+ * the selection, as 0xRRGGBB. Entries 16..255 stay computed (cube and grey ramp).
+ * The core keeps palette, fg, bg and cursor. The front end keeps the other three.
+ */
+#define NT_THEME_NONE 0xFF000000U    /* an optional colour that is absent */
+typedef struct nt_theme {
+    char name[64];
+    unsigned int ansi[16];
+    unsigned int fg, bg, cursor;
+    unsigned int cursor_text;        /* NT_THEME_NONE: the cell background */
+    unsigned int selection;          /* NT_THEME_NONE: inverse (swap fg and bg) */
+    unsigned int selection_text;     /* NT_THEME_NONE: the cell foreground */
+} nt_theme;
+
+/* Classic: name "Classic", xterm 0..15, E5E5E5 on 000000, cursor E5E5E5, the rest NT_THEME_NONE. */
+void nt_theme_default(nt_theme *th);
+
+/*
+ * Parse a theme file (an old-style property list, see themes/Classic.plist):
+ * one dictionary of "Key = value;" pairs, keys and values bare words or quoted
+ * strings (with \" and \\), and comments. Keys: Name, Foreground, Background,
+ * Cursor, CursorText, Selection ("inverse" = NT_THEME_NONE), SelectionText,
+ * Color0..Color15. Colours are "#RRGGBB" or "RRGGBB".
+ * Keys that are absent keep the values of th (call nt_theme_default first).
+ * Unknown keys are skipped. Limits: len <= 65536, 200 pairs, 255 bytes a string.
+ * Returns 0 on success. On an error it returns -1, leaves th unchanged and writes
+ * "line N: reason" into err (at most errsize bytes with the NUL; err may be 0).
+ */
+int nt_theme_parse(nt_theme *th, const char *text, int len, char *err, int errsize);
+/* Set one key, as in a theme file (the profile's colour overrides). -1: unknown key or bad value. */
+int nt_theme_set(nt_theme *th, const char *key, const char *value);
+/*
+ * th as a theme file. nt_theme_parse reads it back to the same theme when th->name
+ * is 1-63 bytes with no control bytes (else the parse fails on Name).
+ * snprintf rules (see nt_dump).
+ */
+int nt_theme_format(const nt_theme *th, char *buf, int size);
+/* "#RRGGBB" or "RRGGBB" (hex digits of either case) to 0xRRGGBB. 0 on success, -1 bad. */
+int nt_parse_color(const char *s, unsigned int *rgb);
+/*
+ * The built-in theme files, in file-name order (Classic first). nt_builtin_theme_text
+ * gives the text of file i: len bytes with NO NUL at the end (not a C string).
+ * It gives 0 (and len 0) when i is out of range.
+ */
+int nt_builtin_theme_count(void);
+const char *nt_builtin_theme_text(int i, int *len);
+
+/*
+ * Apply th: palette 0..15, fg, bg and cursor, in both the current and the theme
+ * copies (OSC 104, 110..112 and RIS go back to them). Colours that a program set
+ * with OSC 4/10/11/12 are lost. Marks every row dirty. Sets no event: the front
+ * end redraws all rows and its margin.
+ */
+void nt_theme_apply(nt_term *t, const nt_theme *th);
+
+/*
+ * The cursor for DECSCUSR 0 and after RIS. shape: NT_CURSOR_BLOCK, _UNDERLINE
+ * or _BAR; blink: 1 or 0. It also sets the blink of ?12. A DECSCUSR 1..6 from
+ * the program stays until DECSCUSR 0 or RIS. nt_new sets block, no blink.
+ */
+void nt_set_cursor_default(nt_term *t, int shape, int blink);
 
 /* ------------------------------------------------------------- scrollback */
 

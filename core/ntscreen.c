@@ -735,7 +735,16 @@ static void hard_reset_state(nt_term *t)
     t->bot = t->rows - 1;
     t->cursor_shape = 0;
     t->cursor_blink_style = 1;
-    t->blink12 = 0;
+    t->blink12 = t->def_cursor_blink;
+    /* RIS goes back to the theme colours, as in xterm (OSC 4/10/11/12 changes are lost). */
+    if (memcmp(t->palette, t->theme_palette, sizeof(t->palette)) != 0 || t->def_fg != t->theme_fg ||
+        t->def_bg != t->theme_bg || t->def_cursor != t->theme_cursor) {
+        memcpy(t->palette, t->theme_palette, sizeof(t->palette));
+        t->def_fg = t->theme_fg;
+        t->def_bg = t->theme_bg;
+        t->def_cursor = t->theme_cursor;
+        t->events |= NT_EV_COLORS;
+    }
     t->g0 = t->g1 = t->gl = 0;
     t->last_ch = 0;
     t->last_w = 0;
@@ -773,6 +782,8 @@ nt_term *nt_new(int cols, int rows)
         nt_free(t);
         return 0;
     }
+    t->def_cursor_shape = NT_CURSOR_BLOCK;
+    t->def_cursor_blink = 0;
     hard_reset_state(t);
     memset(t->dirty, 1, (size_t)rows);
     t->d_cy = -1;
@@ -931,10 +942,18 @@ int nt_cursor(nt_term *t, int *x, int *y)
 int nt_cursor_shape(nt_term *t)
 {
     switch (t->cursor_shape) {
+    case 0: return t->def_cursor_shape;
     case 3: case 4: return NT_CURSOR_UNDERLINE;
     case 5: case 6: return NT_CURSOR_BAR;
     default: return NT_CURSOR_BLOCK;
     }
+}
+
+void nt_set_cursor_default(nt_term *t, int shape, int blink)
+{
+    t->def_cursor_shape = (shape == NT_CURSOR_UNDERLINE || shape == NT_CURSOR_BAR) ? shape : NT_CURSOR_BLOCK;
+    t->def_cursor_blink = blink ? 1 : 0;
+    t->blink12 = t->def_cursor_blink;
 }
 
 int nt_cursor_blink(nt_term *t)

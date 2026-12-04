@@ -1,0 +1,26 @@
+/* NeXTerm theme. Colours are #RRGGBB.
+   Paper: black text on white. Every colour 1-15 has a contrast of 4.5:1 or more on white,
+   so "yellow" is a dark ochre and "white" is a mid grey. */
+{
+    Name = "Paper";
+    Foreground = "#000000";     /* text: black */
+    Background = "#FFFFFF";     /* white */
+    Cursor = "#000000";         /* black block; the text under it takes the background */
+    Selection = "#B4C8E6";      /* pale blue; selected text keeps its own colour */
+    Color0 = "#000000";         /* black, 21:1 */
+    Color1 = "#B21818";         /* red, 6.9:1 */
+    Color2 = "#127A12";         /* green, 5.4:1 */
+    Color3 = "#8A6200";         /* yellow as dark ochre, 5.4:1 */
+    Color4 = "#1A3FB8";         /* blue, 8.5:1 */
+    Color5 = "#8E1F8E";         /* magenta, 7.6:1 */
+    Color6 = "#0E6E7A";         /* cyan as teal, 5.9:1 */
+    Color7 = "#5E5E5E";         /* white as mid grey, 6.4:1 */
+    Color8 = "#4A4A4A";         /* bright black as dark grey, 8.8:1 */
+    Color9 = "#D21F1F";         /* bright red, 5.3:1 */
+    Color10 = "#168516";        /* bright green, 4.7:1 */
+    Color11 = "#946A00";        /* bright yellow as ochre, 4.8:1 */
+    Color12 = "#2E5BE0";        /* bright blue, 5.6:1 */
+    Color13 = "#B02AB0";        /* bright magenta, 5.5:1 */
+    Color14 = "#0C7884";        /* bright cyan as teal, 5.2:1 */
+    Color15 = "#727272";        /* bright white as grey, 4.8:1 */
+}

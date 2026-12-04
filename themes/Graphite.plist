@@ -1,0 +1,27 @@
+/* NeXTerm theme. Colours are #RRGGBB.
+   Graphite: black text on the OPENSTEP light grey (AAAAAA). Every colour 1-15 has a
+   contrast of 4.5:1 or more on the grey, so all colours are dark, "white" too. */
+{
+    Name = "Graphite";
+    Foreground = "#000000";     /* text: black, 9.0:1 */
+    Background = "#AAAAAA";     /* the OPENSTEP window grey */
+    Cursor = "#000000";         /* black block; the text under it takes the background */
+    Selection = "#FFFFFF";      /* white, as the OPENSTEP text selection */
+    SelectionText = "#000000";  /* black on the white selection */
+    Color0 = "#000000";         /* black, 9.0:1 */
+    Color1 = "#6E0000";         /* red, 5.4:1 */
+    Color2 = "#00450F";         /* green, 4.8:1 */
+    Color3 = "#4D3A00";         /* yellow as dark olive, 4.7:1 */
+    Color4 = "#00207A";         /* blue, 6.0:1 */
+    Color5 = "#560056";         /* magenta, 5.9:1 */
+    Color6 = "#00434A";         /* cyan as dark teal, 4.7:1 */
+    Color7 = "#2B2B2B";         /* white as charcoal, 6.0:1 */
+    Color8 = "#3C3C3C";         /* bright black as dark grey, 4.7:1 */
+    Color9 = "#7A0000";         /* bright red, 4.9:1 */
+    Color10 = "#004010";        /* bright green, 5.1:1 */
+    Color11 = "#4A3800";        /* bright yellow as olive, 4.8:1 */
+    Color12 = "#0A2C90";        /* bright blue, 5.0:1 */
+    Color13 = "#660066";        /* bright magenta, 5.1:1 */
+    Color14 = "#00404A";        /* bright cyan as dark teal, 4.9:1 */
+    Color15 = "#1A1A1A";        /* bright white as near black, 7.4:1 */
+}

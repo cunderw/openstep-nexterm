@@ -1,7 +1,8 @@
 # NeXTerm Mac tests. The guest build of the same sources: tools/guest-build.sh core.
 #
-#   make test       c89 pedantic build (-Werror), the runner, a libc symbol check
-#                   against the guest's sys.nm, then an ASan+UBSan build and run
+#   make test       themes-check, c89 pedantic build (-Werror), the runner, a libc symbol
+#                   check against the guest's sys.nm, then an ASan+UBSan build and run
+#   make themes-check   core/nttheme_tab.h must equal tools/gen-themes.py's output for themes/*.plist
 #   make refcheck   every fixture's text rows against tmux (tools/refcheck.py)
 #   make clean
 
@@ -13,16 +14,18 @@ SANFLAGS = -std=c89 -pedantic -Wall -Wextra -Werror -Wno-deprecated-declarations
            -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer
 CORE    = core/ntutf8.c core/ntwidth.c core/ntenc.c core/ntparse.c core/ntscreen.c \
           core/ntscroll.c core/ntkeys.c core/ntreply.c core/ntdump.c core/ntselect.c \
-          core/ntsearch.c core/ntmouse.c
-HDRS    = core/nt.h core/ntint.h core/ntwidth_tab.h core/ntenc_tab.h core/ntcompose_tab.h
+          core/ntsearch.c core/ntmouse.c core/nttheme.c
+HDRS    = core/nt.h core/ntint.h core/ntwidth_tab.h core/ntenc_tab.h core/ntcompose_tab.h \
+          core/nttheme_tab.h
 # The runner: run_tests.c and one unit file for each M2 core part.
-TESTS   = test/run_tests.c test/t_hist.c test/t_select.c test/t_search.c test/t_mouse.c
+TESTS   = test/run_tests.c test/t_hist.c test/t_select.c test/t_search.c test/t_mouse.c \
+          test/t_theme.c
 OBJDIR  = obj
 SYSNM  ?= /Volumes/MacStorage/VMs/NextStep/openstep-dev/openstep-xtools/sysroot/sys.nm
 
-.PHONY: test refcheck clean symcheck
+.PHONY: test refcheck clean symcheck themes-check
 
-test: $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san symcheck
+test: themes-check $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san symcheck
 	$(OBJDIR)/run_tests -f test/fixtures
 	ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1 $(OBJDIR)/run_tests_san -f test/fixtures
 
@@ -47,6 +50,15 @@ symcheck: $(CORE) $(HDRS)
 	 done; \
 	 [ $$bad = 0 ] && echo "symcheck: OK (every libc symbol of the core is in sys.nm)"; exit $$bad
 
+# The committed header must match the theme files (a theme change needs tools/gen-themes.py).
+themes-check:
+	@mkdir -p $(OBJDIR)
+	@python3 tools/gen-themes.py -o $(OBJDIR)/nttheme_tab.h.new
+	@diff -u core/nttheme_tab.h $(OBJDIR)/nttheme_tab.h.new > /dev/null || \
+	 { echo "themes-check: core/nttheme_tab.h is stale; run tools/gen-themes.py"; \
+	   diff -u core/nttheme_tab.h $(OBJDIR)/nttheme_tab.h.new | head -20; exit 1; }
+	@echo "themes-check: OK (core/nttheme_tab.h matches themes/*.plist)"
+
 refcheck: $(OBJDIR)/run_tests
 	python3 tools/refcheck.py
 
@@ -56,4 +68,5 @@ $(OBJDIR)/libnt.dylib: $(CORE) $(HDRS)
 	$(CC) $(CFLAGS) -shared -o $@ $(CORE)
 
 clean:
-	rm -f $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san $(OBJDIR)/libnt.dylib $(OBJDIR)/sym/*.o $(OBJDIR)/sym/*.txt
+	rm -f $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san $(OBJDIR)/libnt.dylib $(OBJDIR)/sym/*.o $(OBJDIR)/sym/*.txt \
+	      $(OBJDIR)/nttheme_tab.h.new
