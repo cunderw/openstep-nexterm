@@ -1,0 +1,20 @@
+# prefsync (M4.4): the open panel shows a change from another path (the profile verbs) at once.
+# It follows a rename of the selected profile, and selects the default profile when the
+# selected profile is deleted, or when a reset or a reload leaves it out.
+wait-idle 1500
+prefs-open
+profile-set Default Theme Paper
+dump-prefs prefsync-1.prefs
+profile-new Other
+prefs-select Other
+profile-rename Other Renamed
+dump-prefs prefsync-2.prefs
+profile-delete Renamed
+dump-prefs prefsync-3.prefs
+profile-new Keep
+prefs-select Keep
+prefs-reload
+dump-prefs prefsync-4.prefs
+prefs-reset
+dump-prefs prefsync-5.prefs
+quit

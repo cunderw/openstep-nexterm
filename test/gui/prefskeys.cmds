@@ -1,0 +1,10 @@
+# prefskeys (M4.4, with prefskeys.keys): real keys through QEMU (left alt is Command).
+# Command-, (Info > Preferences...) opens the panel; Command-w (Shell > Close) with the panel
+# key closes the panel, and the pane stays.
+wait-idle 1500
+pause 12
+expect-prefs shown
+pause 12
+expect-prefs hidden
+dump-layout prefskeys.layout
+quit

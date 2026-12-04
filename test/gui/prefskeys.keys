@@ -1,0 +1,6 @@
+# Real keys for prefskeys.cmds (key names: test/KEYS.txt). Each key goes during a pause of
+# 12 s; the expect-prefs line after the pause checks it.
+wait-log line 5: pause 60
+key alt-comma
+wait-log prefs shown, key yes 60
+key alt-w

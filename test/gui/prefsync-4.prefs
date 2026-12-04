@@ -1,0 +1,42 @@
+panel shown
+selected "Keep"
+profile "Keep" enabled items "Default" "Keep"
+name "Keep" enabled
+new none enabled
+duplicate none enabled
+delete none enabled
+default none enabled
+font "Courier 13 (8x16)" enabled items "Courier 10 (6x14)" "Courier 11 (7x14)" "Courier 12 (7x16)" "Courier 13 (8x16)" "Courier 14 (9x18)" "Courier 16 (10x18)" "Courier 18 (11x21)" "Ohlfs 9 (5x14)" "Ohlfs 10 (6x14)" "Ohlfs 12 (8x18)" "Ohlfs 16 (11x21)"
+altmeta yes enabled
+theme "Paper" enabled items "Classic" "Dusk" "Graphite" "Paper"
+usetheme none disabled
+fg #000000 enabled
+bg #FFFFFF enabled
+cursorcolor #000000 enabled
+selection #B4C8E6 enabled
+color0 #000000 enabled
+color1 #B21818 enabled
+color2 #127A12 enabled
+color3 #8A6200 enabled
+color4 #1A3FB8 enabled
+color5 #8E1F8E enabled
+color6 #0E6E7A enabled
+color7 #5E5E5E enabled
+color8 #4A4A4A enabled
+color9 #D21F1F enabled
+color10 #168516 enabled
+color11 #946A00 enabled
+color12 #2E5BE0 enabled
+color13 #B02AB0 enabled
+color14 #0C7884 enabled
+color15 #727272 enabled
+scrollback "10000" enabled
+cursor "Block" enabled items "Block" "Underline" "Bar"
+blink no enabled
+bell "Beep" enabled items "Beep" "Flash" "None"
+command "" enabled
+term "xterm-256color" enabled
+cols "80" enabled
+rows "24" enabled
+label ""
+beeps 0

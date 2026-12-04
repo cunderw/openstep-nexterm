@@ -1,0 +1,8 @@
+# prefslook (M4.4): the look of the Preferences panel over a window, with the colour panel open
+# (through the Text well). It ends without quit: run it with -shot NAME.
+wait-idle 1500
+send PS1='$ '; clear; ls /\r
+wait-idle 1000
+prefs-open
+prefs-activate fg
+dump-prefs prefslook.prefs

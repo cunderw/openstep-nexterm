@@ -1,0 +1,23 @@
+# prefswell (M4.4): a colour well writes one override (Colors.KEY) of the selected profile. A
+# well set to the colour it already shows writes nothing. Use Theme Colors removes every override.
+# The colour panel, opened through a well, takes Command-w (close-pane: the closeActive: action)
+# itself: it closes and the pane stays.
+wait-idle 1500
+prefs-open
+prefs-set bg FFFFFF
+prefs-set color1 AA0000
+prefs-set selection B4C8E6
+prefs-set fg E5E5E5
+dump-profiles prefswell-1.profiles
+dump-prefs prefswell-1.prefs
+prefs-click usetheme
+dump-profiles prefswell-2.profiles
+dump-prefs prefswell-2.prefs
+prefs-activate bg
+expect-colorpanel shown
+dump-profiles prefswell-3.profiles
+close-pane
+expect-colorpanel hidden
+expect-prefs shown
+wait-count panes 1 5
+quit

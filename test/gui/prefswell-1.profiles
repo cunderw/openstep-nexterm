@@ -1,0 +1,5 @@
+default "Default"
+profile "Default"
+  Colors.Background "#FFFFFF"
+  Colors.Color1 "#AA0000"
+  Colors.Selection "#B4C8E6"
