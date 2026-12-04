@@ -7,22 +7,25 @@ fontshot/). Shots are in openstep-qemu-env/shots/m4-font-*.png (not committed).
 
 P1: colour readback (test/gui/colorprobe.cmds)
 ----------------------------------------------
-The test draws truecolor background blocks on row 0 and reads them back with expect-color.
+The test draws truecolor background blocks on row 0 and reads them back with expect-color:
+first grey blocks (the window has drawn no colour yet), then colour blocks.
 hook.log (the value is the first pixel that NSReadPixel reads, before the 0x20 slack):
 
-  check                          before a colour draw      after a colour draw
-  expect-blank row 10 (000000)   #000000, 1 plane 8 bits   #000000, 1 plane 32 bits
-  expect-color CD0000            -                         #CD0000, 1 plane 24 bits
-  expect-color 00CD00            -                         #00CD00, 1 plane 24 bits
-  expect-color 1E50A0            -                         #1E50A0, 1 plane 24 bits
-  expect-color AAAAAA            -                         #AAAAAA, 1 plane 24 bits
-  expect-color FFFFFF            -                         #FFFFFF, 1 plane 24 bits
+  check                  new window            after grey draws      after a colour draw
+  expect-blank (000000)  #000000, 8 bits       #000000, 8 bits       #000000, 32 bits
+  expect-color E5E5E5    -                     #E5E5E5, 8 bits       -
+  expect-color AAAAAA    -                     #AAAAAA, 8 bits       #AAAAAA, 24 bits
+  expect-color 808080    -                     #808080, 8 bits       -
+  expect-color FFFFFF    -                     #FFFFFF, 8 bits       #FFFFFF, 24 bits
+  expect-color CD0000    -                     -                     #CD0000, 24 bits
+  expect-color 00CD00    -                     -                     #00CD00, 24 bits
+  expect-color 1E50A0    -                     -                     #1E50A0, 24 bits
+  (each with 1 plane; "bits" is bits a pixel)
 
-- A new window has an 8-bit grey backing. The first colour draw makes it RGB (24 or 32 bits a
-  pixel). After that, every read value is exact. setDepthLimit: is not necessary.
-- A window that draws only greys stays 8-bit grey. This probe read only 000000 in that state;
-  the M2 and M3 tests read E5E5E5 there (to 0x20). A colour that is not grey cannot be in such
-  a window, because its draw makes the window RGB.
+- A new window has an 8-bit grey backing. It stays grey while it draws only greys, and a
+  grey reads back exact. The first colour draw makes the window RGB (24 or 32 bits a pixel).
+  After that, every value reads back exact. setDepthLimit: is not necessary.
+- A colour that is not grey cannot be in a grey window, because its draw makes the window RGB.
 - The dump gives the core's colours as text: "attr 0 0-3 bg=#CD0000".
 - Method for M4.3 and M4.4: use expect-color with the theme's RRGGBB at a cell that is all
   background (a blank cell, or an inverse blank for the selection). Also check the dump's
@@ -69,8 +72,8 @@ The rule for the table:
 - cell height = baseline + (pixels above the baseline, with accents) + 2.
 Courier 13: width ceil(7.8) = 8, baseline 3 + 1 = 4, height 4 + 10 + 2 = 16. This is today's cell.
 
-Proposed font table. Each row was drawn in a throwaway build and checked at native size.
-In every row, every glyph has 2 px or more above it and 1 px or more below it in its cell.
+Proposed font table. Each row was drawn in a throwaway build at this cell (shots below).
+Vertical: in every row, every glyph has 2 px or more above it and 1 px or more below it in its cell.
 
   family  size  cell   baseline  screen font  shot (openstep-qemu-env/shots/)
   Courier  10   6x14      3      yes          m4-font-final-courier10.png
@@ -85,17 +88,37 @@ In every row, every glyph has 2 px or more above it and 1 px or more below it in
   Ohlfs    12   8x18      4      yes          m4-font-final-ohlfs12.png
   Ohlfs    16  11x21      5      yes          m4-font-final-ohlfs16.png
 
+Horizontal spill. A second throwaway round (shots m4-font-spill-*.png) drew every ASCII glyph
+(0x21-0x7E) and the 10 accented letters, regular and bold, each with a blank cell on both
+sides. A script counted glyph pixels in the blank cells. Oblique was not tested.
+Every spill is 1 px into the neighbour cell. Glyphs with spill:
+
+  font        regular        bold
+  Courier 10  W              & A B D E F H K L M N P R T U V W Y b h k m n p u v w y z, accents
+  Courier 11  W              the same as Courier 10
+  Courier 12  -              A H K M N R U V W X Y a d f g k q u v w y, accents
+  Courier 13  -              -
+  Courier 14  -              Y m w
+  Courier 16  -              Y m w
+  Courier 18  -              A V W m, accents
+  Ohlfs 9     accents only   (no bold face: as regular)
+  Ohlfs 10    accents only   (as regular)
+  Ohlfs 12    accents only   (as regular)
+  Ohlfs 16    -              -
+
+- No spill in any glyph: Courier 13, Ohlfs 16. No spill in regular ASCII: every row but
+  Courier 10 and 11 (W). Bold spill: every Courier row but 13.
+- The spill is in the fonts' own bitmaps (the screen font boxes are wider than the advance at
+  every size: Courier 14 is 11 px wide on a 9 px advance). Another app draws the same pixels.
+  Where two spilling glyphs are adjacent, they touch (for example bold "MW", "WWWW" at 10).
 - Use the baseline from the table. Today's formula gives other values (Courier 10 at 6x14: 4).
 - The first shots used height ceil(1.2 x size) and today's baseline formula. Glyphs clipped in
   Courier 10 at 6x12 (accents) and in Ohlfs 9 at 5x11, 10 at 6x12 and 12 at 8x15 (ASCII capitals
   touch the cell top, accents cut). The taller cells above replace those rows.
 - Not drawn, so not in the table: Courier 9, and Ohlfs at 11, 13, 14 and 18 (no screen font).
 - Courier 16 has no screen font. Its glyphs are no taller than Courier 14's; only the cell is wider.
-- Some glyphs are 1 px wider than the advance. This is in the font's own bitmaps:
-    Courier 10 and 11: W (left serif), bold M.  Courier 12 and 18: bold W (right serif).
-    Ohlfs 9, 10 and 12: A ring (not ASCII).
-  Adjacent glyphs then touch. No row has a glyph that covers its neighbour's glyph.
-  Courier-Bold at 10 and 12 fills the cell, so bold capitals touch each other.
+- The throwaway patch is nexterm-spike/m40/scratch/throwaway-font.patch. The first shots ran on
+  base 2963635, the spill shots on main 524948e; app/ has no change between them.
 - Ohlfs bold and italic draw as Ohlfs regular (no face). Ohlfs 9 and 10 draw accented
   letters badly (the bitmaps are small); ASCII is clean.
 - Underline at baseline - 2 and double underline at baseline - 4: with baseline 3
