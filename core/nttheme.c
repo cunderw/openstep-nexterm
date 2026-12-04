@@ -32,7 +32,7 @@ void nt_theme_default(nt_theme *th)
     th->fg = 0xE5E5E5;
     th->bg = 0x000000;
     th->cursor = 0xE5E5E5;
-    th->cursor_text = NT_THEME_NONE;
+    th->cursor_text = 0x000000;   /* Classic.plist CursorText */
     th->selection = NT_THEME_NONE;
     th->selection_text = NT_THEME_NONE;
 }

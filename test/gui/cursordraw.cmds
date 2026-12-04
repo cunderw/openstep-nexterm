@@ -1,0 +1,12 @@
+# cursordraw (M4.3 review S2): a CursorShape-only change draws the cursor row again at once.
+# Underline, then block (blink NO): the cursor cell after the prompt is one colour, the
+# Classic cursor E5E5E5. A cell that did not draw again keeps the underline (not one colour).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+profile-set Default CursorShape underline
+wait-idle 1000
+profile-set Default CursorShape block
+expect-rgb - 0 2 2 E5E5E5
+dump-colors cursordraw.colors
+quit

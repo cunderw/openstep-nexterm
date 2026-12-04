@@ -25,7 +25,7 @@
     BOOL closing;
     BOOL confirmed;              /* a confirm said yes: windowShouldClose: does not ask again */
     double quietUntil;           /* NTNow time: until then output in a hidden tab sets no mark */
-    int beeps, flashes;          /* bells of this window's panes: NSBeep() calls and visual bells (M4.3) */
+    int beeps, flashes;          /* bells of this window's panes: NSBeep() calls and visual bells shown (M4.3) */
 }
 - (id)initWithCols:(int)c rows:(int)r delegate:(id)d;
 /* Starts the shell and shows the window. NO when no pty is free (an alert told the user). */
@@ -99,7 +99,8 @@
    made (no free pty: an alert told the user). */
 - (BOOL)newTabWithProfileNamed:(NSString *)name;
 /* Resize the window to one pane of c x r cells of the active pane: the top-left corner stays,
-   and the window stays on the screen (fewer cells when it does not fit). */
+   and the window stays on the screen (fewer cells when it does not fit). It does not go below
+   the minSize of any tab (more cells then). A new window clamps Columns x Rows the same way. */
 - (void)fitCols:(int)c rows:(int)r;
 /* The bell mode of pane p: its profile's Bell (beep, flash or none), read at each bell. */
 - (NSString *)bellModeOfPane:(NTPane *)p;

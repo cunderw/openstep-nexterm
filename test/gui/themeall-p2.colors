@@ -3,7 +3,7 @@ font Courier 13 cell 8x16 baseline 4
 fg #C5C8CE
 bg #262A33
 cursor #C5C8CE
-cursortext none
+cursortext #262A33
 selection #424B5F
 selectiontext none
 color 0 #5C6270

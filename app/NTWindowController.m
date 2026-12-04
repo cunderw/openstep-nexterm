@@ -39,6 +39,7 @@ static NSString *utf8String(const char *s)
 - (void)retirePane:(NTPane *)p;
 - (void)showActiveTab;
 - (void)removeEndedPane:(NTPane *)p;
+- (NSSize)screenContentForCols:(int)c rows:(int)r;
 - (void)syncBar;
 - (void)redrawBar;
 - (void)dropTabAtIndex:(int)i;
@@ -58,7 +59,7 @@ static NSString *utf8String(const char *s)
     delegate = d;
     tabs = [[NSMutableArray alloc] init];
     content.origin = NSZeroPoint;
-    content.size = [self contentSizeForCols:c rows:r];
+    content.size = [self screenContentForCols:c rows:r];   /* Columns x Rows, or less on the screen */
     window = [[NSWindow alloc] initWithContentRect:content styleMask:STYLE
         backing:NSBackingStoreBuffered defer:NO];
     [window setReleasedWhenClosed:NO];
@@ -80,6 +81,11 @@ static NSString *utf8String(const char *s)
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(profileDidChange:)
         name:NTProfileDidChangeNotification object:nil];
     [window setFrameTopLeftPoint:NSMakePoint(80, screen.size.height - 60)];
+    content = [window frame];   /* a tall or wide window moves up and left onto the screen */
+    if (content.origin.y < 0) content.origin.y = 0;
+    if (NSMaxX(content) > screen.size.width) content.origin.x = screen.size.width - content.size.width;
+    if (content.origin.x < 0) content.origin.x = 0;
+    [window setFrameOrigin:content.origin];
     [window makeFirstResponder:[pane view]];
     return self;
 }
@@ -222,8 +228,7 @@ static int runningIn(NTPaneTree *t)
     if (ev & NT_EV_BELL) {   /* the bell mode of the pane's profile, read at each bell */
         NSString *mode = [self bellModeOfPane:p];
         if ([mode isEqualToString:@"flash"]) {
-            flashes++;
-            [[p view] flash];
+            if ([[p view] flash]) flashes++;   /* count a flash only when it shows */
         } else if (![mode isEqualToString:@"none"]) {
             beeps++;
             NSBeep();
@@ -643,19 +648,36 @@ static int runningIn(NTPaneTree *t)
 
 /* ------------------------------------------------------------ profiles */
 
-- (void)fitCols:(int)c rows:(int)r
+/* The content size of one pane of c x r cells of the active pane (the default profile's cell
+   before the first pane), with fewer cells while the window frame does not fit on the screen. */
+- (NSSize)screenContentForCols:(int)c rows:(int)r
 {
-    NSRect f = [window frame], sc = [[NSScreen mainScreen] frame], nf;
+    NSRect sc = [[NSScreen mainScreen] frame], nf;
     NSSize cs;
-    float top = NSMaxY(f);
 
     for (;;) {
         cs = [self contentSizeForCols:c rows:r];
         nf = [NSWindow frameRectForContentRect:NSMakeRect(0, 0, cs.width, cs.height) styleMask:STYLE];
         if (nf.size.width > sc.size.width && c > NT_MIN_COLS) c--;
         else if (nf.size.height > sc.size.height && r > NT_MIN_ROWS) r--;
-        else break;
+        else return cs;
     }
+}
+
+- (void)fitCols:(int)c rows:(int)r
+{
+    NSRect f = [window frame], sc = [[NSScreen mainScreen] frame], nf;
+    NSSize cs = [self screenContentForCols:c rows:r], m;
+    float top = NSMaxY(f), bar = [self barShown] ? [NTTabBar barHeight] : 0;
+    int i;
+
+    /* Every tab keeps its panes at NT_MIN_COLS x NT_MIN_ROWS or more, as windowWillResize:. */
+    for (i = 0; i < (int)[tabs count]; i++) {
+        m = [[tabs objectAtIndex:i] minSize];
+        if (cs.width < m.width) cs.width = m.width;
+        if (cs.height - bar < m.height) cs.height = m.height + bar;
+    }
+    nf = [NSWindow frameRectForContentRect:NSMakeRect(0, 0, cs.width, cs.height) styleMask:STYLE];
     nf.origin.x = f.origin.x;
     nf.origin.y = top - nf.size.height;
     if (NSMaxX(nf) > sc.size.width) nf.origin.x = sc.size.width - nf.size.width;

@@ -4,6 +4,9 @@
  *   newtab-profile NAME  Shell > New Tab with Profile > NAME: the real submenu item (the app
  *                        rebuilds the submenu on a profile change), its action sent as the menu
  *                        sends it. Fails unless the hook's window gets one more tab.
+ *   expect-profile-menu NAME...
+ *                        fail unless the titles of Shell > New Tab with Profile, in order and
+ *                        joined by one space, are exactly NAME... (the rest of the line)
  *   expect-bells BEEPS FLASHES
  *                        fail unless the hook's window has counted exactly BEEPS NSBeep() calls
  *                        and FLASHES visual bells for the bells of its panes (Bell beep, flash)
@@ -205,10 +208,38 @@ static int readRect(NSView *v, NSRect r, unsigned int rgb, char *msg)
     return NT_VERB_GO;
 }
 
+- (int)expectProfileMenu:(char *)rest
+{
+    id shell, sub, menu;
+    NSArray *items;
+    char got[400], msg[900];
+    int i, n = 0;
+
+    while (*rest == ' ') rest++;
+    shell = [[NSApp mainMenu] itemWithTitle:@"Shell"];
+    sub = shell && [shell hasSubmenu] ? [[shell target] itemWithTitle:@"New Tab with Profile"] : nil;
+    menu = sub && [sub hasSubmenu] ? [sub target] : nil;
+    if (!menu) { [self fail:"expect-profile-menu: no Shell > New Tab with Profile submenu"]; return NT_VERB_STOP; }
+    got[0] = 0;
+    items = [menu itemArray];
+    for (i = 0; i < (int)[items count]; i++) {
+        const char *t = [[(id <NSMenuItem>)[items objectAtIndex:i] title] cString];
+        if ((int)(n + strlen(t) + 2) >= (int)sizeof(got)) break;
+        if (n) got[n++] = ' ';
+        strcpy(got + n, t);
+        n += strlen(t);
+    }
+    sprintf(msg, "expect-profile-menu: \"%.390s\" (expected \"%.390s\")", got, rest);
+    if (strcmp(got, rest) != 0) { [self fail:msg]; return NT_VERB_STOP; }
+    [self log:msg];
+    return NT_VERB_GO;
+}
+
 - (int)applyVerb:(const char *)verb rest:(char *)rest
 {
     char msg[300];
 
+    if (strcmp(verb, "expect-profile-menu") == 0) return [self expectProfileMenu:rest];
     if (strcmp(verb, "newtab-profile") == 0) return [self newTabProfile:rest];
     if (strcmp(verb, "expect-bells") == 0) {
         int b, f;

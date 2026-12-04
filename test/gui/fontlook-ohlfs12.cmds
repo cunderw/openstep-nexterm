@@ -1,0 +1,21 @@
+# fontlook-ohlfs12 (M4.3 look, guitest.sh -shot m4-font-ohlfs12): Default takes Ohlfs 12 (8x18; no bold face: the regular face drawn twice, 1 px apart) on the open
+# window (it keeps 80x24 and resizes), then a split. Each pane shows box drawing, blocks, ASCII
+# and accented letters, bold, underline, double underline, strike and italic. The file ends
+# without quit (the shot).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+profile-set Default FontSize 12
+profile-set Default Font Ohlfs
+wait-idle 1500
+send clear; printf '\\xe2\\x94\\x8c\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\xac\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x90 \\xe2\\x96\\x88\\xe2\\x96\\x93\\xe2\\x96\\x92\\xe2\\x96\\x91\\n\\xe2\\x94\\x82ab\\xe2\\x94\\x82cd\\xe2\\x94\\x82 AaWwMm 0123 \\xc3\\xa9\\xc3\\xa0\\xc3\\xb1\\n\\xe2\\x94\\x9c\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\xbc\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\xa4 \\e[1mBold AaWwMm\\e[0m\\n\\xe2\\x94\\x94\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\xb4\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x98 \\e[4munderline\\e[0m \\e[21mdouble\\e[0m \\e[9mstrike\\e[0m \\e[3mitalic\\e[0m\\n'; echo box-""done\r
+wait-text box-done 10
+wait-idle 500
+split v
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send clear; printf '\\xe2\\x94\\x8c\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\xac\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x90 \\xe2\\x96\\x88\\xe2\\x96\\x93\\xe2\\x96\\x92\\xe2\\x96\\x91\\n\\xe2\\x94\\x82ab\\xe2\\x94\\x82cd\\xe2\\x94\\x82 AaWwMm 0123 \\xc3\\xa9\\xc3\\xa0\\xc3\\xb1\\n\\xe2\\x94\\x9c\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\xbc\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\xa4 \\e[1mBold AaWwMm\\e[0m\\n\\xe2\\x94\\x94\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\xb4\\xe2\\x94\\x80\\xe2\\x94\\x80\\xe2\\x94\\x98 \\e[4munderline\\e[0m \\e[21mdouble\\e[0m \\e[9mstrike\\e[0m \\e[3mitalic\\e[0m\\n'; echo box-""done\r
+wait-text box-done 10
+wait-idle 500
+dump-colors fontlook-ohlfs12.colors

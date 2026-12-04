@@ -82,7 +82,7 @@ static void unit_theme_builtins(void)
 
     nt_theme_default(&def);
     t = nt_new(10, 2);
-    ok = strcmp(def.name, "Classic") == 0 && def.cursor_text == NT_THEME_NONE &&
+    ok = strcmp(def.name, "Classic") == 0 && def.cursor_text == 0x000000 &&
          def.selection == NT_THEME_NONE && def.selection_text == NT_THEME_NONE;
     for (i = 0; i < 16; i++)
         if (def.ansi[i] != nt_rgb(t, NT_COLOR_INDEX(i), 1))
@@ -172,8 +172,8 @@ static void unit_theme_format(void)
           strstr(buf, "    Selection = \"#A0B0C0\";\n") != 0);
     nt_theme_default(&th);
     n = nt_theme_format(&th, buf, (int)sizeof(buf));
-    CHECK("format: inverse selection", strstr(buf, "    Selection = \"inverse\";\n") != 0 &&
-          strstr(buf, "CursorText") == 0);
+    CHECK("format: inverse selection, black cursor text", strstr(buf, "    Selection = \"inverse\";\n") != 0 &&
+          strstr(buf, "    CursorText = \"#000000\";\n") != 0);
 
     /* snprintf rules: the full length, a NUL in the last byte, nothing past size */
     memset(small, 'x', sizeof(small));

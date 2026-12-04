@@ -1,0 +1,58 @@
+# cursortext (M4.3 design review D1): each theme's CursorText draws the glyph under the block
+# cursor. A full block (U+2588) fills its cell with the glyph colour, so the cursor cell is one
+# colour. On a coloured cell (red on yellow) it is CursorText; before CursorText the glyph took
+# the cell background (Color3). On a plain cell it is the theme Background: the same pixels as
+# before CursorText (CursorText = Background in every theme).
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+profile-set Default Theme Classic
+wait-idle 1000
+send clear; printf 'A\\e[31;43m\\xe2\\x96\\x88\\e[0m\\e[D'; read x\r
+wait-idle 1000
+expect-rgb - 0 1 1 000000
+send \r
+wait-idle 1000
+send clear; printf 'A\\xe2\\x96\\x88\\e[D'; read x\r
+wait-idle 1000
+expect-rgb - 0 1 1 000000
+send \r
+wait-idle 1000
+profile-set Default Theme Paper
+wait-idle 1000
+send clear; printf 'A\\e[31;43m\\xe2\\x96\\x88\\e[0m\\e[D'; read x\r
+wait-idle 1000
+expect-rgb - 0 1 1 FFFFFF
+send \r
+wait-idle 1000
+send clear; printf 'A\\xe2\\x96\\x88\\e[D'; read x\r
+wait-idle 1000
+expect-rgb - 0 1 1 FFFFFF
+send \r
+wait-idle 1000
+profile-set Default Theme Graphite
+wait-idle 1000
+send clear; printf 'A\\e[31;43m\\xe2\\x96\\x88\\e[0m\\e[D'; read x\r
+wait-idle 1000
+expect-rgb - 0 1 1 AAAAAA
+send \r
+wait-idle 1000
+send clear; printf 'A\\xe2\\x96\\x88\\e[D'; read x\r
+wait-idle 1000
+expect-rgb - 0 1 1 AAAAAA
+send \r
+wait-idle 1000
+profile-set Default Theme Dusk
+wait-idle 1000
+send clear; printf 'A\\e[31;43m\\xe2\\x96\\x88\\e[0m\\e[D'; read x\r
+wait-idle 1000
+expect-rgb - 0 1 1 262A33
+send \r
+wait-idle 1000
+send clear; printf 'A\\xe2\\x96\\x88\\e[D'; read x\r
+wait-idle 1000
+expect-rgb - 0 1 1 262A33
+send \r
+wait-idle 1000
+dump-colors cursortext.colors
+quit

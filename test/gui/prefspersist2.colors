@@ -3,7 +3,7 @@ font Courier 14 cell 9x18 baseline 4
 fg #102030
 bg #FFFFFF
 cursor #000000
-cursortext none
+cursortext #FFFFFF
 selection #B4C8E6
 selectiontext none
 color 0 #000000
@@ -17,7 +17,7 @@ color 7 #5E5E5E
 color 8 #4A4A4A
 color 9 #D21F1F
 color 10 #168516
-color 11 #946A00
+color 11 #F6DC5A
 color 12 #2E5BE0
 color 13 #B02AB0
 color 14 #0C7884

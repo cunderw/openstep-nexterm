@@ -25,6 +25,7 @@
 #define FONT_SIZE 13.0
 #define FRAME_DELAY 0.025
 #define FLASH_SECS 0.1
+#define FAKE_BOLD_MIN_CW 7   /* no bold second pass in a narrower cell (M4.3 design review) */
 #define SYNC_HOLD 0.150
 #define MAXCOLS 1024
 
@@ -75,7 +76,9 @@ static unsigned int half(unsigned int fg, unsigned int bg)
         fake[i] = NO;
         if (!f[i] && i > 0) {
             f[i] = [f[0] retain];
-            fake[i] = (i & 1) != 0;   /* bold or bold oblique: the second pass */
+            /* bold or bold oblique: the second pass, but not in a cell under FAKE_BOLD_MIN_CW px
+               (Ohlfs 9 and 10: W w M m fill to solid blocks) */
+            fake[i] = (i & 1) != 0 && cell.width >= FAKE_BOLD_MIN_CW;
         }
     }
     if (!f[0]) {   /* no such font: keep the old one */
@@ -586,12 +589,12 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [self drawFrameNow];
 }
 
-- (void)flash
+- (BOOL)flash
 {
     nt_term *t = [session term];
     NSRect b = [self bounds];
 
-    if (!session || ![self window] || ![[self window] isVisible]) return;
+    if (!session || ![self window] || ![[self window] isVisible]) return NO;
     if (frameTimer) [self drawFrameNow];   /* pending output first */
     [self lockFocus];
     curColor = 0xFFFFFFFF;
@@ -604,6 +607,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [flashTimer release];
     flashTimer = [[NSTimer scheduledTimerWithTimeInterval:FLASH_SECS target:self
         selector:@selector(flashEnd:) userInfo:nil repeats:NO] retain];
+    return YES;
 }
 
 - (void)blinkTick:(NSTimer *)tm

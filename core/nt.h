@@ -228,7 +228,8 @@ typedef struct nt_theme {
     unsigned int selection_text;     /* NT_THEME_NONE: the cell foreground */
 } nt_theme;
 
-/* Classic: name "Classic", xterm 0..15, E5E5E5 on 000000, cursor E5E5E5, the rest NT_THEME_NONE. */
+/* Classic: name "Classic", xterm 0..15, E5E5E5 on 000000, cursor E5E5E5, cursor text 000000,
+   the rest NT_THEME_NONE. */
 void nt_theme_default(nt_theme *th);
 
 /*

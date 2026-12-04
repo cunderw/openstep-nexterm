@@ -5,7 +5,8 @@
     Name = "Classic";
     Foreground = "#E5E5E5";     /* text: xterm light grey */
     Background = "#000000";     /* black */
-    Cursor = "#E5E5E5";         /* the text colour; the text under it takes the background */
+    Cursor = "#E5E5E5";         /* the text colour */
+    CursorText = "#000000";     /* the text under the cursor: black, on any cell colour */
     Selection = "inverse";      /* selected cells swap text and background */
     Color0 = "#000000";         /* black */
     Color1 = "#CD0000";         /* red */
