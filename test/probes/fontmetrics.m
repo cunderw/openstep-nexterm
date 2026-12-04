@@ -3,10 +3,12 @@
  * font table (family, size, cell, baseline) can come from measured values.
  * For each face (Courier, Courier-Bold, Courier-Oblique, Courier-BoldOblique, Ohlfs) and
  * each size (9 10 11 12 13 14 16 18) it prints one line:
- *   FACE SIZE font=0|1 screen=0|1 adv=MAX/M sadv=MAX/M asc=A desc=D bbox=X,Y,W,H
+ *   FACE SIZE font=0|1 screen=0|1 adv=MAX/M sadv=MAX/M asc=A desc=D bbox=X,Y,W,H fixed=0|1
+ *     [sasc=A sdesc=D sbbox=X,Y,W,H spt=P]   (only when there is a screen font)
  *     adv   the printer font: maximumAdvancement width / widthOfString:@"M"
  *     sadv  the same for [font screenFont] ("-" when there is no screen font)
- *     sbbox the bounding rect of the screen font
+ *     fixed isFixedPitch of the printer font
+ *     sasc, sdesc, sbbox, spt  ascender, descender, bounding rect and pointSize of the screen font
  * Then the fonts of availableFonts with isFixedPitch.
  * Usage: fontmetrics   (start it with nxlaunch as the desktop user; it needs the window server)
  * Build: cc -O -Wall -o fontmetrics fontmetrics.m -framework AppKit -framework Foundation

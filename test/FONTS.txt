@@ -42,7 +42,7 @@ fontmetrics runs as "me" through nxlaunch. Values (the full output is nexterm-sp
 - screenFont is not nil only at these sizes. The advance is [[f screenFont] widthOfString:@"M"]:
     Courier (all 4 faces)   10 = 6, 12 = 7, 14 = 9, 18 = 11
     Ohlfs                   9 = 5, 10 = 6, 12 = 8, 16 = 11
-- Trap: [[f screenFont] maximumAdvancement].width is 0.006 to 0.011 (a scale error).
+- Trap: [[f screenFont] maximumAdvancement].width is 0.005 to 0.011 (a scale error).
   Use widthOfString: for the screen advance.
 - The printer font advance is 0.6 x size for both families (Courier 13 = 7.8).
 - ascender and descender of the printer font (Courier): 13 = 8.177 / -2.041.
@@ -74,19 +74,35 @@ Courier 13: width ceil(7.8) = 8, baseline 3 + 1 = 4, height 4 + 10 + 2 = 16. Thi
 
 Proposed font table. Each row was drawn in a throwaway build at this cell (shots below).
 Vertical: in every row, every glyph has 2 px or more above it and 1 px or more below it in its cell.
+Lead decision (2026-12-04): keep every row, and keep cell width = advance (no +1). The rows
+marked "touches; kept" break the plan rule "drop a row whose glyphs overlap or clip": their bold
+(and at 10 and 11 their regular W) glyphs spill 1 px and touch. This spill is in the fonts' own
+bitmaps, and xterm behaves the same way. The designer judges it in the M4.3 look shots.
+Courier 13 stays the default.
 
   family  size  cell   baseline  screen font  shot (openstep-qemu-env/shots/)
   Courier  10   6x14      3      yes          m4-font-final-courier10.png
+               bold and regular W touch; kept
   Courier  11   7x14      3      no           m4-font-final-courier11.png
+               no screen font; draws mostly the Courier 10 bitmaps (174 of 208 glyphs);
+               bold and regular W touch; kept
   Courier  12   7x16      4      yes          m4-font-final-courier12.png
+               bold touches; kept
   Courier  13   8x16      4      no           m4-font-courier13.png (today's cell and baseline)
+               no screen font; draws mostly the Courier 12 bitmaps (183 of 208 glyphs); no spill
   Courier  14   9x18      4      yes          m4-font-final-courier14.png
+               bold touches (Y m w); kept
   Courier  16  10x18      4      no           m4-font-final-courier16.png
+               no screen font; draws mostly the Courier 14 bitmaps (205 of 208 glyphs);
+               bold touches (Y m w); kept
   Courier  18  11x21      5      yes          m4-font-final-courier18.png
+               bold touches; kept
   Ohlfs     9   5x14      3      yes          m4-font-final-ohlfs9.png
   Ohlfs    10   6x14      4      yes          m4-font-final-ohlfs10.png
   Ohlfs    12   8x18      4      yes          m4-font-final-ohlfs12.png
+               accented letters drawn in another face
   Ohlfs    16  11x21      5      yes          m4-font-final-ohlfs16.png
+               accented letters drawn in another face
 
 Horizontal spill. A second throwaway round (shots m4-font-spill-*.png) drew every ASCII glyph
 (0x21-0x7E) and the 10 accented letters, regular and bold, each with a blank cell on both
@@ -94,16 +110,16 @@ sides. A script counted glyph pixels in the blank cells. Oblique was not tested.
 Every spill is 1 px into the neighbour cell. Glyphs with spill:
 
   font        regular        bold
-  Courier 10  W              & A B D E F H K L M N P R T U V W Y b h k m n p u v w y z, accents
+  Courier 10  W              & A B D E F H K L M N P R T U V W Y b h k m n p u v w y z, À É Ü Å ñ ß
   Courier 11  W              the same as Courier 10
-  Courier 12  -              A H K M N R U V W X Y a d f g k q u v w y, accents
+  Courier 12  -              A H K M N R U V W X Y a d f g k q u v w y, À Ü Å ñ
   Courier 13  -              -
   Courier 14  -              Y m w
   Courier 16  -              Y m w
-  Courier 18  -              A V W m, accents
-  Ohlfs 9     accents only   (no bold face: as regular)
-  Ohlfs 10    accents only   (as regular)
-  Ohlfs 12    accents only   (as regular)
+  Courier 18  -              A V W m, À Å
+  Ohlfs 9     À Ü Å ñ ß      (no bold face: as regular)
+  Ohlfs 10    À Ü Å          (as regular)
+  Ohlfs 12    À Å            (as regular)
   Ohlfs 16    -              -
 
 - No spill in any glyph: Courier 13, Ohlfs 16. No spill in regular ASCII: every row but
@@ -116,11 +132,16 @@ Every spill is 1 px into the neighbour cell. Glyphs with spill:
   Courier 10 at 6x12 (accents) and in Ohlfs 9 at 5x11, 10 at 6x12 and 12 at 8x15 (ASCII capitals
   touch the cell top, accents cut). The taller cells above replace those rows.
 - Not drawn, so not in the table: Courier 9, and Ohlfs at 11, 13, 14 and 18 (no screen font).
-- Courier 16 has no screen font. Its glyphs are no taller than Courier 14's; only the cell is wider.
+- Courier 11, 13 and 16 have no screen font. In the spill shots their glyph bitmaps are the
+  same as those of Courier 10, 12 and 14 for 174, 183 and 205 of 208 glyphs. So these sizes
+  draw mostly the smaller bitmaps in a wider cell.
 - The throwaway patch is nexterm-spike/m40/scratch/throwaway-font.patch. The first shots ran on
   base 2963635, the spill shots on main 524948e; app/ has no change between them.
-- Ohlfs bold and italic draw as Ohlfs regular (no face). Ohlfs 9 and 10 draw accented
-  letters badly (the bitmaps are small); ASCII is clean.
+- Ohlfs bold and italic draw as Ohlfs regular (no face).
+- At every Ohlfs size the accented letters come from another face (a thin serif face at 12 and
+  16; the source is not identified; it is not the Courier 12 screen bitmaps: 1 of 208 glyphs
+  match). The Ohlfs "with accents" heights and the Ohlfs accent spill measure that other face.
+  Ohlfs ASCII is clean.
 - Underline at baseline - 2 and double underline at baseline - 4: with baseline 3
   (Courier 10, 11, Ohlfs 9) the second line is at -1, outside the cell, and does not show.
   M4.2 must scale these offsets (the plan says so).
@@ -141,12 +162,16 @@ defprobe runs as "me" (su me -c). Output: nexterm-spike/m40/defprobe.txt and def
   Every leaf is an NSString subclass (NSInlineCString, NSConstantString). "13" stays a string.
 - "defaults read NeXTermProbe" as me prints the domain. As root it prints
   "Domain NeXTermProbe does not exist": the defaults are per user.
-- A process loaded the defaults, waited 8 s and then wrote. Another process wrote the domain
-  NeXTermProbe2 in that time. After the first process synchronized, NeXTermProbe2 was still in
+- "defprobe hold 8" loaded the defaults, waited 8 s and then wrote. In that time,
+  "defaults write NeXTermProbe2 Key Val" (by hand) wrote the domain NeXTermProbe2. After the first process synchronized, NeXTermProbe2 was still in
   the file, and the first process saw it. A write replaces one domain, not the file.
+  "defaults delete NeXTermProbe2" removed it after the test.
 - removePersistentDomainForName: then synchronize removed the domain. A read after it found
   no domain.
-- Side effect: standardUserDefaults makes an empty domain named after the process ("defprobe",
-  "defaults"). A domain "NeXTerm" already exists in nexterm2 and is empty ({}).
+- Side effect: standardUserDefaults makes an empty domain named after the process. The dumps of
+  UserDefaults/data show an empty "defprobe" domain that stays after "clear". It stays in
+  nexterm2 unless "defaults delete defprobe" removes it (I did that once; the console then
+  listed "NSGlobalDomain NeXTerm StepTTY defaults", output not saved).
+  A domain "NeXTerm" already exists in nexterm2 and is empty ({}).
   setPersistentDomain:forName: replaces a whole domain, so the store must read the domain,
   change its keys, and write all of it back.
