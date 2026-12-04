@@ -53,4 +53,25 @@ mouse click 0 3 4 shift
 copy
 expect-pboard last
 dump-view select.dump
+# 9. a resize drops the anchor: Shift-click then starts at its own cell ("l" of "last line")
+mouse click 0 2 1
+resize 81 24
+mouse click 0 5 4 shift
+copy
+expect-pboard l
+resize 80 24
+# 10. RIS (ESC c) drops the anchor: Shift-click on the new prompt selects only "$"
+mouse click 0 2 1
+send printf '\\033c'\r
+wait-idle 1500
+mouse click 0 0 0 shift
+copy
+expect-pboard $
+# 11. a non-BMP character (U+1F600, 4 UTF-8 bytes): Copy must not leave the old text
+send printf '\\xf0\\x9f\\x98\\x80 x\\n'\r
+wait-idle 1500
+pboard sentinel-emoji
+mouse click 0 0 1 2
+copy
+expect-pboard EMOJI
 quit
