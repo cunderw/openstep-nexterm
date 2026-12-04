@@ -10,7 +10,7 @@
 
 @interface NTTermView : NSView
 {
-    NTSession *session;          /* not retained: the window controller owns it */
+    NTSession *session;          /* not retained: the pane (NTPane) owns it */
     NSFont *fonts[4];            /* regular, bold, oblique, bold oblique */
     float cw, ch, base;
     float *adv;                  /* cw for each column, for PSxshow */
@@ -36,7 +36,7 @@
 - (void)drawFrameNow;            /* draw the dirty rows at once */
 - (void)setFocused:(BOOL)f;
 - (void)setProbeTarget:(id)t;    /* t gets -probeKeyArrived: (NSString *) */
-/* The window controller frees the session: stop the timers and forget the session.
+/* The pane frees the session: stop the timers and forget the session and the anchor.
    (The blink timer keeps the view alive after its window closes.) */
 - (void)detach;
 - (unsigned long)frames;
@@ -64,4 +64,7 @@
 - (void)copy:(id)sender;
 - (void)paste:(id)sender;
 - (void)selectAll:(id)sender;
+/* Drop the one-click anchor when this view holds it (-detach calls it: the anchor pointer
+   is not retained, and a new view at the same address would match it). */
+- (void)forgetAnchor;
 @end

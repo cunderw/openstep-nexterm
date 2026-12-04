@@ -101,6 +101,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [frameTimer release];
     frameTimer = nil;
     probeTarget = nil;
+    [self forgetAnchor];   /* the static anchor pointer must not outlive this view */
     session = nil;
 }
 
@@ -112,6 +113,22 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 
 - (BOOL)isOpaque { return YES; }
 - (BOOL)acceptsFirstResponder { return YES; }
+
+/* The first responder is the active pane's view (M3). It is focused while its window is
+   key; the pane (the superview) makes itself the active pane of its tab. */
+- (BOOL)becomeFirstResponder
+{
+    [self setFocused:[[self window] isKeyWindow]];
+    if ([[self superview] respondsToSelector:@selector(termViewBecameFirstResponder)])
+        [[self superview] performSelector:@selector(termViewBecameFirstResponder)];
+    return YES;
+}
+
+- (BOOL)resignFirstResponder
+{
+    [self setFocused:NO];
+    return YES;
+}
 - (unsigned long)frames { return frames; }
 - (unsigned long)copyFrames { return copyFrames; }
 - (double)drawTotalMs { return drawTotal * 1000.0; }

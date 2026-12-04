@@ -1,0 +1,15 @@
+# exitclose (M3.0): the shell exits; its pane, its tab and its window close (the pane is
+# removed after the session callback returns). allow-exit keeps the test and the app up.
+# The layout dump then gives "windows 0", and the app has reaped the shell.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+dump exitclose.dump
+allow-exit
+send exit\r
+wait-count windows 0 15
+dump-layout exitclose.layout
+wait-gone 10
+expect-closed
+expect-reaped
+quit

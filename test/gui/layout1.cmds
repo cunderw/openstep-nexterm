@@ -1,0 +1,30 @@
+# layout1 (M3.0): one window, one tab, one pane. The layout dump and a pane dump, a resize,
+# and the key equivalents of the M3 menu items that are stubs in M3.0. keyequiv fails unless
+# the main menu takes the key. "keyequiv t" also proves that a menu action with no target
+# reaches the window delegate (the window controller) along the responder chain.
+# (w W q h m close, quit, hide or miniaturize; c is disabled with no selection.)
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send echo pane-""one\r
+wait-text pane-one 10
+wait-idle 500
+dump-layout layout1.layout
+dump-pane P1 layout1-p1.dump
+resize 100 30
+send stty size\r
+wait-text 30 100 10
+wait-idle 500
+dump-layout layout1-100x30.layout
+keyequiv n
+keyequiv t
+keyequiv k
+keyequiv K shift
+keyequiv { shift
+keyequiv } shift
+keyequiv [
+keyequiv ]
+wait-idle 500
+dump-layout layout1-keys.layout
+dump layout1.dump
+quit

@@ -150,6 +150,11 @@ static unsigned int cellCh(nt_term *t, int x, int line)
     anchorCh = cellCh(t, x, line);
 }
 
+- (void)forgetAnchor
+{
+    if (anchorView == self) anchorView = nil;
+}
+
 /* The anchor in line space now (lines move up with each push into the scrollback).
    It is gone after a resize, a screen switch, an eviction, or when its cell held a
    character that is not there now. The last one covers RIS, which the view cannot

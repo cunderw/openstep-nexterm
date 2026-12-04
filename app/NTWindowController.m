@@ -1,12 +1,17 @@
 /*
- * NTWindowController.m: window, title, bell, focus, and resize in cell steps.
- * The window content is the term view with a scroller at its right edge.
+ * NTWindowController.m: the window, its tabs and panes, title, bell, focus, resize in
+ * cell steps, and the close paths (M3 plan, "Objects and ownership", rules 1 to 4).
+ *
+ * The window content view is a plain view with no autoresize. windowDidResize: sets the
+ * frame of every tab's root view (hidden tabs too) to the tab area, so the pane sizes do
+ * not depend on autoresize rounding.
  */
 #import "NTWindowController.h"
+#import "NTPane.h"
+#import "NTPaneTree.h"
+#import "NTTabBar.h"
 #include <string.h>
 
-#define MIN_COLS 20
-#define MIN_ROWS 5
 #define STYLE (NSTitledWindowMask | NSClosableWindowMask | NSMiniaturizableWindowMask | NSResizableWindowMask)
 
 static NSString *utf8String(const char *s)
@@ -16,66 +21,118 @@ static NSString *utf8String(const char *s)
     return str ? [str autorelease] : [NSString stringWithCString:s];
 }
 
+@interface NTWindowController (Private)
+- (NSRect)tabArea;
+- (BOOL)barShown;
+- (NTPaneTree *)treeOfPane:(NTPane *)p;
+- (int)paneTotal;
+- (void)updateTitle;
+- (void)retirePane:(NTPane *)p;
+- (void)showActiveTab;
+- (void)removeEndedPane:(NTPane *)p;
+@end
+
 @implementation NTWindowController
 
 - (id)initWithCols:(int)c rows:(int)r delegate:(id)d
 {
     NSRect content, screen = [[NSScreen mainScreen] frame];
-    NSSize cell = [NTTermView cellSize];
     NSView *box;
-    NSScroller *scroller;
+    NTPane *pane;
+    NTPaneTree *tree;
 
     [super init];
     delegate = d;
-    session = [[NTSession alloc] initWithCols:c rows:r client:self];
-    if (!session) { [self release]; return nil; }
-    view = [[NTTermView alloc] initWithSession:session];
+    tabs = [[NSMutableArray alloc] init];
     content.origin = NSZeroPoint;
-    content.size = [view contentSizeForCols:c rows:r];
+    content.size = [self contentSizeForCols:c rows:r];
     window = [[NSWindow alloc] initWithContentRect:content styleMask:STYLE
         backing:NSBackingStoreBuffered defer:NO];
     [window setReleasedWhenClosed:NO];
-    /* The content: the term view at the origin, the scroller at the right edge. */
     box = [[NSView alloc] initWithFrame:content];
-    [box setAutoresizesSubviews:YES];
-    [view setFrame:NSMakeRect(0, 0, c * cell.width, r * cell.height)];
-    [view setAutoresizingMask:NSViewWidthSizable | NSViewHeightSizable];
-    [box addSubview:view];
-    scroller = [[NSScroller alloc] initWithFrame:NSMakeRect(c * cell.width, 0,
-        [NSScroller scrollerWidth], r * cell.height)];
-    [scroller setAutoresizingMask:NSViewMinXMargin | NSViewHeightSizable];
-    [box addSubview:scroller];
-    [scroller release];
-    [view setScroller:scroller];
+    [box setAutoresizesSubviews:NO];
     [window setContentView:box];
     [box release];
-    [window setResizeIncrements:cell];
+    pane = [[NTPane alloc] initWithFrame:[self tabArea] owner:self paneId:++lastPaneId];
+    if (!pane) { [self release]; return nil; }
+    tree = [[NTPaneTree alloc] initWithPane:pane owner:self];
+    [pane release];
+    [tabs addObject:tree];
+    [tree release];
+    [box addSubview:[tree rootView]];
+    [window setResizeIncrements:[NTTermView cellSize]];
     [window setTitle:@"NeXTerm"];
     [window setDelegate:self];
     [window setFrameTopLeftPoint:NSMakePoint(80, screen.size.height - 60)];
-    [window makeFirstResponder:view];
+    [window makeFirstResponder:[pane view]];
     return self;
 }
 
 - (void)dealloc
 {
-    [view detach];
-    [session close];
+    int i;
+    for (i = 0; i < (int)[tabs count]; i++) [[tabs objectAtIndex:i] teardown];
     [window setDelegate:nil];
     [window release];
-    [view release];
-    [session release];
+    [tabs release];
+    [tabBar release];
     [super dealloc];
 }
 
 - (NSWindow *)window { return window; }
-- (NTSession *)session { return session; }
-- (NTTermView *)view { return view; }
+- (int)tabCount { return [tabs count]; }
+- (int)activeTabIndex { return activeTab; }
+- (NTPaneTree *)treeAtIndex:(int)i { return [tabs objectAtIndex:i]; }
+- (NTPaneTree *)activeTree { return [tabs count] ? [tabs objectAtIndex:activeTab] : nil; }
+- (NTPane *)activePane { return [[self activeTree] activePane]; }
+- (NTSession *)session { return [[self activePane] session]; }
+- (NTTermView *)view { return [[self activePane] view]; }
+
+- (NTPane *)paneWithId:(int)n
+{
+    int i;
+    NTPane *p;
+    for (i = 0; i < (int)[tabs count]; i++)
+        if ((p = [[tabs objectAtIndex:i] paneWithId:n])) return p;
+    return nil;
+}
+
+- (NTPaneTree *)treeOfPane:(NTPane *)p
+{
+    int i;
+    for (i = 0; i < (int)[tabs count]; i++)
+        if ([[tabs objectAtIndex:i] containsPane:p]) return [tabs objectAtIndex:i];
+    return nil;
+}
+
+- (int)paneTotal
+{
+    int i, n = 0;
+    for (i = 0; i < (int)[tabs count]; i++) n += [[tabs objectAtIndex:i] paneCount];
+    return n;
+}
+
+- (BOOL)barShown { return [tabs count] >= 2; }
+
+/* The content view less the bar at the top. */
+- (NSRect)tabArea
+{
+    NSRect b = [[window contentView] bounds];
+    if ([self barShown]) b.size.height -= [NTTabBar barHeight];
+    return b;
+}
+
+- (NSSize)contentSizeForCols:(int)c rows:(int)r
+{
+    NSSize s = [NTPane sizeForCols:c rows:r];
+    if ([self barShown]) s.height += [NTTabBar barHeight];
+    return s;
+}
 
 - (BOOL)start
 {
     NSString *why = nil;
-    if (![session start:&why]) {
+    if (![[self activePane] start:&why]) {
         NSRunAlertPanel(@"NeXTerm", why, @"OK", nil, nil);
         return NO;
     }
@@ -83,85 +140,257 @@ static NSString *utf8String(const char *s)
     return YES;
 }
 
-/* ---------------------------------------------------------- session client */
-
-- (void)sessionDidReceiveData:(NTSession *)s
+- (NTPane *)makePaneWithFrame:(NSRect)f
 {
-    unsigned int ev = nt_take_events([s term]);
-    if (ev & NT_EV_TITLE) {
-        const char *t = nt_title([s term]);
-        [window setTitle:t[0] ? utf8String(t) : @"NeXTerm"];
+    NTPane *p = [[NTPane alloc] initWithFrame:f owner:self paneId:lastPaneId + 1];
+    if (!p || ![p start:NULL]) {
+        [p teardown];
+        [p release];
+        NSBeep();
+        return nil;
     }
-    if (ev & NT_EV_BELL) NSBeep();
-    /* A selection that moved or went away: its cells must draw again. */
-    if (ev & (NT_EV_COLORS | NT_EV_SELECTION)) nt_mark_all_dirty([s term]);
-    [view scheduleFrame];
-    if ([delegate respondsToSelector:@selector(windowController:sessionDataArrived:)])
-        [delegate windowController:self sessionDataArrived:s];
+    lastPaneId++;
+    return [p autorelease];
 }
 
-- (void)sessionDidEnd:(NTSession *)s
+- (void)hangupAll
 {
-    [view drawFrameNow];
+    int i, j;
+    for (i = 0; i < (int)[tabs count]; i++) {
+        NTPaneTree *t = [tabs objectAtIndex:i];
+        for (j = 0; j < [t paneCount]; j++) [[[t paneAtIndex:j] session] hangup];
+    }
+}
+
+/* ---------------------------------------------------------------- title */
+
+- (void)updateTitle
+{
+    const char *t = [[self activeTree] title];
+    [window setTitle:t && t[0] ? utf8String(t) : @"NeXTerm"];
+}
+
+/* ------------------------------------------------------------ pane notices */
+
+- (void)pane:(NTPane *)p events:(unsigned int)ev
+{
+    NTPaneTree *t = [self treeOfPane:p];
+
+    if ((ev & NT_EV_TITLE) && p == [self activePane]) [self updateTitle];
+    if (ev & NT_EV_BELL) NSBeep();
+    if (t && t != [self activeTree]) [t setActivity:YES];   /* the tab mark (M3.1) */
+    if ([delegate respondsToSelector:@selector(windowController:sessionDataArrived:)])
+        [delegate windowController:self sessionDataArrived:[p session]];
+}
+
+/* Inside -[NTSession dataReady:]: nothing may be freed here (rule 2). The delayed perform
+   retains the pane until removeEndedPane: has run. */
+- (void)paneEnded:(NTPane *)p
+{
     if ([delegate respondsToSelector:@selector(windowController:sessionEnded:)])
-        [delegate windowController:self sessionEnded:s];
-    if (!closing) [window performClose:nil];
+        [delegate windowController:self sessionEnded:[p session]];
+    [self performSelector:@selector(removeEndedPane:) withObject:p afterDelay:0];
+}
+
+- (void)removeEndedPane:(NTPane *)p
+{
+    if (closing || [p isTornDown]) return;
+    [self removePane:p];
+}
+
+- (void)paneBecameActive:(NTPane *)p
+{
+    NTPaneTree *t = [self treeOfPane:p];
+    if (!t) return;
+    [t setActivePane:p];
+    if (t == [self activeTree]) [self updateTitle];
+}
+
+/* --------------------------------------------------------------- closing */
+
+/* Tell the delegate about the shell of p, then tear p down. */
+- (void)retirePane:(NTPane *)p
+{
+    if ([p isTornDown]) return;
+    if ([delegate respondsToSelector:@selector(windowController:closedPid:fd:)])
+        [delegate windowController:self closedPid:[[p session] pid] fd:[[p session] masterFd]];
+    [p teardown];
+}
+
+/* Show the active tab: its root view in the tab area, its active pane the first responder. */
+- (void)showActiveTab
+{
+    NTPaneTree *t = [self activeTree];
+    if (!t) return;
+    [t setFrame:[self tabArea]];
+    [[window contentView] addSubview:[t rootView]];
+    [t setActivity:NO];
+    [window makeFirstResponder:[[t activePane] view]];
+    [self updateTitle];
+    [window display];
+}
+
+- (void)removePane:(NTPane *)p
+{
+    NTPaneTree *t = [self treeOfPane:p];
+    int i;
+
+    if (!t || closing) return;
+    if ([self paneTotal] == 1) {   /* the last pane closes the window */
+        [window performClose:nil];
+        return;
+    }
+    [[p retain] autorelease];
+    /* The window does not retain its first responder (rule 3). */
+    if ([window firstResponder] == (NSResponder *)[p view]) [window makeFirstResponder:window];
+    [self retirePane:p];
+    [t removePane:p];
+    if ([t paneCount] > 0) {
+        if (t == [self activeTree]) [window makeFirstResponder:[[t activePane] view]];
+        return;
+    }
+    /* The tab is empty: drop it, and show a neighbour when it was the active tab.
+       (M3.1: the bar goes when one tab is left.) */
+    i = [tabs indexOfObjectIdenticalTo:t];
+    [[t retain] autorelease];
+    [tabs removeObjectAtIndex:i];
+    if (i < activeTab) activeTab--;
+    else if (i == activeTab) {
+        if (activeTab >= (int)[tabs count]) activeTab = [tabs count] - 1;
+        [self showActiveTab];
+    }
+}
+
+- (void)closeActive:(id)sender
+{
+    NTPane *p = [self activePane];
+    if (p) [self removePane:p];
+}
+
+- (BOOL)windowShouldClose:(id)sender
+{
+    closing = YES;
+    [self hangupAll];
+    return YES;
+}
+
+/* Rule 4: tear down every pane of every tab, then tell the delegate. */
+- (void)windowWillClose:(NSNotification *)n
+{
+    NSArray *a = [NSArray arrayWithArray:tabs];
+    int i, j;
+
+    closing = YES;
+    for (i = 0; i < (int)[a count]; i++) {
+        NTPaneTree *t = [a objectAtIndex:i];
+        for (j = 0; j < [t paneCount]; j++) [self retirePane:[t paneAtIndex:j]];
+        [t teardown];
+    }
+    if ([delegate respondsToSelector:@selector(windowControllerDidClose:)])
+        [delegate windowControllerDidClose:self];
 }
 
 /* ------------------------------------------------------------------ resize */
 
 - (NSSize)windowWillResize:(NSWindow *)w toSize:(NSSize)frameSize
 {
-    NSSize cell = [NTTermView cellSize];
+    NSSize cell = [NTTermView cellSize], min = NSZeroSize, m;
     NSRect f = NSMakeRect(0, 0, frameSize.width, frameSize.height);
     NSRect c = [NSWindow contentRectForFrameRect:f styleMask:STYLE];
-    float sw = [NSScroller scrollerWidth];
-    int cols = (int)((c.size.width - sw) / cell.width + 0.5), rows = (int)(c.size.height / cell.height + 0.5);
+    float sw = [NSScroller scrollerWidth], bar = [self barShown] ? [NTTabBar barHeight] : 0;
+    int i, cols, rows;
 
-    if (cols < MIN_COLS) cols = MIN_COLS;
-    if (rows < MIN_ROWS) rows = MIN_ROWS;
-    c.size = [view contentSizeForCols:cols rows:rows];
+    for (i = 0; i < (int)[tabs count]; i++) {
+        m = [[tabs objectAtIndex:i] minSize];
+        if (m.width > min.width) min.width = m.width;
+        if (m.height > min.height) min.height = m.height;
+    }
+    if ([[self activeTree] paneCount] <= 1) {   /* one pane: snap to whole cells */
+        cols = (int)((c.size.width - sw) / cell.width + 0.5);
+        rows = (int)((c.size.height - bar) / cell.height + 0.5);
+        if (cols < NT_MIN_COLS) cols = NT_MIN_COLS;
+        if (rows < NT_MIN_ROWS) rows = NT_MIN_ROWS;
+        c.size = [self contentSizeForCols:cols rows:rows];
+    }
+    if (c.size.width < min.width) c.size.width = min.width;
+    if (c.size.height - bar < min.height) c.size.height = min.height + bar;
     return [NSWindow frameRectForContentRect:c styleMask:STYLE].size;
 }
 
 - (void)windowDidResize:(NSNotification *)n
 {
-    NSSize cell = [NTTermView cellSize], sz = [view frame].size;
-    /* The term view is a subview now: round, so that an autoresize of 799.99 still gives 100. */
-    int cols = (int)(sz.width / cell.width + 0.5), rows = (int)(sz.height / cell.height + 0.5);
-    nt_term *t = [session term];
+    NTPane *p = [self activePane];
+    int c0 = [p cols], r0 = [p rows], i;
+    NSRect area = [self tabArea];
 
-    if (cols < 1 || rows < 1 || (cols == nt_cols(t) && rows == nt_rows(t))) return;
-    [session resizeCols:cols rows:rows];
-    [view setNeedsDisplay:YES];
-    [window display];
+    for (i = 0; i < (int)[tabs count]; i++) [[tabs objectAtIndex:i] setFrame:area];
+    if ([p cols] != c0 || [p rows] != r0) [window display];
 }
 
 - (void)setCols:(int)c rows:(int)r
 {
-    [window setContentSize:[view contentSizeForCols:c rows:r]];
+    [window setContentSize:[self contentSizeForCols:c rows:r]];
     [self windowDidResize:nil];
 }
 
-/* ------------------------------------------------------------ focus, close */
+/* ------------------------------------------------------------ focus */
 
-- (void)windowDidBecomeKey:(NSNotification *)n { [view setFocused:YES]; }
-- (void)windowDidResignKey:(NSNotification *)n { [view setFocused:NO]; }
-
-- (BOOL)windowShouldClose:(id)sender
+/* The first responder is the active pane's view; it is focused while the window is key. */
+- (void)windowDidBecomeKey:(NSNotification *)n
 {
-    closing = YES;
-    [session hangup];
-    return YES;
+    id f = [window firstResponder];
+    if ([f isKindOfClass:[NTTermView class]]) [f setFocused:YES];
 }
 
-- (void)windowWillClose:(NSNotification *)n
+- (void)windowDidResignKey:(NSNotification *)n
 {
-    closing = YES;
-    [session close];   /* the flush timer retains the session: stop it before this controller goes */
-    [view detach];
-    if ([delegate respondsToSelector:@selector(windowControllerDidClose:)])
-        [delegate windowControllerDidClose:self];
+    id f = [window firstResponder];
+    if ([f isKindOfClass:[NTTermView class]]) [f setFocused:NO];
+}
+
+/* ------------------------------------------------------------ layout dump */
+
+- (void)appendLayout:(NSMutableData *)d windowIndex:(int)wi
+{
+    NSSize cs = [[window contentView] frame].size;
+    const char *title = [[self activeTree] title];
+    int i;
+
+    NTLayoutPrintf(d, "window %d %s tabs %d active %d bar %s content %dx%d title ", wi,
+        [window isKeyWindow] ? "key" : "nokey", (int)[tabs count], activeTab,
+        [self barShown] ? "yes" : "no", (int)cs.width, (int)cs.height);
+    NTLayoutQuoted(d, title && title[0] ? title : "NeXTerm");
+    NTLayoutPrintf(d, "\n");
+    for (i = 0; i < (int)[tabs count]; i++) {
+        NTPaneTree *t = [tabs objectAtIndex:i];
+        NTLayoutPrintf(d, "tab %d panes %d active P%d mark %s label ", i, [t paneCount],
+            [[t activePane] paneId], [t activity] ? "yes" : "no");
+        NTLayoutQuoted(d, [t label]);
+        NTLayoutPrintf(d, "\n");
+        [t appendLayout:d tab:i];
+    }
+}
+
+/* ------------------------------------------------------------ tabs (M3.1) */
+
+- (void)newTab:(id)sender { NSBeep(); }
+- (void)selectNextTab:(id)sender { NSBeep(); }
+- (void)selectPreviousTab:(id)sender { NSBeep(); }
+- (void)closeTab:(id)sender { NSBeep(); }
+- (void)tabBarClicked:(id)sender { }
+
+- (void)selectTabAtIndex:(int)i
+{
+    NTPaneTree *old = [self activeTree];
+    id f = [window firstResponder];
+
+    if (i < 0 || i >= (int)[tabs count] || i == activeTab) return;
+    if ([f isKindOfClass:[NTTermView class]] && [[f superview] isKindOfClass:[NTPane class]] &&
+        [old containsPane:(NTPane *)[f superview]])
+        [window makeFirstResponder:window];
+    [[old rootView] removeFromSuperview];
+    activeTab = i;
+    [self showActiveTab];
 }
 
 @end

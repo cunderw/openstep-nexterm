@@ -13,13 +13,17 @@
 @implementation NTAppDelegate
 
 /*
- * Main menu: Edit (with the OPENSTEP Find submenu), Windows, Services, Hide, Quit.
+ * Main menu: Shell, Edit (with the OPENSTEP Find submenu), Windows, Services, Hide, Quit.
+ * The Shell and Windows actions have no target: they go along the responder chain (the
+ * term view, the pane, the window, the window controller, NSApp, this delegate).
+ * A Shift key equivalent is the shifted character (test/KEYS.txt, "M3 keys and ptys").
  * Copy, Paste and Select All go to the first responder (the term view, M2.5).
  * The Find items go to the shared NTFindPanel (M2.6).
  */
 - (void)buildMenu
 {
     NSMenu *main = [[NSMenu alloc] initWithTitle:@"NeXTerm"];
+    NSMenu *shell = [[NSMenu alloc] initWithTitle:@"Shell"];
     NSMenu *edit = [[NSMenu alloc] initWithTitle:@"Edit"];
     NSMenu *find = [[NSMenu alloc] initWithTitle:@"Find"];
     NSMenu *windows = [[NSMenu alloc] initWithTitle:@"Windows"];
@@ -27,6 +31,14 @@
     NTFindPanel *fp = [NTFindPanel sharedPanel];
     NSArray *types = [NSArray arrayWithObject:NSStringPboardType];
     id item;
+
+    [shell addItemWithTitle:@"New Window" action:@selector(newWindow:) keyEquivalent:@"n"];
+    [shell addItemWithTitle:@"New Tab" action:@selector(newTab:) keyEquivalent:@"t"];
+    [shell addItemWithTitle:@"Split Side by Side" action:@selector(splitVertically:) keyEquivalent:@"k"];
+    [shell addItemWithTitle:@"Split Top and Bottom" action:@selector(splitHorizontally:) keyEquivalent:@"K"];
+    [shell addItemWithTitle:@"Close" action:@selector(closeActive:) keyEquivalent:@"w"];
+    item = [main addItemWithTitle:@"Shell" action:0 keyEquivalent:@""];
+    [main setSubmenu:shell forItem:item];
 
     [find addItemWithTitle:@"Find Panel..." action:@selector(orderFrontFindPanel:) keyEquivalent:@"f"];
     [find addItemWithTitle:@"Find Next" action:@selector(findNext:) keyEquivalent:@"g"];
@@ -48,8 +60,12 @@
     [main setSubmenu:edit forItem:item];
 
     [windows addItemWithTitle:@"Arrange in Front" action:@selector(arrangeInFront:) keyEquivalent:@""];
+    [windows addItemWithTitle:@"Next Tab" action:@selector(selectNextTab:) keyEquivalent:@"}"];
+    [windows addItemWithTitle:@"Previous Tab" action:@selector(selectPreviousTab:) keyEquivalent:@"{"];
+    [windows addItemWithTitle:@"Next Pane" action:@selector(selectNextPane:) keyEquivalent:@"]"];
+    [windows addItemWithTitle:@"Previous Pane" action:@selector(selectPreviousPane:) keyEquivalent:@"["];
     [windows addItemWithTitle:@"Miniaturize Window" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
-    [windows addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"w"];
+    [windows addItemWithTitle:@"Close Window" action:@selector(performClose:) keyEquivalent:@"W"];
     item = [main addItemWithTitle:@"Windows" action:0 keyEquivalent:@""];
     [main setSubmenu:windows forItem:item];
     item = [main addItemWithTitle:@"Services" action:0 keyEquivalent:@""];
@@ -85,6 +101,10 @@
     }
 }
 
+- (NSArray *)controllers { return controllers; }
+
+- (void)newWindow:(id)sender { NSBeep(); }
+
 - (void)windowController:(NTWindowController *)wc sessionDataArrived:(NTSession *)s
 {
     [hook sessionData];
@@ -95,10 +115,16 @@
     [hook sessionEnded];
 }
 
+- (void)windowController:(NTWindowController *)wc closedPid:(int)pid fd:(int)fd
+{
+    [hook shellClosedPid:pid fd:fd];
+}
+
 - (void)windowControllerDidClose:(NTWindowController *)wc
 {
     [[wc retain] autorelease];
-    [controllers removeObject:wc];
+    [controllers removeObjectIdenticalTo:wc];
+    [hook windowClosed:wc];
     if ([controllers count] == 0 && ![hook keepsAppAlive])
         [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0.5];
 }
@@ -107,7 +133,7 @@
 {
     int i;
     for (i = 0; i < (int)[controllers count]; i++)
-        [[[controllers objectAtIndex:i] session] hangup];
+        [[controllers objectAtIndex:i] hangupAll];
 }
 
 @end

@@ -22,6 +22,7 @@
  *   sel-set X0 L0 X1 L1    nt_sel_set (line space), then draw every row
  */
 #import "NTTestHook.h"
+#import "NTPane.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -69,13 +70,10 @@ static double viewDeadline, viewStart;
 
 @implementation NTTestHook (View)
 
+/* The scroller of the active pane (M3: the scroller is in the pane, not in the content view). */
 - (NSScroller *)viewScroller
 {
-    NSArray *a = [[[wc window] contentView] subviews];
-    int i;
-    for (i = 0; i < (int)[a count]; i++)
-        if ([[a objectAtIndex:i] isKindOfClass:[NSScroller class]]) return [a objectAtIndex:i];
-    return nil;
+    return [[wc activePane] scroller];
 }
 
 - (void)logView:(const char *)verb

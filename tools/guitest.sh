@@ -31,7 +31,7 @@
 # Steps: launch with nxlaunch and NEXTERM_TEST, wait for hook.ready, click the window and send a
 # probe key until the view gets it (OPENSTEP gives keys to an nxlaunch'd window only after a click),
 # run the -keys actions, wait for hook.result, take the shot, stop the app, get each dump named by a
-# "dump" or "dump-view" verb and diff it with test/gui/<dump name>. Every wait has a deadline, and a deadline is a FAIL.
+# "dump", "dump-view", "dump-layout" or "dump-pane" verb and diff it with test/gui/<dump name>. Every wait has a deadline, and a deadline is a FAIL.
 # The last line is GUITEST-PASS or GUITEST-FAIL; the exit status follows it.
 #
 # The build VM needs what the user's VM has: vim, less, nano, top and ncurses (import
@@ -167,7 +167,7 @@ stop_app() {
 }
 
 # ---------------------------------------------------------------- launch
-g "if [ ! -d $T ]; then mkdir $T; fi; chmod 777 $T; rm -f $T/hook.* $T/*.dump $T/*.stats $T/app.log $T/app.pid; [ -x $APP/NeXTerm ] && [ -x $NXL ] && echo HAVE-APP" > "$OUT/precheck.txt"
+g "if [ ! -d $T ]; then mkdir $T; fi; chmod 777 $T; rm -f $T/hook.* $T/*.dump $T/*.layout $T/*.stats $T/app.log $T/app.pid; [ -x $APP/NeXTerm ] && [ -x $NXL ] && echo HAVE-APP" > "$OUT/precheck.txt"
 grep -q "HAVE-APP" "$OUT/precheck.txt" || { cat "$OUT/precheck.txt"; echo "GUITEST-FAIL $TEST: app or nxlaunch missing in $VM:$GD (build first)"; exit 1; }
 g put "$CMDS" "$T/test.cmds" >/dev/null
 syslog_count() { g 'egrep -c "FREED|objc" /usr/adm/messages' | tr -dc '0-9'; }
@@ -292,7 +292,8 @@ fi
 # ---------------------------------------------------------------- dumps
 CHECKED=0; UNCHECKED=0
 if [ -z "$FAILWHY" ]; then
-  for d in $(awk '$1 == "dump" || $1 == "dump-view" || $1 == "stats" {print $2}' "$CMDS"); do
+  for d in $(awk '$1 == "dump" || $1 == "dump-view" || $1 == "dump-layout" || $1 == "stats" {print $2}
+                 $1 == "dump-pane" {print $3}' "$CMDS"); do
     b=$(basename "$d")
     g get "$T/$d" "$OUT/$b" >/dev/null 2>&1
     [ -s "$OUT/$b" ] || { fail "dump $d: no file from the guest"; continue; }

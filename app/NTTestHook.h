@@ -28,24 +28,59 @@
  *                    only) and the hook lets go of the window controller, so it can be freed.
  *                    After close, only pause, wait-gone, expect-closed, expect-reaped and quit
  *                    are allowed.
- *   wait-gone SECS   wait until the shell process of the closed window is gone (kill 0 gives ESRCH)
- *   expect-closed    fail unless the master fd of the closed window is closed
- *   expect-reaped    fail unless the app has reaped that shell (wait4 WNOHANG gives ECHILD).
- *                    The hook cannot see a zombie any other way: OPENSTEP ps does not list
- *                    zombies, and kill 0 gives ESRCH for one.
+ *   wait-gone SECS   wait until the shell of EVERY pane closed so far is gone (kill 0 gives ESRCH)
+ *   expect-closed    fail unless the master fd of every pane closed so far is closed. (A fd
+ *                    number that a later pane reuses reads as open: check before new panes.)
+ *   expect-reaped    fail unless the app has reaped every shell closed so far (wait4 WNOHANG
+ *                    gives ECHILD). The hook cannot see a zombie any other way: OPENSTEP ps
+ *                    does not list zombies, and kill 0 gives ESRCH for one.
+ *                    The window controllers report each closed pane (pid and master fd) to the
+ *                    hook, so these three verbs also check panes that closed without "close".
  *   pause SECS       wait SECS
- * A wait that reaches its deadline FAILS the test. newtab and split fail as
- * "not in this build" (M3).
+ * A wait that reaches its deadline FAILS the test.
+ *
+ * Every verb above acts on the active pane of the active tab of the hook's window
+ * (-[NTWindowController view] and -session).
+ *
+ * M3 verbs:
+ *   dump-layout PATH     the layout dump (below); also written to hook.layout
+ *   dump-pane ID PATH    nt_dump of pane ID (P1, P2, ...) of the hook's window, no focus change
+ *   wait-count windows|tabs|panes N SECS
+ *                        wait until the count is N: windows of the app, tabs of the hook's
+ *                        window, panes of its active tab (0 when the hook has no window)
+ *   allow-exit           after it, a shell exit or a window close does not fail the test, and
+ *                        the app stays up until quit (the hook lets go of a closed window)
+ *   keyequiv CHAR [shift]
+ *                        a Command key event (CHAR in characters and charactersIgnoringModifiers,
+ *                        as test/KEYS.txt measured; give the shifted character, K or {, with
+ *                        shift) to [[NSApp mainMenu] performKeyEquivalent:]. Fails unless YES.
+ * With no window (after close, or after the last window closed under allow-exit) only pause,
+ * wait-gone, expect-closed, expect-reaped, wait-count, dump-layout, allow-exit and quit run.
+ * quit, hook.quit and a failure terminate the app without the quit confirm (-skipsQuitConfirm).
+ *
+ * Layout dump (one line each; the units fill in more lines, the format stays):
+ *   windows N current I                      I: the hook's window, "none" when it has none
+ *   window I key|nokey tabs N active T bar yes|no content WxH title "TITLE"
+ *   tab T panes N active P<n> mark yes|no label "LABEL"
+ *   tree T EXPR                              P<n>, V(a,b) side by side, H(a,b) stacked
+ *   pane P<n> tab T COLSxROWS at X,Y size WxH [active] [focus]
+ * X,Y: the pane's top-left in the window content view (top-left origin, pixels). active: the
+ * tab's active pane; focus: the first responder of a key window. Strings in quotes, with
+ * " and \ escaped by \. No pids and no screen positions, so the dump is stable.
  *
  * Other verbs go to the category dispatchers in turn: NTTestHookView.m (scrollback view,
- * M2.4), NTTestHookInput.m (mouse, pasteboard, Services, drop, M2.5) and NTTestHookFind.m
- * (Find, M2.6). A verb that none of them takes fails as "unknown verb".
+ * M2.4), NTTestHookInput.m (mouse, pasteboard, Services, drop, M2.5), NTTestHookFind.m
+ * (Find, M2.6), NTTestHookTabs.m (tabs and windows, M3.1) and NTTestHookPanes.m (split
+ * panes, M3.2). A verb that none of them takes fails as "unknown verb".
  */
 #import <AppKit/AppKit.h>
 #import "NTWindowController.h"
 
 /* Wait states (the state ivar). W_PBOARD asks -pboardWaitDone (NTTestHookInput.m). */
-enum { W_NONE, W_PROBE, W_IDLE, W_TEXT, W_GONE, W_PAUSE, W_PBOARD };
+enum { W_NONE, W_PROBE, W_IDLE, W_TEXT, W_GONE, W_PAUSE, W_PBOARD, W_COUNT };
+
+/* Closed shells that the hook remembers (wait-gone, expect-closed, expect-reaped). */
+#define NT_MAX_CLOSED 64
 
 /* The result of a category dispatcher: not its verb, or the result of -exec:. */
 #define NT_VERB_NOTMINE (-1)
@@ -57,8 +92,10 @@ int NTTestUnescape(char *s);
 
 @interface NTTestHook : NSObject
 {
-    NTWindowController *wc;      /* retained; nil after the close verb */
-    int closedByVerb, gonePid, closedFd;
+    NTWindowController *wc;      /* retained; nil after its window closed */
+    int closedByVerb, allowExit, terminating;
+    int closedPids[NT_MAX_CLOSED], closedFds[NT_MAX_CLOSED], nClosed;
+    int countKind, countN;       /* W_COUNT: 0 windows, 1 tabs, 2 panes */
     char **lines;
     int nlines, pc, state, finished;
     char path[1024], dir[1024];
@@ -70,8 +107,16 @@ int NTTestUnescape(char *s);
 - (void)begin;
 - (void)sessionData;
 - (void)sessionEnded;
-/* YES after the close verb: the app must not quit when its last window closes. */
+/* YES after the close verb or allow-exit: the app must not quit when its last window closes. */
 - (BOOL)keepsAppAlive;
+/* The app delegate: a pane's shell closed (pid, master fd before the close); a window closed. */
+- (void)shellClosedPid:(int)pid fd:(int)fd;
+- (void)windowClosed:(NTWindowController *)c;
+/* YES once the hook terminates the app (quit, hook.quit, a failure): no quit confirm (M3.3). */
+- (BOOL)skipsQuitConfirm;
+/* The hook's window (retained). M3.1 switches it (newwindow, window N). */
+- (NTWindowController *)controller;
+- (void)setController:(NTWindowController *)c;
 
 /* For the category files. */
 - (void)check;                   /* test the wait state now */
@@ -100,4 +145,12 @@ int NTTestUnescape(char *s);
 
 @interface NTTestHook (Find)
 - (int)findVerb:(const char *)verb rest:(char *)rest;
+@end
+
+@interface NTTestHook (Tabs)
+- (int)tabsVerb:(const char *)verb rest:(char *)rest;
+@end
+
+@interface NTTestHook (Panes)
+- (int)panesVerb:(const char *)verb rest:(char *)rest;
 @end
