@@ -222,6 +222,14 @@ static void infoLabel(NSView *v, NSRect r, NSString *s, NSFont *f)
     if (infoPanel && [infoPanel isKeyWindow]) [infoPanel performClose:sender];
 }
 
+/* Close reaches this object only when no window controller takes it: enable it only for the
+   key Info panel, so Close stays disabled when no terminal window and no panel is key. */
+- (BOOL)validateMenuItem:(id <NSMenuItem>)item
+{
+    if ([item action] == @selector(closeActive:)) return infoPanel && [infoPanel isKeyWindow];
+    return YES;
+}
+
 /* Info > Preferences... (Command-,). */
 - (void)orderFrontPreferences:(id)sender
 {
