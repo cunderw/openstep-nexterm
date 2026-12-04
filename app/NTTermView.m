@@ -117,7 +117,6 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (double)drawTotalMs { return drawTotal * 1000.0; }
 - (double)drawMaxMs { return drawMax * 1000.0; }
 - (void)setProbeTarget:(id)t { probeTarget = t; }
-- (int)scrollBack { return scrollBack; }
 
 /* ------------------------------------------------------------- scrollback */
 
@@ -145,6 +144,13 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     if (scrollBack > 0) scrollBack += (long)(now - lastPushed);
     lastPushed = now;
     [self clampScroll];
+}
+
+/* Up to date also between a push and the next frame. */
+- (int)scrollBack
+{
+    [self followPushes];
+    return scrollBack;
 }
 
 /* The scroller: value 0 puts the oldest line at the top, 1 is the live screen. */

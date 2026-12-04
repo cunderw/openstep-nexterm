@@ -1,0 +1,26 @@
+view top=-23 history=39
+row 0 |sel 16      gap      end                                                        |
+row 1 |sel 17      gap      end                                                        |
+row 2 |sel 18      gap      end                                                        |
+row 3 |sel 19      gap      end                                                        |
+row 4 |sel 20      gap      end                                                        |
+row 5 |sel 21      gap      end                                                        |
+row 6 |sel 22      gap      end                                                        |
+row 7 |sel 23      gap      end                                                        |
+row 8 |sel 24      gap      end                                                        |
+row 9 |sel 25      gap      end                                                        |
+row 10 |sel 26      gap      end                                                        |
+row 11 |sel 27      gap      end                                                        |
+row 12 |sel 28      gap      end                                                        |
+row 13 |sel 29      gap      end                                                        |
+row 14 |sel 30      gap      end                                                        |
+row 15 |sel 31      gap      end                                                        |
+row 16 |sel 32      gap      end                                                        |
+row 17 |sel 33      gap      end                                                        |
+row 18 |sel 34      gap      end                                                        |
+row 19 |sel 35      gap      end                                                        |
+row 20 |sel 36      gap      end                                                        |
+row 21 |sel 37      gap      end                                                        |
+row 22 |sel 38      gap      end                                                        |
+row 23 |sel 39      gap      end                                                        |
+sel 0,-10-79,-10

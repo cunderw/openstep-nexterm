@@ -1,8 +1,9 @@
 /*
  * NTTestHookView.m: test hook verbs for the scrollback view (M2.4).
  *
- *   press NAME [MODS]      a keyDown: event through the window, as a real key arrives
- *                          (the key verb writes nt_key bytes and does not pass the view).
+ *   press NAME [MODS]      a keyDown: event through -[NSWindow sendEvent:] to the first
+ *                          responder. Command keys do not reach the menu key equivalents.
+ *                          (The key verb writes nt_key bytes and does not pass the view.)
  *                          NAME: a character, space, return, tab, escape, backspace, enter,
  *                          up, down, left, right, home, end, pgup, pgdn, insert, delete.
  *                          MODS: shift, ctrl, alt, cmd, joined in one word (shift+ctrl).
@@ -14,12 +15,19 @@
  *   history N              nt_set_history N
  *   wait-view TOP SECS     wait until the view's top line (-scrollBack) is TOP. For real
  *                          keys and clicks (guitest.sh -keys). A deadline fails the test.
+ *   expect-blank ROW C0 C1 fail unless every pixel of cells C0..C1 of view row ROW, as drawn
+ *                          in the window, is the default background
+ *   expect-color ROW C0 C1 RRGGBB   the same with the colour RRGGBB (to 0x20 a channel,
+ *                          because the window depth can drop low bits)
+ *   sel-set X0 L0 X1 L1    nt_sel_set (line space), then draw every row
  */
 #import "NTTestHook.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+
+#define COLOR_SLACK 0x20
 
 /* A sender for -[NTTermView scrollerAction:] that names the part, as a click would. */
 @interface NTFakeScroller : NSObject
@@ -208,6 +216,77 @@ static double viewDeadline, viewStart;
     return NT_VERB_STOP;
 }
 
+/* Pixel (x, y) of one plane of bitmap data, bpp bits (at most 32). */
+static unsigned long pixelAt(const unsigned char *d, int bpr, int bpp, int x, int y)
+{
+    unsigned long v = 0, bit = (unsigned long)y * bpr * 8 + (unsigned long)x * bpp;
+    int i;
+    for (i = 0; i < bpp; i++, bit++) v = (v << 1) | ((d[bit >> 3] >> (7 - (bit & 7))) & 1);
+    return v;
+}
+
+/* Read back the drawn pixels of cells c0..c1 of view row `row`: all one colour, and that
+   colour rgb. Returns NT_VERB_GO, or fails the test. */
+- (int)expectRow:(int)row from:(int)c0 to:(int)c1 color:(unsigned int)rgb
+{
+    NTTermView *v = [wc view];
+    nt_term *t = [[wc session] term];
+    NSSize cell = [NTTermView cellSize];
+    NSBitmapImageRep *bm;
+    NSColor *c;
+    NSRect r;
+    unsigned char *planes[5];
+    unsigned long first[5];
+    int w, h, bpp, bpr, x, y, p, np, bad = 0;
+    unsigned int got;
+    char msg[400];
+
+    if (row < 0 || row >= nt_rows(t) || c0 < 0 || c1 < c0 || c1 >= nt_cols(t)) {
+        [self fail:"expect-blank/expect-color: cells out of range"];
+        return NT_VERB_STOP;
+    }
+    [v drawFrameNow];
+    r = NSMakeRect(c0 * cell.width, (nt_rows(t) - 1 - row) * cell.height, (c1 - c0 + 1) * cell.width, cell.height);
+    [v lockFocus];
+    bm = [[NSBitmapImageRep alloc] initWithFocusedViewRect:r];
+    c = NSReadPixel(NSMakePoint(r.origin.x + 0.5, r.origin.y + 0.5));
+    [v unlockFocus];
+    c = [c colorUsingColorSpaceName:NSCalibratedRGBColorSpace];
+    /* A planar bitmap (the guest window server gives one) has one plane for each sample. */
+    np = bm ? ([bm isPlanar] ? [bm numberOfPlanes] : 1) : 0;
+    bpp = bm ? ([bm isPlanar] ? [bm bitsPerSample] : [bm bitsPerPixel]) : 0;
+    if (!bm || !c || np < 1 || np > 5 || bpp < 1 || bpp > 32) {
+        sprintf(msg, "cannot read the pixels back (bitmap %s, %d planes, %d bits, colour %s)",
+                bm ? "ok" : "nil", np, bpp, c ? "ok" : "nil");
+        [bm release];
+        [self fail:msg];
+        return NT_VERB_STOP;
+    }
+    [bm getBitmapDataPlanes:planes];
+    w = [bm pixelsWide];
+    h = [bm pixelsHigh];
+    bpr = [bm bytesPerRow];
+    for (p = 0; p < np; p++) first[p] = pixelAt(planes[p], bpr, bpp, 0, 0);
+    for (y = 0; y < h; y++)
+        for (x = 0; x < w; x++)
+            for (p = 0; p < np; p++)
+                if (pixelAt(planes[p], bpr, bpp, x, y) != first[p]) { bad++; break; }
+    [bm release];
+    got = ((unsigned int)([c redComponent] * 255 + 0.5) << 16) | ((unsigned int)([c greenComponent] * 255 + 0.5) << 8) |
+          (unsigned int)([c blueComponent] * 255 + 0.5);
+    if (bad || abs((int)((got >> 16) & 255) - (int)((rgb >> 16) & 255)) > COLOR_SLACK ||
+        abs((int)((got >> 8) & 255) - (int)((rgb >> 8) & 255)) > COLOR_SLACK ||
+        abs((int)(got & 255) - (int)(rgb & 255)) > COLOR_SLACK) {
+        sprintf(msg, "row %d cells %d-%d: %d of %d pixels differ from the first; first pixel #%06X, expected #%06X "
+                "(%d planes of %d bits)", row, c0, c1, bad, w * h, got, rgb, np, bpp);
+        [self fail:msg];
+        return NT_VERB_STOP;
+    }
+    sprintf(msg, "row %d cells %d-%d: %dx%d pixels, all #%06X (%d planes of %d bits)", row, c0, c1, w, h, got, np, bpp);
+    [self log:msg];
+    return NT_VERB_GO;
+}
+
 - (int)viewVerb:(const char *)verb rest:(char *)rest
 {
     char tmp[256];
@@ -220,6 +299,26 @@ static double viewDeadline, viewStart;
     if (strcmp(verb, "scroller") == 0) return [self scroller:rest];
     if (strcmp(verb, "expect-scroller") == 0) return [self expectScroller:rest];
     if (strcmp(verb, "wait-view") == 0) return [self waitView:rest];
+    if (strcmp(verb, "expect-blank") == 0 || strcmp(verb, "expect-color") == 0) {
+        nt_term *t = [[wc session] term];
+        int row, c0, c1;
+        unsigned int rgb = nt_rgb(t, NT_COLOR_DEFAULT, nt_mode(t, NT_MODE_REVERSE));
+        int n = sscanf(rest, "%d %d %d %x", &row, &c0, &c1, &rgb);
+        if (n != (verb[7] == 'b' ? 3 : 4)) {
+            [self fail:"expect-blank needs ROW COL0 COL1; expect-color needs ROW COL0 COL1 RRGGBB"];
+            return NT_VERB_STOP;
+        }
+        return [self expectRow:row from:c0 to:c1 color:rgb];
+    }
+    if (strcmp(verb, "sel-set") == 0) {
+        nt_term *t = [[wc session] term];
+        int x0, l0, x1, l1;
+        if (sscanf(rest, "%d %d %d %d", &x0, &l0, &x1, &l1) != 4) { [self fail:"sel-set needs X0 L0 X1 L1"]; return NT_VERB_STOP; }
+        nt_sel_set(t, x0, l0, x1, l1);
+        nt_mark_all_dirty(t);
+        [[wc view] drawFrameNow];
+        return NT_VERB_GO;
+    }
     if (strcmp(verb, "history") == 0) {
         int n = atoi(rest);
         if (n < 0 || (n == 0 && rest[0] != '0')) { [self fail:"history needs N >= 0"]; return NT_VERB_STOP; }

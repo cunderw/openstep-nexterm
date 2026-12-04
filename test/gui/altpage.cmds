@@ -1,12 +1,22 @@
 # altpage: on the alternate screen, Shift-Page Up goes to the program and the view stays at
 # the live screen. The guest less has no binding for ESC[5;2~, so its page stays; the view must
 # still show the live screen. Under cat -v the key's bytes show: a view that took the key shows
-# none. Back on the main screen, Shift-Page Up pages the view again.
+# none. Back on the main screen, Shift-Page Up pages the view again. A view that is scrolled back
+# when less starts shows the live screen.
 wait-idle 1500
 send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
 wait-idle 1000
-send for i in {1..100}; do echo fill $i; done; awk 'BEGIN { for (i = 1; i <= 200; i++) print "text line " i }' < /dev/null > /tmp/nt-alt.txt; less /tmp/nt-alt.txt\r
+send for i in {1..100}; do echo fill $i; done; awk 'BEGIN { for (i = 1; i <= 200; i++) print "text line " i }' < /dev/null > /tmp/nt-alt.txt; echo fill-""done\r
+wait-text fill-done 20
+wait-idle 500
+# scrolled back on the main screen, a program switches to the alternate screen (send does not
+# reset the view): the view shows the live screen and the scroller is off
+press pgup shift
+send less /tmp/nt-alt.txt\r
 wait-text text line 23 20
+wait-idle 500
+dump-view altpage-enter.view
+expect-scroller 1 1
 send \x20\x20
 wait-text text line 69 10
 wait-idle 500
