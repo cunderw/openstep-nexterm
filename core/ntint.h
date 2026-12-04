@@ -168,6 +168,12 @@ void nt__hist_clear(nt_term *t);
 void nt__sel_scrolled(nt_term *t, int top, int bot, int n, int pushed);
 /* Clear the selection (resize, RIS, ED 3, alternate screen switch). */
 void nt__sel_reset(nt_term *t);
+/*
+ * Nonzero when cell x of line `line` (cells c, n of them) is the cell that a wide
+ * character left in the last column when it did not fit and wrapped. It is not
+ * text: nt_sel_text, the WORD unit and nt_search pass over it. ntsearch.c uses it.
+ */
+int nt__sel_edge_cell(nt_term *t, int line, const nt_cell *c, int n, int x);
 
 /* ntreply.c */
 void nt__reply_bytes(nt_term *t, const char *s, int n);
