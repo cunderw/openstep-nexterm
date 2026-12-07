@@ -1,0 +1,30 @@
+/* NeXTerm theme. Colours are #RRGGBB.
+   Tokyo Night: light blue-grey text on a near-black blue, with bright colours.
+   Colours from Tokyo Night by Folke Lemaitre (github.com/folke/tokyonight.nvim), Apache-2.0.
+   The values are the "night" style, extras/kitty/tokyonight_night.conf, as upstream:
+   black and bright black are dark on purpose. Contrast is on the background. */
+{
+    Name = "Tokyo Night";
+    Foreground = "#C0CAF5";     /* text: light blue-grey, 10.6:1 */
+    Background = "#1A1B26";     /* near-black blue */
+    Cursor = "#C0CAF5";         /* the text colour */
+    CursorText = "#1A1B26";     /* the text under the cursor: the background, 10.6:1 */
+    Selection = "#283457";      /* dark blue */
+    SelectionText = "#C0CAF5";  /* the text colour, 7.6:1 on the selection */
+    Color0 = "#15161E";         /* black, 1.1:1 (as upstream) */
+    Color1 = "#F7768E";         /* red, 6.5:1 */
+    Color2 = "#9ECE6A";         /* green, 9.4:1 */
+    Color3 = "#E0AF68";         /* yellow, 8.5:1 */
+    Color4 = "#7AA2F7";         /* blue, 6.8:1 */
+    Color5 = "#BB9AF7";         /* magenta, 7.4:1 */
+    Color6 = "#7DCFFF";         /* cyan, 10.0:1 */
+    Color7 = "#A9B1D6";         /* white, 8.1:1 */
+    Color8 = "#414868";         /* bright black, 1.9:1 (as upstream) */
+    Color9 = "#FF899D";         /* bright red, 7.6:1 */
+    Color10 = "#9FE044";        /* bright green, 10.8:1 */
+    Color11 = "#FABA4A";        /* bright yellow, 9.9:1 */
+    Color12 = "#8DB0FF";        /* bright blue, 8.0:1 */
+    Color13 = "#C7A9FF";        /* bright magenta, 8.6:1 */
+    Color14 = "#A4DAFF";        /* bright cyan, 11.4:1 */
+    Color15 = "#C0CAF5";        /* bright white, 10.6:1 */
+}

@@ -1,0 +1,27 @@
+# themelook-tokyonight (M5.6 look, guitest.sh -shot m5-theme-tokyonight): the Tokyo Night theme.
+# P1 (top) runs vim with syntax colours, line numbers and a search highlight, with a selection on
+# lines 1 and 2 and the focused block cursor. P2 (bottom) shows colours 0-15 as text and as
+# blocks, bold, underline, inverse, faint and colour 208. The file ends without quit (the shot).
+# The search is "return 0" (not "return" as in themelook-dusk) so that the hit holds a blank cell:
+# P1 row 5 cell 14 is the hit's background, vim's Search colour 11 (#FABA4A) in its dark and its
+# light default. The hit's text colour (colour 0 in vim's dark default, the cell's own colour in
+# the light one) is in glyph pixels only; read it from the shot.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+profile-set Default Theme Tokyo Night
+split h
+wait-idle 1000
+send PS1='$ '; clear; for i in {0..15}; do printf '\\e[38;5;%dm%3d ' $i $i; done; printf '\\e[0m\\n'; for i in {0..15}; do printf '\\e[48;5;%dm    ' $i; done; printf '\\e[0m\\n\\e[1mbold\\e[0m \\e[4munderline\\e[0m \\e[7minverse\\e[0m \\e[2mfaint\\e[0m \\e[38;5;208m208\\e[0m\\n'; echo pal-""done\r
+wait-text pal-done 10
+wait-idle 500
+prev-pane
+send printf '#include <stdio.h>\\n/* NeXTerm vim look test */\\nint main(void)\\n{\\n    printf("hello %%d\\\\n", 42);\\n    return 0;\\n}\\n' > /tmp/nt-look.c; clear\r
+wait-idle 1000
+send vim -u NONE -N -n -i NONE -c 'syntax on' -c 'set number hlsearch' -c '/return 0' /tmp/nt-look.c\r
+wait-text NeXTerm vim look test 30
+wait-idle 1500
+sel-set 8 1 20 2
+expect-rgb P1 5 14 14 FABA4A
+expect-rgb P1 5 16 16 1A1B26
+dump-colors themelook-tokyonight.colors

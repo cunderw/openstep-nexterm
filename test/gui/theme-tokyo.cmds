@@ -1,0 +1,34 @@
+# theme-tokyo (M5.6): the theme.cmds steps with Tokyo Night. P2 (after split v) is 36 cells of
+# 8 px in 312 px: a 6 px margin right of its cells. Row 0 holds SGR 31 text, an SGR 41 block
+# (cells 4-7) and a 38;5;208 word. Default takes Tokyo Night: the red block is its colour 1, the
+# blank row and the margin are its background, 208 keeps the cube value (dump-colors), and the
+# other pane P1 draws again too. OSC 4 then OSC 104 gives Tokyo Night's colour 1 again. A
+# selection draws in Tokyo Night's selection colour.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+split v
+wait-idle 1000
+send PS1='$ '; clear; printf '\\e[31mRED\\e[0m \\e[41m    \\e[0m \\e[38;5;208mORG\\e[0m\\n'; echo theme-""done\r
+wait-text theme-done 10
+wait-idle 500
+expect-rgb - 0 4 7 CD0000
+expect-rgb - 10 0 35 000000
+expect-margin - 000000
+profile-set Default Theme Tokyo Night
+dump-colors theme-tokyo.colors
+expect-rgb - 10 0 35 1A1B26
+expect-rgb - 0 4 7 F7768E
+expect-margin - 1A1B26
+expect-rgb P1 10 0 39 1A1B26
+send printf '\\e]4;1;#00FF00\\a'; echo osc4-""done\r
+wait-text osc4-done 10
+wait-idle 500
+expect-rgb - 0 4 7 00FF00
+send printf '\\e]104\\a'; echo osc104-""done\r
+wait-text osc104-done 10
+wait-idle 500
+expect-rgb - 0 4 7 F7768E
+sel-set 0 12 5 12
+expect-rgb - 12 0 5 283457
+quit

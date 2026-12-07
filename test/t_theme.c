@@ -78,7 +78,12 @@ static void unit_theme_builtins(void)
     nt_term *t;
     const char *text;
     int i, k, len, ok, rbrace;
-    static const char *names[4] = { "Classic", "Dusk", "Graphite", "Paper" };
+    static const char *names[5] = { "Classic", "Dusk", "Graphite", "Paper", "Tokyo Night" };
+    /* Tokyo Night (M5.6): the upstream values as they are (themes/CREDITS.txt). */
+    static const unsigned int tokyo[16] = {
+        0x15161E, 0xF7768E, 0x9ECE6A, 0xE0AF68, 0x7AA2F7, 0xBB9AF7, 0x7DCFFF, 0xA9B1D6,
+        0x414868, 0xFF899D, 0x9FE044, 0xFABA4A, 0x8DB0FF, 0xC7A9FF, 0xA4DAFF, 0xC0CAF5
+    };
 
     nt_theme_default(&def);
     t = nt_new(10, 2);
@@ -93,10 +98,10 @@ static void unit_theme_builtins(void)
           def.fg == 0xE5E5E5 && def.bg == 0x000000);
     nt_free(t);
 
-    CHECK("builtin count 4", nt_builtin_theme_count() == 4);
-    CHECK("builtin out of range", nt_builtin_theme_text(4, &len) == 0 && len == 0 &&
+    CHECK("builtin count 5", nt_builtin_theme_count() == 5);
+    CHECK("builtin out of range", nt_builtin_theme_text(5, &len) == 0 && len == 0 &&
           nt_builtin_theme_text(-1, &len) == 0);
-    for (i = 0; i < nt_builtin_theme_count() && i < 4; i++) {
+    for (i = 0; i < nt_builtin_theme_count() && i < 5; i++) {
         text = nt_builtin_theme_text(i, &len);
         /* Start from values that are not colours: every one of the 19 keys must set its slot. */
         memset(&th, 0, sizeof(th));
@@ -116,6 +121,14 @@ static void unit_theme_builtins(void)
         CHECK(names[i], ok);
         if (i == 0)
             CHECK("Classic plist = nt_theme_default", theme_eq(&th, &def));
+        if (i == 4) {
+            ok = ok && th.fg == 0xC0CAF5 && th.bg == 0x1A1B26 && th.cursor == 0xC0CAF5 &&
+                 th.cursor_text == 0x1A1B26 && th.selection == 0x283457 && th.selection_text == 0xC0CAF5;
+            for (k = 0; k < 16; k++)
+                if (th.ansi[k] != tokyo[k])
+                    ok = 0;
+            CHECK("Tokyo Night plist = the upstream values", ok);
+        }
         if (text) {
             /* Every cut of the file before its '}' is an error, never a crash. */
             rbrace = len;
