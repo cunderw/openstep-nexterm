@@ -44,6 +44,21 @@ ccb74c046afe8aaa0935bc2ddd090755c1c4f3c3:tools/guitest.sh:private-path
 d21ebe912551146786df98fb61a598da9eabf8b1:tools/guitest.sh:private-path
 d9668ba14d8b1b628f772a7dd4a3e33b17a2b0a6:tools/guitest.sh:private-path
 
+# Dump versions whose rows hold cycle pieces that cursor overwrites spliced together. The lead
+# read every run of these 12 pairs (the file m50-strict-runs.txt of M5.0): no words.
+10862d311aa07dfb14050184ddc8b1ce80b65ac0:test/fixtures/rec-top-mid.dump:scrub
+10862d311aa07dfb14050184ddc8b1ce80b65ac0:test/fixtures/rec-vim-mid.dump:scrub
+10862d311aa07dfb14050184ddc8b1ce80b65ac0:test/fixtures/rec-vim-resize-mid.dump:scrub
+85451c3561ee7003b4309eee1ed260743cbd80c0:test/fixtures/mac-htop-mid.dump:scrub
+85451c3561ee7003b4309eee1ed260743cbd80c0:test/fixtures/rec-top-mid.dump:scrub
+85451c3561ee7003b4309eee1ed260743cbd80c0:test/fixtures/rec-vim-mid.dump:scrub
+85451c3561ee7003b4309eee1ed260743cbd80c0:test/fixtures/rec-vim-resize-mid.dump:scrub
+b71464e0e46cf3a7d903eac51694e044b2bfc5d1:test/fixtures/mac-htop-mid.dump:scrub
+e892d659326006f33de5b909a3ddca0e2eb41739:test/fixtures/mac-htop-mid.dump:scrub
+e892d659326006f33de5b909a3ddca0e2eb41739:test/fixtures/rec-top-mid.dump:scrub
+e892d659326006f33de5b909a3ddca0e2eb41739:test/fixtures/rec-vim-mid.dump:scrub
+e892d659326006f33de5b909a3ddca0e2eb41739:test/fixtures/rec-vim-resize-mid.dump:scrub
+
 # The attribution line of a commit message. Only this exact line shape is accepted, and only in
 # a commit message. Any other claude.ai text in a message, and any claude.ai text in a file, fails.
 message-allow ^Claude-Session: https://claude\.ai/code/session_[A-Za-z0-9]{24}$
