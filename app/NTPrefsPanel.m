@@ -3,7 +3,6 @@
  */
 #import "NTPrefsPanel.h"
 #import "NTProfile.h"
-#include <string.h>
 
 #define PW 532.0                 /* the content size of the panel */
 #define PH 496.0
@@ -14,13 +13,10 @@
 #define BOXX 80.0
 #define COL2 280.0               /* the second column in a box: Cursor, Alternate is Meta, Size */
 
-/* The theme keys of the wells, in tag order, and their test hook names. */
+/* The theme keys of the wells, in tag order. */
 static NSString *wellKeys[NT_PREFS_WELLS] = { @"Foreground", @"Background", @"Cursor", @"Selection",
     @"Color0", @"Color1", @"Color2", @"Color3", @"Color4", @"Color5", @"Color6", @"Color7",
     @"Color8", @"Color9", @"Color10", @"Color11", @"Color12", @"Color13", @"Color14", @"Color15" };
-static const char *wellNames[NT_PREFS_WELLS] = { "fg", "bg", "cursorcolor", "selection",
-    "color0", "color1", "color2", "color3", "color4", "color5", "color6", "color7",
-    "color8", "color9", "color10", "color11", "color12", "color13", "color14", "color15" };
 
 /* Pop-up titles and their stored values. */
 static NSString *cursorTitles[] = { @"Block", @"Underline", @"Bar" };
@@ -197,7 +193,6 @@ static NSView *box(NSView *cv, float y, float h, NSString *title, float *ch)
 
 - (void)beep
 {
-    beeps++;
     NSBeep();
 }
 
@@ -586,42 +581,6 @@ static int indexOf(NSString **values, NSString *v)
     /* a hidden panel takes no colours from the colour panel */
     for (i = 0; i < NT_PREFS_WELLS; i++)
         if ([wells[i] isActive]) [wells[i] deactivate];
-}
-
-/* ---------------------------------------------------------------- test hook */
-
-- (NSPanel *)panel { return panel; }
-- (NSString *)selectedProfileName { return current; }
-- (NSTextField *)defaultLabel { return defaultLabel; }
-- (int)beeps { return beeps; }
-
-- (id)controlNamed:(NSString *)n
-{
-    const char *c = [n cString];
-    int i;
-
-    if (!panel || !c) return nil;
-    for (i = 0; i < NT_PREFS_WELLS; i++)
-        if (strcmp(c, wellNames[i]) == 0) return wells[i];
-    if (strcmp(c, "profile") == 0) return profilePop;
-    if (strcmp(c, "new") == 0) return newButton;
-    if (strcmp(c, "duplicate") == 0) return dupButton;
-    if (strcmp(c, "delete") == 0) return deleteButton;
-    if (strcmp(c, "default") == 0) return defaultButton;
-    if (strcmp(c, "name") == 0) return nameField;
-    if (strcmp(c, "font") == 0) return fontPop;
-    if (strcmp(c, "altmeta") == 0) return altSwitch;
-    if (strcmp(c, "theme") == 0) return themePop;
-    if (strcmp(c, "usetheme") == 0) return useThemeButton;
-    if (strcmp(c, "scrollback") == 0) return scrollField;
-    if (strcmp(c, "cursor") == 0) return cursorPop;
-    if (strcmp(c, "blink") == 0) return blinkSwitch;
-    if (strcmp(c, "bell") == 0) return bellPop;
-    if (strcmp(c, "command") == 0) return commandField;
-    if (strcmp(c, "term") == 0) return termField;
-    if (strcmp(c, "cols") == 0) return colsField;
-    if (strcmp(c, "rows") == 0) return rowsField;
-    return nil;
 }
 
 @end

@@ -87,10 +87,6 @@ static char **childEnv(struct passwd *pw, const char *shell, const char *term)
     [super dealloc];
 }
 
-static BOOL failSpawn;
-
-+ (void)failNextSpawn { failSpawn = YES; }
-
 - (BOOL)start:(NSString **)why
 {
     return [self start:why command:nil term:nil];
@@ -123,11 +119,7 @@ static BOOL failSpawn;
     }
     if (pw && pw->pw_dir) chdir(pw->pw_dir);
     signal(SIGPIPE, SIG_IGN);
-    if (failSpawn) {   /* the hook's fail-next-spawn: as if every pty were in use */
-        failSpawn = NO;
-        master = NT_PTY_NOPTY;
-    } else
-        master = nt_pty_spawn(nt_rows(term), nt_cols(term), path, argv, childEnv(pw, shell, termc), &pid, 0);
+    master = nt_pty_spawn(nt_rows(term), nt_cols(term), path, argv, childEnv(pw, shell, termc), &pid, 0);
     if (master < 0) {
         if (why && (master == NT_PTY_NOFORK || master == NT_PTY_NOPIPE))
             *why = [NSString stringWithFormat:@"Cannot start the shell: %s failed (%s).",
@@ -154,12 +146,6 @@ static BOOL failSpawn;
     if (ioctl(master, TIOCGPGRP, &g) < 0) return NO;
     return g > 0 && g != pid;
 }
-- (int)pid { return pid; }
-- (int)masterFd { return master; }
-- (unsigned int)pendingBytes { return [pending length]; }
-- (unsigned long)bytesIn { return bytesIn; }
-- (unsigned long)readCalls { return readCalls; }
-- (double)lastDataTime { return lastDataTime; }
 
 /* Shells of closed sessions that were not reaped at the close. No event of their own comes
    later (the session is gone), so a timer reaps them. A HUP-ignoring shell can live on for
@@ -213,10 +199,8 @@ static void reapChildren(void)
     if (ended) return;
     for (;;) {
         r = read(master, buf, sizeof(buf));
-        readCalls++;
         if (r > 0) {
             nt_feed(term, buf, r);
-            bytesIn += r;
             total += r;
             if (total >= READ_CAP) break;
             continue;
@@ -228,7 +212,6 @@ static void reapChildren(void)
         return;
     }
     if (total > 0) {
-        lastDataTime = NTNow();
         [self sendReplies];
         [client sessionDidReceiveData:self];
     }

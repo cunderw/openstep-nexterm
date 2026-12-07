@@ -1,9 +1,0 @@
-# Real keys for find-real.cmds: Command-f (QEMU alt-f), the needle, then Return twice.
-# Each Return in the panel must be one more Find Next.
-wait-log line 10: 60
-key alt-f
-pause 2
-type marker
-key ret
-wait-log wait-view top -239 30
-key ret

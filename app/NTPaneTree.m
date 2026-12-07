@@ -11,29 +11,6 @@
  */
 #import "NTPaneTree.h"
 #import "NTProfile.h"
-#include <stdarg.h>
-#include <stdio.h>
-#include <string.h>
-
-void NTLayoutPrintf(NSMutableData *d, const char *fmt, ...)
-{
-    char buf[1024];
-    va_list ap;
-    va_start(ap, fmt);
-    vsprintf(buf, fmt, ap);
-    va_end(ap);
-    [d appendBytes:buf length:strlen(buf)];
-}
-
-void NTLayoutQuoted(NSMutableData *d, const char *s)
-{
-    [d appendBytes:"\"" length:1];
-    for (; *s; s++) {
-        if (*s == '"' || *s == '\\') [d appendBytes:"\\" length:1];
-        [d appendBytes:s length:1];
-    }
-    [d appendBytes:"\"" length:1];
-}
 
 /* ------------------------------------------------------------------ NTSplit */
 
@@ -174,14 +151,6 @@ static float fixedOf(NSView *v, BOOL vertical)
 - (void)setActivePane:(NTPane *)p
 {
     if ([self containsPane:p]) activePane = p;
-}
-
-- (NTPane *)paneWithId:(int)n
-{
-    int i;
-    for (i = 0; i < (int)[panes count]; i++)
-        if ([[panes objectAtIndex:i] paneId] == n) return [panes objectAtIndex:i];
-    return nil;
 }
 
 - (void)setFrame:(NSRect)f
@@ -442,24 +411,6 @@ static float fixedOf(NSView *v, BOOL vertical)
     [self redisplay];
 }
 
-- (BOOL)setDividerOfPane:(NTPane *)p fraction:(float)fr
-{
-    NTSplit *s = (NTSplit *)[p superview];
-    float room;
-
-    if (![self containsPane:p] || ![s isKindOfClass:[NTSplit class]] ||
-        [[s subviews] count] != 2 || [[s subviews] objectAtIndex:0] != p)
-        return NO;
-    if (fr < 0) fr = 0;
-    if (fr > 1) fr = 1;
-    room = lengthOf([s bounds], [s isVertical]) - [s dividerThickness];
-    [self layoutSplit:s first:fr * room];
-    s->fraction = room > 0 ? s->lastFirst / room : fr;
-    [s adjustSubviews];
-    [self redisplay];
-    return YES;
-}
-
 - (void)teardown
 {
     NSArray *a = [NSArray arrayWithArray:panes];
@@ -470,49 +421,6 @@ static float fixedOf(NSView *v, BOOL vertical)
 
 - (const char *)title { return activePane ? [activePane title] : ""; }
 - (const char *)label { return activePane ? [activePane label] : ""; }
-
-/* "tree TAB EXPR": P<n> for a pane; V(a,b) side by side and H(a,b) stacked. */
-- (void)appendTree:(NSView *)v to:(NSMutableData *)d
-{
-    NSArray *a;
-
-    if ([v isKindOfClass:[NTPane class]]) { NTLayoutPrintf(d, "P%d", [(NTPane *)v paneId]); return; }
-    a = [v subviews];
-    if (![v isKindOfClass:[NTSplit class]] || [a count] != 2) { NTLayoutPrintf(d, "?"); return; }
-    NTLayoutPrintf(d, "%s(", [(NTSplit *)v isVertical] ? "V" : "H");
-    [self appendTree:[a objectAtIndex:0] to:d];
-    NTLayoutPrintf(d, ",");
-    [self appendTree:[a objectAtIndex:1] to:d];
-    NTLayoutPrintf(d, ")");
-}
-
-/*
- * "pane P<n> tab TAB COLSxROWS at X,Y size WxH [active] [focus]": X,Y is the pane's top-left
- * in the window content view (top-left origin, pixels). The root view's frame is the tab
- * area in the content view, also for a hidden tab, so the sum works without the window.
- */
-- (void)appendLayout:(NSMutableData *)d tab:(int)tab
-{
-    NSWindow *w = [owner window];
-    float contentH = [[w contentView] frame].size.height;
-    NSRect rf = [rootView frame], r;
-    float top;
-    int i;
-
-    NTLayoutPrintf(d, "tree %d ", tab);
-    if (rootView) [self appendTree:rootView to:d];
-    NTLayoutPrintf(d, "\n");
-    for (i = 0; i < (int)[panes count]; i++) {
-        NTPane *p = [panes objectAtIndex:i];
-        r = [p convertRect:[p bounds] toView:rootView];
-        top = [rootView isFlipped] ? r.origin.y : rf.size.height - (r.origin.y + r.size.height);
-        NTLayoutPrintf(d, "pane P%d tab %d %dx%d at %d,%d size %dx%d%s%s\n", [p paneId], tab,
-            [p cols], [p rows], (int)(rf.origin.x + r.origin.x),
-            (int)(contentH - (rf.origin.y + rf.size.height) + top),
-            (int)r.size.width, (int)r.size.height, p == activePane ? " active" : "",
-            [w isKeyWindow] && [w firstResponder] == (NSResponder *)[p view] ? " focus" : "");
-    }
-}
 
 @end
 

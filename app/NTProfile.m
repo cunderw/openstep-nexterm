@@ -192,7 +192,6 @@ static NSString *checkColor(NSString *k, NSString *v)
 - (NSString *)name { return name; }
 - (void)setName:(NSString *)n { [name autorelease]; name = [n copy]; }
 - (NSMutableDictionary *)values { return values; }
-- (NSString *)stringForKey:(NSString *)key { return [values objectForKey:key]; }
 - (NSDictionary *)colors { return [values objectForKey:@"Colors"]; }
 
 - (NSDictionary *)plist
@@ -270,7 +269,6 @@ static NTProfileStore *shared;
 - (void)load;
 - (void)save;
 - (void)post:(NSString *)change name:(NSString *)n keys:(NSArray *)k old:(NSString *)old;
-- (void)refuse:(NSString *)why;
 - (int)indexOfName:(NSString *)n;
 @end
 
@@ -278,8 +276,7 @@ static NTProfileStore *shared;
 
 + (NSString *)domainName
 {
-    const char *t = getenv("NEXTERM_TEST");
-    return t && t[0] ? @"NeXTermTest" : @"NeXTermProfiles";
+    return @"NeXTermProfiles";
 }
 
 + (NTProfileStore *)sharedStore
@@ -292,37 +289,14 @@ static NTProfileStore *shared;
     return shared;
 }
 
-+ (void)reloadSharedStore
-{
-    NSString *dir = [[[shared themeDirectory] retain] autorelease];
-    [shared release];
-    shared = nil;
-    [self sharedStore];
-    if (dir) [shared setThemeDirectory:dir];
-    [shared post:@"reload" name:@"Default" keys:nil old:nil];
-}
-
-+ (void)clearDomain
-{
-    NSUserDefaults *d = [[NSUserDefaults alloc] init];
-    [d removePersistentDomainForName:[self domainName]];
-    [d synchronize];
-    [d release];
-}
-
 - (id)init
 {
-    const char *t = getenv("NEXTERM_TEST");
     [super init];
     domain = [[NTProfileStore domainName] retain];
     profiles = [[NSMutableArray alloc] init];
     defaultName = @"Default";
     themes = [[NSMutableArray alloc] init];
-    themeUser = [[NSMutableArray alloc] init];
-    themeErrors = [[NSMutableArray alloc] init];
-    /* Test mode reads no user themes until the theme-dir verb names a folder. */
-    if (!(t && t[0]))
-        themeDir = [[NSHomeDirectory() stringByAppendingPathComponent:@"Library/NeXTerm/Themes"] copy];
+    themeDir = [[NSHomeDirectory() stringByAppendingPathComponent:@"Library/NeXTerm/Themes"] copy];
     return self;
 }
 
@@ -334,15 +308,10 @@ static NTProfileStore *shared;
     [defaultName release];
     [themeDir release];
     [themes release];
-    [themeUser release];
-    [themeErrors release];
-    [lastError release];
     [super dealloc];
 }
 
-- (NSArray *)profiles { return profiles; }
 - (NSString *)defaultProfileName { return defaultName; }
-- (NSString *)lastError { return lastError ? lastError : @""; }
 
 - (NSArray *)profileNames
 {
@@ -370,12 +339,6 @@ static NTProfileStore *shared;
 {
     NTProfile *p = [self profileNamed:defaultName];
     return p ? p : [self profileNamed:@"Default"];
-}
-
-- (void)refuse:(NSString *)why
-{
-    [lastError release];
-    lastError = [why copy];
 }
 
 /* Read the domain from a new NSUserDefaults object. Bad entries are skipped; Default is
@@ -447,9 +410,9 @@ static NTProfileStore *shared;
     NTProfile *src = from ? [self profileNamed:from] : [self defaultProfile], *p;
     NSMutableDictionary *v;
 
-    if (!printable(n, 1, 40)) { [self refuse:@"a name is 1-40 printable characters"]; return nil; }
-    if ([self indexOfName:n] >= 0) { [self refuse:@"a profile with that name exists"]; return nil; }
-    if (!src) { [self refuse:@"no profile to copy"]; return nil; }
+    if (!printable(n, 1, 40)) return nil;
+    if ([self indexOfName:n] >= 0) return nil;
+    if (!src) return nil;
     /* A deep copy: the Colors dictionary too. */
     v = [NSMutableDictionary dictionaryWithDictionary:[src values]];
     if ([src colors]) [v setObject:[NSMutableDictionary dictionaryWithDictionary:[src colors]] forKey:@"Colors"];
@@ -465,10 +428,10 @@ static NTProfileStore *shared;
 {
     NTProfile *p = [self profileNamed:old];
 
-    if (!p) { [self refuse:@"no such profile"]; return NO; }
-    if ([old isEqualToString:@"Default"]) { [self refuse:@"the Default profile keeps its name"]; return NO; }
-    if (!printable(n, 1, 40)) { [self refuse:@"a name is 1-40 printable characters"]; return NO; }
-    if ([self indexOfName:n] >= 0) { [self refuse:@"a profile with that name exists"]; return NO; }
+    if (!p) return NO;
+    if ([old isEqualToString:@"Default"]) return NO;
+    if (!printable(n, 1, 40)) return NO;
+    if ([self indexOfName:n] >= 0) return NO;
     [[old retain] autorelease];
     [p setName:n];
     if ([defaultName isEqualToString:old]) { [defaultName autorelease]; defaultName = [n copy]; }
@@ -481,8 +444,8 @@ static NTProfileStore *shared;
 {
     int i = [self indexOfName:n];
 
-    if (i < 0) { [self refuse:@"no such profile"]; return NO; }
-    if ([n isEqualToString:@"Default"]) { [self refuse:@"the Default profile cannot be deleted"]; return NO; }
+    if (i < 0) return NO;
+    if ([n isEqualToString:@"Default"]) return NO;
     [[n retain] autorelease];
     [profiles removeObjectAtIndex:i];
     if ([defaultName isEqualToString:n]) { [defaultName release]; defaultName = @"Default"; }
@@ -493,7 +456,7 @@ static NTProfileStore *shared;
 
 - (BOOL)setDefaultProfile:(NSString *)n
 {
-    if ([self indexOfName:n] < 0) { [self refuse:@"no such profile"]; return NO; }
+    if ([self indexOfName:n] < 0) return NO;
     n = [n copy];   /* copy first: n may be defaultName itself */
     [defaultName release];
     defaultName = n;
@@ -506,8 +469,8 @@ static NTProfileStore *shared;
 {
     NTProfile *p = [self profileNamed:n];
 
-    if (!p) { [self refuse:@"no such profile"]; return NO; }
-    if (!NTFontRowFind([family cString], size)) { [self refuse:@"not a row of the font table"]; return NO; }
+    if (!p) return NO;
+    if (!NTFontRowFind([family cString], size)) return NO;
     [[p values] setObject:[[family copy] autorelease] forKey:@"Font"];
     [[p values] setObject:[NSString stringWithFormat:@"%d", size] forKey:@"FontSize"];
     [self save];
@@ -522,43 +485,39 @@ static NTProfileStore *shared;
     NSString *s;
     int size;
 
-    if (!p) { [self refuse:@"no such profile"]; return NO; }
+    if (!p) return NO;
     if (!v) v = @"";
     if ([key isEqualToString:@"Name"]) return [self renameProfile:n to:v];
     if ([key isEqualToString:@"Font"] || [key isEqualToString:@"FontSize"]) {
         const NTFontRow *r = [p fontRow], *nr;
         if ([key isEqualToString:@"FontSize"]) {
             if (!number(v, &size) || !NTFontRowFind(r->family, size)) {
-                [self refuse:[NSString stringWithFormat:@"%@ is not a size of the font table for %s", v, r->family]];
                 return NO;
             }
             return [self setFont:[NSString stringWithCString:r->family] size:size ofProfile:n];
         }
         if (!(nr = NTFontRowFind([v cString], r->size)) && !(nr = nearestRow([v cString], r->size))) {
-            [self refuse:[NSString stringWithFormat:@"%@ is not a family of the font table", v]];
             return NO;
         }
         return [self setFont:v size:nr->size ofProfile:n];
     }
     if ([key isEqualToString:@"Colors"]) {
-        if ([v length]) { [self refuse:@"Colors takes only an empty value (remove the overrides)"]; return NO; }
+        if ([v length]) return NO;
         [vals removeObjectForKey:@"Colors"];
     } else if ([key hasPrefix:@"Colors."]) {
         NSString *ck = [key substringFromIndex:7];
         NSMutableDictionary *c = [NSMutableDictionary dictionaryWithDictionary:[p colors]];
         if (![v length]) [c removeObjectForKey:ck];
         else if (!(s = checkColor(ck, v))) {
-            [self refuse:[NSString stringWithFormat:@"bad colour key or value: %@ %@", ck, v]];
             return NO;
         } else [c setObject:s forKey:ck];
         if ([c count]) [vals setObject:c forKey:@"Colors"];
         else [vals removeObjectForKey:@"Colors"];
         key = @"Colors";
     } else {
-        if (!isKnownKey(key)) { [self refuse:[NSString stringWithFormat:@"unknown key %@", key]]; return NO; }
-        if (!(s = checkValue(key, v))) { [self refuse:[NSString stringWithFormat:@"bad value for %@", key]]; return NO; }
+        if (!isKnownKey(key)) return NO;
+        if (!(s = checkValue(key, v))) return NO;
         if ([key isEqualToString:@"Theme"] && ![self getTheme:0 named:s]) {
-            [self refuse:[NSString stringWithFormat:@"no theme %@", s]];
             return NO;
         }
         [vals setObject:s forKey:key];
@@ -566,20 +525,6 @@ static NTProfileStore *shared;
     [self save];
     [self post:@"set" name:n keys:[NSArray arrayWithObject:key] old:nil];
     return YES;
-}
-
-- (void)reset
-{
-    NTProfile *p;
-    [defaults removePersistentDomainForName:domain];
-    [defaults synchronize];
-    [profiles removeAllObjects];
-    p = [[NTProfile alloc] initWithName:@"Default" values:nil];
-    [profiles addObject:p];
-    [p release];
-    [defaultName release];
-    defaultName = @"Default";
-    [self post:@"reset" name:@"Default" keys:nil old:nil];
 }
 
 /* ---------------------------------------------------------------- themes */
@@ -602,12 +547,6 @@ static NTProfileStore *shared;
     return -1;
 }
 
-- (BOOL)themeIsUser:(NSString *)n
-{
-    int i = [self themeIndex:n];
-    return i >= 0 && [[themeUser objectAtIndex:i] boolValue];
-}
-
 - (BOOL)getTheme:(nt_theme *)th named:(NSString *)n
 {
     int i = [self themeIndex:n];
@@ -616,28 +555,12 @@ static NTProfileStore *shared;
     return YES;
 }
 
-- (NSArray *)themeErrors { return themeErrors; }
-- (NSString *)themeDirectory { return themeDir; }
-
-- (void)setThemeDirectory:(NSString *)path
-{
-    path = [path copy];   /* copy first: path may be themeDir itself */
-    [themeDir release];
-    themeDir = path;
-    [self loadThemes];
-}
-
-- (void)addTheme:(const nt_theme *)th user:(BOOL)user
+- (void)addTheme:(const nt_theme *)th
 {
     NSData *d = [NSData dataWithBytes:th length:sizeof(nt_theme)];
     int i = [self themeIndex:[NSString stringWithCString:th->name]];
-    if (i >= 0) {
-        [themes replaceObjectAtIndex:i withObject:d];
-        [themeUser replaceObjectAtIndex:i withObject:[NSNumber numberWithBool:user]];
-    } else {
-        [themes addObject:d];
-        [themeUser addObject:[NSNumber numberWithBool:user]];
-    }
+    if (i >= 0) [themes replaceObjectAtIndex:i withObject:d];
+    else [themes addObject:d];
 }
 
 - (void)loadThemes
@@ -649,14 +572,11 @@ static NTProfileStore *shared;
     int i, n, len;
 
     [themes removeAllObjects];
-    [themeUser removeAllObjects];
-    [themeErrors removeAllObjects];
     for (i = 0; i < nt_builtin_theme_count(); i++) {
         const char *text = nt_builtin_theme_text(i, &len);
         nt_theme_default(&th);
-        if (text && nt_theme_parse(&th, text, len, 0, 0) == 0) [self addTheme:&th user:NO];
+        if (text && nt_theme_parse(&th, text, len, 0, 0) == 0) [self addTheme:&th];
     }
-    if (!themeDir) return;
     files = [[[NSFileManager defaultManager] directoryContentsAtPath:themeDir]
         sortedArrayUsingSelector:@selector(compare:)];
     for (i = 0; i < (int)[files count]; i++) {
@@ -675,10 +595,7 @@ static NTProfileStore *shared;
         else if ([d length] > MAX_THEME_FILE) strcpy(err, "the file is larger than 64 KB");
         else if (nt_theme_parse(&th, [d bytes], [d length], err, sizeof(err)) < 0) { if (!err[0]) strcpy(err, "parse error"); }
         if (!err[0] && !th.name[0]) strcpy(err, "no Name, and the file name is too long for a name");
-        if (err[0]) {
-            [themeErrors addObject:[NSString stringWithFormat:@"\"%@\" %s", f, err]];
-            continue;
-        }
+        if (err[0]) continue;   /* a bad theme file: skip it */
         [users addObject:[NSData dataWithBytes:&th length:sizeof(th)]];
     }
     /* Replacements of built-ins stay in place; the other user themes follow, sorted by name. */
@@ -693,7 +610,7 @@ static NTProfileStore *shared;
         }
         sorted = [names sortedArrayUsingSelector:@selector(compare:)];
         for (i = 0; i < (int)[sorted count]; i++)
-            [self addTheme:(const nt_theme *)[[byName objectForKey:[sorted objectAtIndex:i]] bytes] user:YES];
+            [self addTheme:(const nt_theme *)[[byName objectForKey:[sorted objectAtIndex:i]] bytes]];
     }
 }
 

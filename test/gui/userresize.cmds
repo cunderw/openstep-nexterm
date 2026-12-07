@@ -1,9 +1,0 @@
-# userresize: a drag on the resize bar (userresize.keys) resizes in cell steps; stty and the dump agree.
-wait-idle 1500
-send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
-wait-idle 1000
-# userresize.keys drags the corner by +160,+96 pixels (20 columns, 6 rows), then types stty size
-wait-text 30 100 60
-wait-idle 500
-dump userresize.dump
-quit

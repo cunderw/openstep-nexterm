@@ -16,7 +16,7 @@ An app that nxlaunch starts draws its window as the key window (black title bar)
 but key events do not reach it. All 60 keys of the first pass went to another app.
 After one mouse click in the window (QMP absolute move and click), every key arrived.
 On a later launch, a click 6 s after launch did not help, and a click 8 s after launch did.
-The GUI test tool must click in the NeXTerm window, send a test key and check that it arrived.
+A tool that sends keys must click in the NeXTerm window, send a test key and check that it arrived.
 
 Results
 -------

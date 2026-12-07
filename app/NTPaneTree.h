@@ -2,9 +2,8 @@
  * NTPaneTree: the panes of one tab. Its root view is one NTPane, or an NSSplitView (NTSplit)
  * with exactly two children, each an NTPane or another such split. Every split makes a new
  * binary split around one pane: the old pane is the first child, the new pane the second.
- * A split with a vertical divider (side by side) is "V(a,b)" in the layout dump, a split
- * with a horizontal divider (stacked) is "H(a,b)". NSSplitView is flipped: the first child
- * of an H split is the top one.
+ * A split with a vertical divider puts its children side by side; a split with a horizontal
+ * divider stacks them. NSSplitView is flipped: the first child of a stacked split is the top one.
  *
  * Sizes. The tree is the delegate of each split. The first child of a split takes whole
  * cells (its fixed pixels, such as scrollers and inner dividers, plus k cells); the second
@@ -40,7 +39,6 @@
 - (void)setActivePane:(NTPane *)p;
 - (int)paneCount;
 - (NTPane *)paneAtIndex:(int)i;           /* tree order */
-- (NTPane *)paneWithId:(int)n;            /* nil when no pane of this tree has id n */
 - (BOOL)containsPane:(NTPane *)p;
 /* The tab area: the root view takes it (also when the tab is hidden). */
 - (void)setFrame:(NSRect)f;
@@ -58,12 +56,6 @@
    when p is smaller than two minimum panes and a divider in that direction, with an alert
    (NTAlert) when no pty is free. The caller sets the first responder. */
 - (NTPane *)splitPane:(NTPane *)p vertical:(BOOL)v;
-/* Put the divider of the split whose first child is p at fraction f (0..1) of the room, as
-   a divider drag would (snapped to whole cells, within the minimum sizes). NO when p is not
-   the first child of a split. */
-- (BOOL)setDividerOfPane:(NTPane *)p fraction:(float)f;
-/* The "tree" and "pane" lines of the layout dump (NTTestHook.h) for tab number tab. */
-- (void)appendLayout:(NSMutableData *)d tab:(int)tab;
 /* Tear down every pane and forget every split delegate. Idempotent. */
 - (void)teardown;
 /* The OSC title of the active pane (UTF-8, may be empty), and the tab label. */
@@ -72,10 +64,6 @@
 - (BOOL)activity;
 - (void)setActivity:(BOOL)a;
 @end
-
-/* Layout dump text (bytes, UTF-8): printf to d, and a string in quotes (" and \ escaped). */
-void NTLayoutPrintf(NSMutableData *d, const char *fmt, ...);
-void NTLayoutQuoted(NSMutableData *d, const char *s);
 
 /*
  * The pane actions of the window controller (the Shell and Windows menus). Bodies in

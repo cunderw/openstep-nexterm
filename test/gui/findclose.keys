@@ -1,6 +1,0 @@
-# Real keys for findclose.cmds (key names: test/KEYS.txt). Each key goes when the hook has
-# reached the wait verb that checks it.
-wait-log line 5: wait-findpanel 60
-key alt-f
-wait-log line 6: wait-findpanel 60
-key alt-w

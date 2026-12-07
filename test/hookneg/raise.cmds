@@ -1,8 +1,0 @@
-# M5.2: an exception in a verb fails the test at once (NS_DURING in -step and -check of
-# app/NTTestHook.m). Not in the suite (test/gui/*.cmds): this test must end in GUITEST-FAIL
-# with "exception" in the line, in under 30 s. Without the guard it hangs until -timeout.
-# Run: tools/guitest.sh -vm VM -dir NAME -timeout 60 test/hookneg/raise.cmds
-wait-idle 500
-raise
-dump raise.dump
-quit

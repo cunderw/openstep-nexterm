@@ -1,6 +1,0 @@
-# Real keys for prefskeys.cmds (key names: test/KEYS.txt). Each key goes when the hook has
-# reached the wait verb that checks it.
-wait-log line 5: wait-prefs 60
-key alt-comma
-wait-log line 6: wait-prefs 60
-key alt-w

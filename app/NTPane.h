@@ -24,7 +24,6 @@
     NTTermView *view;            /* retained, and a subview */
     NSScroller *scroller;        /* retained, and a subview */
     id owner;                    /* not retained: the window controller */
-    int paneId;                  /* P1, P2, ... in creation order for each window */
     BOOL tornDown;
     NSString *profileName;       /* retained (a copy): the pane's profile (NTProfile.h) */
     char labelName[256];         /* the tab label with no title: set at -start: (M4.3) */
@@ -38,7 +37,7 @@
 /* A pane with a session of the size that fits frame f in the cells of profile name (the
    default profile when no profile has that name). The session takes every value of the
    profile (-applyProfileKeys: nil). The shell does not run until -start:. */
-- (id)initWithFrame:(NSRect)f owner:(id)o paneId:(int)n profile:(NSString *)name;
+- (id)initWithFrame:(NSRect)f owner:(id)o profile:(NSString *)name;
 /* The pane's profile name, and its profile (the default profile when the name is gone). */
 - (NSString *)profileName;
 - (void)setProfileName:(NSString *)name;
@@ -68,8 +67,6 @@
 - (BOOL)start:(NSString **)why;
 - (NTSession *)session;
 - (NTTermView *)view;
-- (NSScroller *)scroller;
-- (int)paneId;
 - (int)cols;
 - (int)rows;
 /* The OSC 0/2 title of the session (UTF-8, may be empty). */

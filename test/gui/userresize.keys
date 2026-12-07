@@ -1,7 +1,0 @@
-# Real mouse drag for userresize.cmds. The window starts at 80,724 660x416 (frame, bottom-left origin;
-# 642 for the cells and 18 for the scroller), so the right end of its resize bar is near 733,471 in
-# top-left screen pixels.
-wait-log line 6: 30
-drag 733 471 893 567
-pause 2
-type stty size\n

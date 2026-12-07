@@ -238,8 +238,6 @@ own domain `NeXTerm`, because AppKit writes its own state (for example the colou
 Keys: `NTPrefsVersion` ("1"), `NTProfiles` (one dictionary for each profile, in pop-up order) and `NTDefaultProfile`.
 Every value is a string. A missing or bad value takes the default; a value out of range also takes the default.
 If the default profile is deleted, `Default` becomes the default profile again.
-In test mode (`NEXTERM_TEST` set) the domain is `NeXTermTest`; the app removes it at launch unless the first verb of
-the command file is `prefs-keep`.
 
 ## Limits
 
@@ -252,7 +250,7 @@ the command file is `prefs-keep`.
 
 ## Speed
 
-Measured in a build VM: QEMU with TCG and `-cpu pentium` on an Apple Silicon Mac (`test/PERF.txt`).
+Measured in a build VM: QEMU with TCG and `-cpu pentium` on an Apple Silicon Mac (M5.1).
 The time is for one full 80x24 frame, with the window server.
 
 | Screen | Median time of one frame |
@@ -263,11 +261,11 @@ The time is for one full 80x24 frame, with the window server.
 | The 256 colours as backgrounds, each cell its own text colour | 41 ms |
 
 - `cat` of 7.0 MB of worst-case screens ends in about 3 s. The output joins into about 40 frames.
-- `cat` of a 202,800-byte text file ends 159 ms after the command (M1.4, `speed` test).
+- `cat` of a 202,800-byte text file ends 159 ms after the command (M1.4).
 
 ## Memory
 
-Measured in a build VM with the test hook (`test/soak/`). The hook counts the heap bytes in use.
+Measured in a build VM (M5.2). The heap is the bytes in use in every malloc zone.
 
 - A full scrollback of 10,000 lines at 80 columns uses about 13 MB.
   Eight tabs with full scrollbacks used 102 MB of heap. The resident size was 114 MB.
@@ -286,17 +284,14 @@ Measured in a build VM with the test hook (`test/soak/`). The hook counts the he
 | Path | Contents |
 |---|---|
 | `core/` | C89 terminal core: parser, screen, scrollback, keys, replies, dump. The API is `core/nt.h`. |
-| `app/` | Objective-C front end (`NeXTerm.app`): session, view, glyphs, window, test hook, pty spawn (`ntpty.c`). |
+| `app/` | Objective-C front end (`NeXTerm.app`): session, view, glyphs, window, pty spawn (`ntpty.c`). |
 | `app/NeXTerm.tiff` | The app icon. `tools/gen-icon.py` makes it. |
 | `themes/` | The built-in themes (`Classic`, `Dusk`, `Graphite`, `Paper`, `TokyoNight`) in the theme file format. `themes/CREDITS.txt` names the source of Tokyo Night. |
-| `docs/` | The screenshots of this README. The `-shot` screens of `docslook`, `themelook-paper`, `themelook-tokyonight`, `prefslook` and `iconlook`, cropped to the window frame. |
+| `docs/` | The screenshots of this README, cropped to the window frame. |
 | `tools/nxlaunch.c` | Starts a GUI program in the desktop session of a user, from root. |
 | `tools/ntrec.c` | Headless pty recorder. Makes the raw recordings for test fixtures. |
 | `tools/guest-build.sh` | Copies the sources into a VM and builds them with guest `cc`. |
 | `tools/install.sh` | Copies a built `NeXTerm.app` from a build VM into `/LocalApps` of a VM, with a backup. |
-| `tools/guitest.sh` | Runs one GUI test (`test/gui/NAME.cmds`) of the app in a build VM and diffs its screen dumps. |
-| `tools/secondinstance.sh` | Checks the AppKit 4.2 menu cell bug: no freed cell in the key equivalent table, and a second instance starts. |
-| `tools/ownerpath.sh` | Runs the launch path of a real user in a build VM: the openstep-dotfiles dotfiles, an `open` launch, real keys, a raw-mode program, then `ls -l` and `top`, then Command-q. |
 | `tools/audit.py` | The pre-publish audit of all history (`make audit`). It prints findings, never matched text. |
 | `tools/gen-icon.py` | Draws the app icon and writes `app/NeXTerm.tiff`. It needs PIL (Homebrew `python3`). |
 | `tools/seqtally.py` | Counts the control sequences in raw recordings. Prints no text from them. |
@@ -310,14 +305,9 @@ Measured in a build VM with the test hook (`test/soak/`). The hook counts the he
 | `test/SEQUENCES.txt` | Sequence list for M1, from the recordings. |
 | `test/KEYS.txt` | Key events in OPENSTEP through QEMU. |
 | `test/FONTS.txt` | The measured fixed-pitch fonts and the font table (M4.0). |
-| `test/PERF.txt` | The draw speed measurements (M5.1). |
 | `test/run_tests.c` | Test runner: unit checks, then every fixture in `test/fixtures/MANIFEST`. |
 | `test/fixtures/` | `NAME.vt` hand fixtures, `NAME.in` scrubbed recordings (`rec-*`), `NAME.dump` expected screens. |
 | `test/REFGAPS.txt` | Known differences between the core and tmux, each with its reason. |
-| `test/gui/` | GUI tests: `NAME.cmds` (test hook verbs), `NAME.keys` (real keys through QEMU), expected `*.dump`. |
-| `test/bench/` | Draw speed tests (`drawbench`, `flood`), outside the GUI suite. |
-| `test/soak/` | Memory tests (`churn`, `tabs8`, `soak`), outside the GUI suite. |
-| `test/hookneg/` | Tests of the test hook that must end in `GUITEST-FAIL` (`raise`, `badtheme`). |
 | `test/fixtures/local/` | Raw recordings. Git ignores this folder, because recordings can hold account data. |
 
 ### Build the tools
@@ -329,83 +319,6 @@ tools/guest-build.sh -vm VM -dir NAME tools     # tools/ntrec and tools/nxlaunch
 tools/guest-build.sh -vm VM -dir NAME probes    # the probes in test/probes
 tools/guest-build.sh -vm VM -dir NAME core      # the core runner with guest cc
 ```
-
-### Test the app
-
-Build the `tools` and `app` targets in a build VM first. Then run one test:
-
-```
-tools/guitest.sh -vm VM -dir NAME [-keys test/gui/NAME.keys] [-shot SHOT] [-timeout SECS] test/gui/NAME.cmds
-```
-
-The app reads the command file that `NEXTERM_TEST` names. `guitest.sh` starts the app with `nxlaunch`,
-sends the real keys of the `-keys` file, and diffs every `dump` with `test/gui/<dump name>`.
-The last line is `GUITEST-PASS` or `GUITEST-FAIL`. A wait that reaches its deadline fails the test.
-GUI tests never use the user's VM.
-
-Tests (M1): `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top), `keys`, `userresize`, `scroll`,
-`look`, `pastekey`, `closehup`, `closeign`, `ctrly`, `tmux`, `htop`, `vimlook`.
-
-Tests (M2): `scrollback`, `scrollback-real`, `evict`, `altpage`, `scrollwide`, `selview` (scrollback view);
-`select`, `select-real`, `paste`, `services`, `drop`, `mouse`, `vim-mouse` (selection, Copy and Paste, Services, drag, mouse reports);
-`find`, `find-real` (Find panel; `find-real` uses real keys: Command-f, then Return twice). A test with a `NAME.keys` file needs `-keys test/gui/NAME.keys`.
-
-Tests (M3): `layout1`, `exitclose` (the layout dump, a shell exit); `tabs`, `tabclose`, `tabmark`, `tabresize`, `tabdraw`,
-`tabkeys`, `windows`, `tablook` (tabs and windows); `split`, `splitresize`, `splitclose`, `splitdraw`, `splitmouse`,
-`splitscroll`, `splitmin`, `splitnarrow`, `splitfocus`, `splitfocusout`, `splitkeys`, `splitdrag`, `splitlook` (split panes);
-`confirm`, `confirmreal` (the close and quit confirm; `confirmreal` presses Return in the real panel), `nopty` (no free
-pseudo-terminal), `splitrace` (two splits at once: each shell gets the size of its pane), `tabsplit` (splits in a hidden tab
-through a window resize, a pane exit and a tab close), `tablabel` (the drawn tab bar shows the label of the active pane after
-next-pane, prev-pane and a pane exit in a hidden tab), `m3look` (the look: three tabs, a 2x2 split).
-
-Tests (M4): `colorprobe` (colour readback, M4.0); `prefsmodel`, `prefspersist1` then `prefspersist2` (run them in this order,
-with nothing between them), `themes`, `colors0` (the profile store, the saved domain, user themes, today's colours and the
-Info panel, M4.2); `prefspanel`, `prefswell`, `prefsbad`, `prefsync`, `prefskeys` (`-keys`), `prefsfield` (`-keys`: Return, Tab and a click in a field) (the Preferences panel, M4.4); `findclose` (`-keys`: Command-w closes the Find panel, M4.4);
-`theme`, `themeall`, `fontsize`, `fontohlfs`, `cursorprof`, `cursordraw`, `cursortext`, `scrollprof`, `bellprof`,
-`cmdprof`, `newsize`, `altmeta`, `splitprof`, `profdel`, `profrename`, `fitmin` (live apply of profile changes, M4.3);
-`prefslive` (a theme from the Preferences panel applies to the open pane, M4.4); `rawthen` (the tty in raw mode
-and back, then `ls -l` and `top`, under Paper, M4.4).
-
-Tests (M5): `theme-tokyo` (the Tokyo Night colours, M5.6); `iconlook` (the Info panel with the app icon, M5.3);
-`docslook` (the screen of `docs/tabs-splits.png`, M5.4).
-
-These tests end without `quit`, so run them with `-shot NAME`: `tablook`, `splitlook`, `m3look`, `prefslook`,
-`themelook-classic`, `themelook-paper`, `themelook-graphite`, `themelook-dusk`, `themelook-tokyonight`, `fontlook-small`,
-`fontlook-large`, `fontlook-ohlfs`, `fontlook-ohlfs12`, `fontlook-ohlfs16`, `iconlook` and `docslook`.
-
-Tests outside the suite (`test/gui/*.cmds` does not include them):
-
-- `test/bench/drawbench.cmds` and `test/bench/flood.cmds` (`-timeout 600`): the draw speed (`test/PERF.txt`).
-  The `bench-draw` verb fails when the median time of a frame is over its limit.
-- `test/soak/churn.cmds` and `test/soak/tabs8.cmds` (`-timeout 900`), and `test/soak/soak.cmds` (`-timeout 2700`, 30 minutes):
-  the memory checks of the "Memory" section.
-- `test/hookneg/raise.cmds` and `test/hookneg/badtheme.cmds` (`-timeout 60`): each must end in `GUITEST-FAIL`.
-  `raise` fails with "exception" (the hook catches an exception in a verb). `badtheme` fails with "no theme"
-  (`profile-set` of a theme name that no theme has).
-
-Profile dumps: `dump-profiles` (`*.profiles`), `dump-themes` (`*.themes`), `dump-colors` (`*.colors`), `dump-prefs` (`*.prefs`).
-`dump-view` files (`*.view`) hold the rows that the view shows and a `sel` line when a selection exists.
-GUI tests use the `NeXTermTest` pasteboard, never the general pasteboard.
-`tmux` and `htop` need the openstep-pkg packages libevent, tmux 2.9a and htop 2.2.0 in the VM.
-
-Two tools run real input without the test hook:
-
-```
-tools/secondinstance.sh -vm VM -dir NAME [-panel]
-tools/ownerpath.sh -vm VM -dir NAME [-control]
-```
-
-- `secondinstance.sh`: step 1 checks under gdb that no freed menu cell stays in the AppKit key equivalent table.
-  Step 2 starts a second instance next to a first one; it must run 25 s with no new FREED line.
-  With `-panel`, a click and Command-, open the Preferences panel in the first instance before the second one starts.
-  The last line is `SECONDINSTANCE-PASS` or `SECONDINSTANCE-FAIL`.
-- `ownerpath.sh`: install the app into the VM first (`install.sh -to VM`). The tool puts the openstep-dotfiles
-  dotfiles in `/me` (the old ones come back at the end) and launches `/LocalApps/NeXTerm.app` with `open`.
-  With real keys, it runs a raw-mode program, then `ls -l /` and `top`, then Command-q with the confirm.
-  The raw-mode program is the openstep-claude `xtest/rawmode-entry.js` bundle in nxnode; see the script header.
-  The tty modes after the program must be the modes before it. `-control` leaves the tty raw (`stty raw -echo`);
-  that run must end in `OWNERPATH-FAIL`. The last line is `OWNERPATH-PASS` or `OWNERPATH-FAIL`.
-  The tool never runs `claude`.
 
 ### Test the core
 

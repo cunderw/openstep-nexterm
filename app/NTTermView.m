@@ -28,7 +28,7 @@
 #define FAKE_BOLD_MIN_CW 9   /* no bold second pass in a narrower cell (M4.3 design review) */
 #define SYNC_HOLD 0.150
 #define MAXCOLS 1024
-#define BG_IMAGE_RUNS 8    /* more background runs in a row than this: one image (test/PERF.txt) */
+#define BG_IMAGE_RUNS 8    /* more background runs in a row than this: one image (faster to draw) */
 
 /* code[] values besides NeXTSTEP bytes */
 #define C_BLANK -3
@@ -57,9 +57,6 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (NSString *)fontFamily { return fontFamily; }
 - (float)fontSize { return fontSize; }
 - (float)baseline { return base; }
-- (unsigned int)selectionRGB { return selRGB; }
-- (unsigned int)selectionTextRGB { return selTextRGB; }
-- (unsigned int)cursorTextRGB { return curTextRGB; }
 - (BOOL)altIsMeta { return altIsMeta; }
 - (void)setAltIsMeta:(BOOL)a { altIsMeta = a; }
 
@@ -167,7 +164,6 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     [flashTimer invalidate];
     [flashTimer release];
     flashTimer = nil;
-    probeTarget = nil;
     [self forgetAnchor];   /* the static anchor pointer must not outlive this view */
     session = nil;
 }
@@ -210,11 +206,6 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     activatingClick = NO;
     return same;
 }
-- (unsigned long)frames { return frames; }
-- (unsigned long)copyFrames { return copyFrames; }
-- (double)drawTotalMs { return drawTotal * 1000.0; }
-- (double)drawMaxMs { return drawMax * 1000.0; }
-- (void)setProbeTarget:(id)t { probeTarget = t; }
 
 /* ------------------------------------------------------------- scrollback */
 
@@ -396,8 +387,7 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     }
 
     /* backgrounds: one rectfill for each run of one colour; a row of many runs draws as one
-       image, one pixel for each cell, scaled to the cells (one operator, not one for each run;
-       test/PERF.txt) */
+       image, one pixel for each cell, scaled to the cells (one operator, not one for each run) */
     for (x = 1, n = 1; x < cols; x++) if (bgv[x] != bgv[x - 1]) n++;
     if (n > BG_IMAGE_RUNS) {
         static unsigned char rgb[MAXCOLS * 3];
@@ -496,8 +486,8 @@ static unsigned int half(unsigned int fg, unsigned int bg)
 - (void)drawFrameNow
 {
     nt_term *t = [session term];
-    int y, n, top, bot, rows = nt_rows(t), any = 0;
-    double t0 = NTNow(), dt;
+    int y, n, top, bot, rows = nt_rows(t);
+    double t0 = NTNow();
 
     [frameTimer invalidate];
     [frameTimer release];
@@ -521,26 +511,19 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     if (scrollBack > 0) {
         /* The view shows other lines than the screen: no copy, and every row. */
         for (y = 0; y < rows; y++) [self drawRow:y];
-        any = rows;
     } else {
         if (n != 0) {
             int lo = top + (n > 0 ? n : 0), hi = bot + (n < 0 ? n : 0);
             NSRect src = NSMakeRect(0, (rows - 1 - hi) * ch, nt_cols(t) * cw, (hi - lo + 1) * ch);
             NSCopyBits([self gState], src, NSMakePoint(0, src.origin.y + n * ch));
-            copyFrames++;
         }
         for (y = 0; y < rows; y++)
-            if (nt_dirty(t, y)) { [self drawRow:y]; any++; }
+            if (nt_dirty(t, y)) [self drawRow:y];
     }
     [self unlockFocus];
     [[self window] flushWindow];
     nt_clear_dirty(t);
     [self updateScroller];
-    if (any == rows) fullFrames++;
-    frames++;
-    dt = NTNow() - t0;
-    drawTotal += dt;
-    if (dt > drawMax) drawMax = dt;
 }
 
 - (void)frameTick:(NSTimer *)tm
@@ -668,13 +651,6 @@ static unsigned int half(unsigned int fg, unsigned int bg)
     if (nb > 32) nb = 32;
     [s getCharacters:a range:NSMakeRange(0, na)];
     [sn getCharacters:b range:NSMakeRange(0, nb)];
-    if (probeTarget) {
-        id pt = probeTarget;
-        probeTarget = nil;
-        [pt probeKeyArrived:[NSString stringWithFormat:@"U+%04X flags 0x%08X",
-            na ? a[0] : 0, [ev modifierFlags]]];
-        return;
-    }
     /* Shift-Page Up and Shift-Page Down (Shift only) page the scrollback by rows - 1 on the
        main screen. On the alternate screen the key goes to the program. */
     if (nb >= 1 && (b[0] == NSPageUpFunctionKey || b[0] == NSPageDownFunctionKey) &&

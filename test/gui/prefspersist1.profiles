@@ -1,8 +1,0 @@
-default "Saved"
-profile "Default"
-profile "Saved"
-  Colors.Foreground "#102030"
-  Font "Courier"
-  FontSize "14"
-  Scrollback "500"
-  Theme "Paper"

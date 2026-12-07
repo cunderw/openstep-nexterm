@@ -67,7 +67,7 @@ static NSString *utf8String(const char *s)
     [box setAutoresizesSubviews:NO];
     [window setContentView:box];
     [box release];
-    pane = [[NTPane alloc] initWithFrame:[self tabArea] owner:self paneId:++lastPaneId
+    pane = [[NTPane alloc] initWithFrame:[self tabArea] owner:self
         profile:[[NTProfileStore sharedStore] defaultProfileName]];
     if (!pane) { [self release]; return nil; }
     tree = [[NTPaneTree alloc] initWithPane:pane owner:self];
@@ -110,15 +110,6 @@ static NSString *utf8String(const char *s)
 - (NTPane *)activePane { return [[self activeTree] activePane]; }
 - (NTSession *)session { return [[self activePane] session]; }
 - (NTTermView *)view { return [[self activePane] view]; }
-
-- (NTPane *)paneWithId:(int)n
-{
-    int i;
-    NTPane *p;
-    for (i = 0; i < (int)[tabs count]; i++)
-        if ((p = [[tabs objectAtIndex:i] paneWithId:n])) return p;
-    return nil;
-}
 
 - (NTPaneTree *)treeOfPane:(NTPane *)p
 {
@@ -172,7 +163,7 @@ static NSString *utf8String(const char *s)
 
 - (NTPane *)makePaneWithFrame:(NSRect)f profile:(NSString *)name
 {
-    NTPane *p = [[NTPane alloc] initWithFrame:f owner:self paneId:lastPaneId + 1 profile:name];
+    NTPane *p = [[NTPane alloc] initWithFrame:f owner:self profile:name];
     NSString *why = nil;
 
     if (!p || ![p start:&why]) {
@@ -181,7 +172,6 @@ static NSString *utf8String(const char *s)
         [NTAlert alert:why ? why : @"Cannot make a new pane."];
         return nil;
     }
-    lastPaneId++;
     return [p autorelease];
 }
 
@@ -228,9 +218,8 @@ static int runningIn(NTPaneTree *t)
     if (ev & NT_EV_BELL) {   /* the bell mode of the pane's profile, read at each bell */
         NSString *mode = [self bellModeOfPane:p];
         if ([mode isEqualToString:@"flash"]) {
-            if ([[p view] flash]) flashes++;   /* count a flash only when it shows */
+            [[p view] flash];
         } else if (![mode isEqualToString:@"none"]) {
-            beeps++;
             NSBeep();
         }
     }
@@ -240,16 +229,12 @@ static int runningIn(NTPaneTree *t)
         [t setActivity:YES];
         [self redrawBar];
     } else if ((ev & NT_EV_TITLE) && t && p == [t activePane]) [self redrawBar];   /* the label */
-    if ([delegate respondsToSelector:@selector(windowController:sessionDataArrived:)])
-        [delegate windowController:self sessionDataArrived:[p session]];
 }
 
 /* Inside -[NTSession dataReady:]: nothing may be freed here (rule 2). The delayed perform
    retains the pane until removeEndedPane: has run. */
 - (void)paneEnded:(NTPane *)p
 {
-    if ([delegate respondsToSelector:@selector(windowController:sessionEnded:)])
-        [delegate windowController:self sessionEnded:[p session]];
     [self performSelector:@selector(removeEndedPane:) withObject:p afterDelay:0];
 }
 
@@ -275,12 +260,10 @@ static int runningIn(NTPaneTree *t)
 
 /* --------------------------------------------------------------- closing */
 
-/* Tell the delegate about the shell of p, then tear p down. */
+/* Tear p down (once). */
 - (void)retirePane:(NTPane *)p
 {
     if ([p isTornDown]) return;
-    if ([delegate respondsToSelector:@selector(windowController:closedPid:fd:)])
-        [delegate windowController:self closedPid:[[p session] pid] fd:[[p session] masterFd]];
     [p teardown];
 }
 
@@ -349,7 +332,7 @@ static int runningIn(NTPaneTree *t)
     confirmed = NO;
 }
 
-/* Close box, Command-W, the last pane or tab, the hook's close verb. */
+/* Close box, Command-W, the last pane or tab. */
 - (BOOL)windowShouldClose:(id)sender
 {
     int n;
@@ -443,12 +426,6 @@ static int runningIn(NTPaneTree *t)
     if (changed) [window display];
 }
 
-- (void)setCols:(int)c rows:(int)r
-{
-    [window setContentSize:[self contentSizeForCols:c rows:r]];
-    [self windowDidResize:nil];
-}
-
 /* ------------------------------------------------------------ focus */
 
 /* The first responder is the active pane's view; it is focused while the window is key. */
@@ -462,29 +439,6 @@ static int runningIn(NTPaneTree *t)
 {
     id f = [window firstResponder];
     if ([f isKindOfClass:[NTTermView class]]) [f setFocused:NO];
-}
-
-/* ------------------------------------------------------------ layout dump */
-
-- (void)appendLayout:(NSMutableData *)d windowIndex:(int)wi
-{
-    NSSize cs = [[window contentView] frame].size;
-    const char *title = [[self activeTree] title];
-    int i;
-
-    NTLayoutPrintf(d, "window %d %s tabs %d active %d bar %s content %dx%d title ", wi,
-        [window isKeyWindow] ? "key" : "nokey", (int)[tabs count], activeTab,
-        [self barShown] ? "yes" : "no", (int)cs.width, (int)cs.height);
-    NTLayoutQuoted(d, title && title[0] ? title : "NeXTerm");
-    NTLayoutPrintf(d, "\n");
-    for (i = 0; i < (int)[tabs count]; i++) {
-        NTPaneTree *t = [tabs objectAtIndex:i];
-        NTLayoutPrintf(d, "tab %d panes %d active P%d mark %s label ", i, [t paneCount],
-            [[t activePane] paneId], [t activity] ? "yes" : "no");
-        NTLayoutQuoted(d, [t label]);
-        NTLayoutPrintf(d, "\n");
-        [t appendLayout:d tab:i];
-    }
 }
 
 /* ------------------------------------------------------------ tabs (M3.1) */
@@ -699,7 +653,6 @@ static int runningIn(NTPaneTree *t)
     NTPaneTree *at = [self activeTree];
     NTPane *one = nil;
     int i, j, oc = 0, orow = 0;
-    BOOL all = NO;
 
     if (closing || !at) return;
     if ([change isEqualToString:@"rename"]) {
@@ -712,13 +665,12 @@ static int runningIn(NTPaneTree *t)
         return;
     }
     if ([change isEqualToString:@"set"]) keys = [info objectForKey:@"Keys"];
-    else if ([change isEqualToString:@"reset"] || [change isEqualToString:@"reload"]) all = YES;
     else if (![change isEqualToString:@"delete"]) return;   /* new, default: no open pane changes */
     for (i = 0; i < (int)[tabs count]; i++) {
         NTPaneTree *t = [tabs objectAtIndex:i];
         for (j = 0; j < [t paneCount]; j++) {
             NTPane *p = [t paneAtIndex:j];
-            BOOL hit = all;
+            BOOL hit = NO;
             if (![st profileNamed:[p profileName]]) {   /* deleted: the default profile */
                 [p setProfileName:[st defaultProfileName]];
                 hit = YES;
@@ -749,8 +701,6 @@ static int runningIn(NTPaneTree *t)
 }
 
 - (NSString *)bellModeOfPane:(NTPane *)p { return [[p profile] bell]; }
-- (int)beepCount { return beeps; }
-- (int)flashCount { return flashes; }
 
 /* Shell > New Tab with Profile > NAME: the item title is the profile name. */
 - (void)newTabWithProfile:(id)sender

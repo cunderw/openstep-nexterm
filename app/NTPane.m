@@ -36,7 +36,7 @@ static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
     if (*r < 1) *r = 1;
 }
 
-- (id)initWithFrame:(NSRect)f owner:(id)o paneId:(int)n profile:(NSString *)name
+- (id)initWithFrame:(NSRect)f owner:(id)o profile:(NSString *)name
 {
     NTProfile *prof = [[NTProfileStore sharedStore] profileNamed:name];
     const NTFontRow *row;
@@ -46,7 +46,6 @@ static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
     row = [prof fontRow];
     [super initWithFrame:f];
     owner = o;
-    paneId = n;
     profileName = [[prof name] copy];
     cellsFor(f.size, NSMakeSize(row->cw, row->ch), &c, &r);
     session = [[NTSession alloc] initWithCols:c rows:r client:self];
@@ -104,8 +103,6 @@ static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
 }
 - (NTSession *)session { return session; }
 - (NTTermView *)view { return view; }
-- (NSScroller *)scroller { return scroller; }
-- (int)paneId { return paneId; }
 - (int)cols { return nt_cols([session term]); }
 - (int)rows { return nt_rows([session term]); }
 - (BOOL)isTornDown { return tornDown; }

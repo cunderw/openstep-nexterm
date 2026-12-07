@@ -4,10 +4,6 @@
 #import <AppKit/AppKit.h>
 #import "NTSession.h"
 
-@interface NSObject (NTProbeTarget)
-- (void)probeKeyArrived:(NSString *)what;
-@end
-
 @interface NTTermView : NSView
 {
     NTSession *session;          /* not retained: the pane (NTPane) owns it */
@@ -29,10 +25,6 @@
     double activatingTime;       /* ... the timestamp, */
     int activatingWindow;        /* ... the window number */
     NSPoint activatingPoint;     /* ... and the window location of that mouse down */
-    id probeTarget;              /* test hook: swallow keys until one arrives */
-    /* stats */
-    unsigned long frames, fullFrames, copyFrames;
-    double drawTotal, drawMax;
     /* M2 */
     int scrollBack;              /* lines above the bottom that the view shows (0: the live screen) */
     unsigned long lastPushed;    /* nt_history_pushed at the last frame */
@@ -56,9 +48,6 @@
    today's behaviour: a selected cell swaps fg and bg, selected text keeps its colour, and the
    text under a block cursor takes the cell background. */
 - (void)setSelection:(unsigned int)sel selectionText:(unsigned int)selText cursorText:(unsigned int)curText;
-- (unsigned int)selectionRGB;
-- (unsigned int)selectionTextRGB;
-- (unsigned int)cursorTextRGB;
 - (BOOL)altIsMeta;               /* Alternate as Meta (ESC prefix); the profile's AltIsMeta */
 - (void)setAltIsMeta:(BOOL)a;
 /* M4.3, after a profile change in the core (NTPane -applyProfileKeys:). */
@@ -70,25 +59,17 @@
 - (void)scheduleFrame;           /* after new data: draw within 25 ms */
 - (void)drawFrameNow;            /* draw the dirty rows at once */
 - (void)setFocused:(BOOL)f;
-- (void)setProbeTarget:(id)t;    /* t gets -probeKeyArrived: (NSString *) */
 /* When this view becomes the first responder while [NSApp currentEvent] is a left mouse down
    inside it (the window makes the clicked view first responder before its mouseDown:), it
    stores that event's timestamp, window number and location. -takeActivatingClick: gives YES
    only for that same event, and clears the stored event in every case (so does
    -resignFirstResponder). The input code (M3.2) asks it in mouseDown: with the event it got,
    so that the first click in an inactive pane only focuses it. A stale YES cannot swallow a
-   later real click: a later event has another timestamp.
-   The test hook sets it only for a click that goes through the event queue: post the mouse
-   down with [NSApp postEvent:atStart:] (M3.2), with a timestamp no other event of the test has.
-   A direct -mouseDown: call (the M2.5 mouse verb) does not pass becomeFirstResponder. */
+   later real click: a later event has another timestamp. */
 - (BOOL)takeActivatingClick:(NSEvent *)ev;
 /* The pane frees the session: stop the timers and forget the session and the anchor.
    (The blink timer keeps the view alive after its window closes.) */
 - (void)detach;
-- (unsigned long)frames;
-- (unsigned long)copyFrames;
-- (double)drawTotalMs;
-- (double)drawMaxMs;
 /* Scrollback view (NTTermView.m, M2.4). */
 - (int)scrollBack;               /* the view shows lines -scrollBack .. -scrollBack+rows-1 */
 - (void)revealLine:(int)line;    /* scroll so that line (line space, nt.h) is in view */
@@ -101,11 +82,11 @@
  * The category also holds mouseDown:.
  */
 @interface NTTermView (Input)
-/* Write text to the pty as a paste (the path of Command-V, Services and the paste verb). */
+/* Write text to the pty as a paste (the path of Command-V and Services). */
 - (void)pasteString:(NSString *)str;
 /* Paste file names: shell-quoted, joined with spaces, then a space. */
 - (void)insertFilenames:(NSArray *)names;
-/* The pasteboard for Copy and Paste: "NeXTermTest" when NEXTERM_TEST is set, else the general one. */
+/* The pasteboard for Copy and Paste: the general one. */
 - (NSPasteboard *)pasteboard;
 - (void)copy:(id)sender;
 - (void)paste:(id)sender;

@@ -3,7 +3,7 @@
  * Copy and Paste, Services and file drag.
  *
  * Mouse. There is no modal tracking loop: mouseDown:, mouseDragged: and mouseUp:
- * each do one step, so the test hook can send the same events. A left press that made
+ * each do one step. A left press that made
  * this view the first responder (a click in an inactive pane) only focuses the pane: it
  * takes no route, so its drag and release do nothing. Else the press decides the route,
  * and the drag and the release follow it:
@@ -222,7 +222,7 @@ static unsigned int cellCh(nt_term *t, int x, int line)
 
 /* ------------------------------------------------------------ paste */
 
-/* Every paste comes here: Command-V, Services, file drop and the paste verb. */
+/* Every paste comes here: Command-V, Services and file drop. */
 - (void)pasteString:(NSString *)str
 {
     char *s, *buf;
@@ -259,11 +259,7 @@ static unsigned int cellCh(nt_term *t, int x, int line)
 
 - (NSPasteboard *)pasteboard
 {
-    if (!pboard) {
-        const char *test = getenv("NEXTERM_TEST");
-        pboard = [(test && test[0] ? [NSPasteboard pasteboardWithName:@"NeXTermTest"]
-                                   : [NSPasteboard generalPasteboard]) retain];
-    }
+    if (!pboard) pboard = [[NSPasteboard generalPasteboard] retain];
     return pboard;
 }
 

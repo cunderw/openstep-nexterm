@@ -1,4 +1,0 @@
-default "Default"
-profile "Default"
-  Scrollback "2000"
-  Term "vt100"

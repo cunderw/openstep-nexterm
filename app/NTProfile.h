@@ -2,10 +2,10 @@
  * NTProfile: one profile (a name and string values), and NTProfileStore: the profiles, the
  * default profile, the theme list and the font table, saved in the user defaults (M4.2).
  *
- * Storage. The persistent domain "NeXTermProfiles" ("NeXTermTest" when NEXTERM_TEST is set)
- * holds the keys below. It is not the app's own domain "NeXTerm": AppKit keeps that domain in
- * standardUserDefaults and writes its own state there, and a write from a stale copy would
- * replace the whole domain and drop the profiles. The domain holds:
+ * Storage. The persistent domain "NeXTermProfiles" holds the keys below. It is not the app's
+ * own domain "NeXTerm": AppKit keeps that domain in standardUserDefaults and writes its own
+ * state there, and a write from a stale copy would replace the whole domain and drop the
+ * profiles. The domain holds:
  *   NTPrefsVersion      "1"
  *   NTProfiles          an array of dictionaries, one for each profile, in pop-up order
  *   NTDefaultProfile    the name of the default profile
@@ -43,8 +43,8 @@
  *
  * Every change saves, then posts NTProfileDidChangeNotification (object: the store) with
  * userInfo:
- *   Change    "set", "new", "rename", "delete", "default", "reset" or "reload"
- *   Name      the profile (for "default": the new default; for "reset"/"reload": "Default")
+ *   Change    "set", "new", "rename", "delete" or "default"
+ *   Name      the profile (for "default": the new default)
  *   Keys      for "set": an array of the keys that changed ("Colors" for any override)
  *   OldName   for "rename": the old name
  */
@@ -70,7 +70,6 @@ const NTFontRow *NTFontRowDefault(void);                        /* Courier 13, 8
     NSMutableDictionary *values;   /* key -> NSString; "Colors" -> NSMutableDictionary */
 }
 - (NSString *)name;
-- (NSString *)stringForKey:(NSString *)key;   /* the stored value, nil when absent */
 - (NSDictionary *)colors;                     /* the overrides, nil when none */
 /* Effective values: the stored value when it is valid, else the default. */
 - (const NTFontRow *)fontRow;
@@ -95,26 +94,18 @@ const NTFontRow *NTFontRowDefault(void);                        /* Courier 13, 8
     NSString *domain;
     NSMutableArray *profiles;      /* NTProfile, in pop-up order; [0] is not always Default */
     NSString *defaultName;
-    NSString *themeDir;            /* nil: no user themes */
+    NSString *themeDir;            /* the user theme folder, ~/Library/NeXTerm/Themes */
     NSMutableArray *themes;        /* NSData of nt_theme, in list order */
-    NSMutableArray *themeUser;     /* NSNumber: YES for a user theme */
-    NSMutableArray *themeErrors;   /* NSString "\"FILE\" line N: REASON", sorted by file */
-    NSString *lastError;           /* why the last call refused */
 }
 + (NTProfileStore *)sharedStore;   /* loads at the first call */
-/* The launch path again: drop the shared store and load from a new NSUserDefaults object. */
-+ (void)reloadSharedStore;
-/* Remove the persistent domain and synchronize (test mode, before the first load). */
-+ (void)clearDomain;
 + (NSString *)domainName;
 
-- (NSArray *)profiles;
 - (NSArray *)profileNames;
 - (NTProfile *)profileNamed:(NSString *)n;    /* nil when none */
 - (NTProfile *)defaultProfile;
 - (NSString *)defaultProfileName;
 
-/* Each returns NO (nil) and sets -lastError when it refuses; nothing changes then. */
+/* Each returns NO (nil) when it refuses; nothing changes then. */
 - (NTProfile *)newProfileNamed:(NSString *)n from:(NSString *)from;   /* from nil: the default */
 - (BOOL)renameProfile:(NSString *)old to:(NSString *)n;
 - (BOOL)deleteProfile:(NSString *)n;
@@ -123,17 +114,10 @@ const NTFontRow *NTFontRowDefault(void);                        /* Courier 13, 8
 - (BOOL)setValue:(NSString *)v forKey:(NSString *)key ofProfile:(NSString *)n;
 - (BOOL)setFont:(NSString *)family size:(int)size ofProfile:(NSString *)n;
 - (BOOL)setDefaultProfile:(NSString *)n;
-/* Remove the domain: the store has the Default profile only. */
-- (void)reset;
-- (NSString *)lastError;
 
 /* Themes: built-ins, then the user folder (*.plist); a user theme replaces a built-in of
    the same name in place, other user themes follow, sorted by name. */
 - (NSArray *)themeNames;
-- (BOOL)themeIsUser:(NSString *)n;
 - (BOOL)getTheme:(nt_theme *)th named:(NSString *)n;   /* NO when no such theme */
-- (NSArray *)themeErrors;
-- (NSString *)themeDirectory;
-- (void)setThemeDirectory:(NSString *)path;          /* then reads the themes again */
 - (void)loadThemes;
 @end

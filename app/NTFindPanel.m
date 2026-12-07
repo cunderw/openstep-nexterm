@@ -139,10 +139,8 @@ static NSButton *pushButton(NSRect r, NSString *title, id target, SEL action)
     }
     free(needle);
     if (hit) {
-        result = NT_FIND_FOUND;
         [status setStringValue:@""];
     } else {
-        result = NT_FIND_NOTFOUND;
         [status setStringValue:@"Not found"];
         NSBeep();
     }
@@ -196,18 +194,5 @@ static NSButton *pushButton(NSRect r, NSString *title, id target, SEL action)
     if ([panel isKeyWindow]) [panel performClose:sender];
     else NSBeep();
 }
-
-/* ------------------------------------------------------------- test hook */
-
-- (NSPanel *)panel { return panel; }
-
-- (void)setFindString:(NSString *)s { [self makePanel]; [findField setStringValue:s]; }
-- (NSString *)findString { [self makePanel]; return [findField stringValue]; }
-- (void)setIgnoreCase:(BOOL)flag { [self makePanel]; [caseSwitch setState:flag ? 1 : 0]; }
-- (NSButton *)nextButton { [self makePanel]; return nextButton; }
-- (NSButton *)previousButton { [self makePanel]; return prevButton; }
-- (NSString *)statusText { [self makePanel]; return [status stringValue]; }
-- (void)clearResult { result = NT_FIND_NONE; }
-- (int)result { return result; }
 
 @end

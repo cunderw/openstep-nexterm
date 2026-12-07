@@ -1,40 +1,16 @@
 /*
- * NTAppDelegate.m: main menu (built in code, no nib), the first window,
- * and the test hook when NEXTERM_TEST is set.
+ * NTAppDelegate.m: main menu (built in code, no nib) and the first window.
  */
 #import "NTAppDelegate.h"
-#import "NTTestHook.h"
 #import "NTFindPanel.h"
 #import "NTAlert.h"
 #import "NTProfile.h"
 #import "NTPrefsPanel.h"
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
 
 #define CASCADE 24.0   /* a new window: this much right of and below the key window */
 #define APP_VERSION @"Version 1.0"
 #define INFO_W 400.0
 #define INFO_H 120.0
-
-/* YES when the first verb (the first line that is not blank or a # comment) of the test
-   command file is prefs-keep (NTTestHookPrefs.m). */
-static BOOL firstVerbIsPrefsKeep(const char *file)
-{
-    FILE *f = fopen(file, "r");
-    char buf[4096], *p;   /* the hook reads lines of the same size */
-    BOOL keep = NO;
-
-    if (!f) return NO;
-    while (fgets(buf, sizeof(buf), f)) {
-        for (p = buf; *p == ' ' || *p == '\t'; p++) ;
-        if (*p == '#' || *p == '\n' || *p == '\r' || !*p) continue;
-        keep = strncmp(p, "prefs-keep", 10) == 0 && (p[10] == 0 || p[10] == ' ' || p[10] == '\n' || p[10] == '\r');
-        break;
-    }
-    fclose(f);
-    return keep;
-}
 
 @interface NTAppDelegate (Private)
 - (void)rebuildProfileMenu:(NSNotification *)n;
@@ -133,8 +109,7 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
     NSArray *names = [[NTProfileStore sharedStore] profileNames], *items;
     int i;
 
-    if (c && !([c isEqualToString:@"new"] || [c isEqualToString:@"rename"] || [c isEqualToString:@"delete"] ||
-               [c isEqualToString:@"reset"] || [c isEqualToString:@"reload"]))
+    if (c && !([c isEqualToString:@"new"] || [c isEqualToString:@"rename"] || [c isEqualToString:@"delete"]))
         return;
     items = [NSArray arrayWithArray:[profileMenu itemArray]];
     for (i = 0; i < (int)[items count]; i++) [profileMenu removeItem:[items objectAtIndex:i]];
@@ -146,11 +121,10 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
     NTWindowController *wc;
-    const char *test = getenv("NEXTERM_TEST");
 
     controllers = [[NSMutableArray alloc] init];
     /*
-     * AppKit 4.2 bug (tools/secondinstance.sh): each new NSMenu makes a prototype NSMenuCell
+     * AppKit 4.2 bug: each new NSMenu makes a prototype NSMenuCell
      * with the user-key flag and releases it. -[NSButtonCell dealloc] then calls
      * setKeyEquivalent:@"", and when no live cell holds "" the DYING cell enters the key
      * equivalent table. A later prototype at the same address is released twice:
@@ -163,8 +137,6 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
         [keeper performSelector:@selector(_useUserKeyEquivalent)];
         [keeper setKeyEquivalent:@""];
     }
-    /* Test mode: a profile left by one test must not shape the next test's first window. */
-    if (test && test[0] && !firstVerbIsPrefsKeep(test)) [NTProfileStore clearDomain];
     [NTProfileStore sharedStore];   /* loads the profiles and the themes */
     [self buildMenu];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(rebuildProfileMenu:)
@@ -180,13 +152,7 @@ static BOOL firstVerbIsPrefsKeep(const char *file)
     /* A launch from the Workspace or "open" does not make the window key without this. */
     [NSApp activateIgnoringOtherApps:YES];
     [[wc window] makeKeyAndOrderFront:nil];
-    if (test && test[0]) {
-        hook = [[NTTestHook alloc] initWithFile:test controller:wc];
-        [hook begin];
-    }
 }
-
-- (NSArray *)controllers { return controllers; }
 
 /* A label of the Info panel: no border, no background, not editable. */
 static void infoLabel(NSView *v, NSRect r, NSString *s, NSFont *f)
@@ -297,37 +263,19 @@ static void infoLabel(NSView *v, NSRect r, NSString *s, NSFont *f)
     [wc release];
 }
 
-- (void)windowController:(NTWindowController *)wc sessionDataArrived:(NTSession *)s
-{
-    [hook sessionData];
-}
-
-- (void)windowController:(NTWindowController *)wc sessionEnded:(NTSession *)s
-{
-    [hook sessionEnded];
-}
-
-- (void)windowController:(NTWindowController *)wc closedPid:(int)pid fd:(int)fd
-{
-    [hook shellClosedPid:pid fd:fd];
-}
-
 - (void)windowControllerDidClose:(NTWindowController *)wc
 {
     [[wc retain] autorelease];
     [controllers removeObjectIdenticalTo:wc];
-    [hook windowClosed:wc];
-    if ([controllers count] == 0 && ![hook keepsAppAlive])
+    if ([controllers count] == 0)
         [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0.5];
 }
 
-/* Quit (Command-q) asks when a pane of any window runs a program. The hook's own quit
-   (quit, hook.quit, a failure) does not ask. */
+/* Quit (Command-q) asks when a pane of any window runs a program. */
 - (BOOL)applicationShouldTerminate:(NSApplication *)sender
 {
     int i, n = 0;
 
-    if ([hook skipsQuitConfirm]) return YES;
     for (i = 0; i < (int)[controllers count]; i++) n += [[controllers objectAtIndex:i] runningPaneCount];
     if (n == 0) return YES;
     return [NTAlert confirmPanes:n question:@"Quit NeXTerm?" button:@"Quit"];

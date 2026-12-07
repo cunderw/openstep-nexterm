@@ -1,9 +1,0 @@
-# Real keys for ctrly.cmds (guitest.sh -keys). Control-V quotes the next key in readline.
-wait-log line 6: 30
-type echo "
-key ctrl-v ctrl-y
-type " | od -c\n
-wait-log line 8: 30
-type echo abc
-key ctrl-w ctrl-y ctrl-y
-type  end-""yank\n

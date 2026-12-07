@@ -5,21 +5,21 @@ Date: 2026-12-04. Build VM nexterm2, guest directory /me/nexterm-m4-probe.
 Raw outputs of the probes (fontmetrics, defprobe, defprobe-hold, font shots) are not in this
 repository. Shots are in openstep-qemu-env/shots/m4-font-*.png (not committed).
 
-P1: colour readback (test/gui/colorprobe.cmds)
-----------------------------------------------
-The test draws truecolor background blocks on row 0 and reads them back with expect-color:
+P1: colour readback (an M4.0 GUI test; the GUI tests are not in this repository now)
+------------------------------------------------------------------------------------
+The test drew truecolor background blocks on row 0 and read them back with NSReadPixel:
 first grey blocks (the window has drawn no colour yet), then colour blocks.
-hook.log (the value is the first pixel that NSReadPixel reads, before the 0x20 slack):
+Its log (the value is the first pixel that NSReadPixel reads, before the 0x20 slack):
 
   check                  new window            after grey draws      after a colour draw
-  expect-blank (000000)  #000000, 8 bits       #000000, 8 bits       #000000, 32 bits
-  expect-color E5E5E5    -                     #E5E5E5, 8 bits       -
-  expect-color AAAAAA    -                     #AAAAAA, 8 bits       #AAAAAA, 24 bits
-  expect-color 808080    -                     #808080, 8 bits       -
-  expect-color FFFFFF    -                     #FFFFFF, 8 bits       #FFFFFF, 24 bits
-  expect-color CD0000    -                     -                     #CD0000, 24 bits
-  expect-color 00CD00    -                     -                     #00CD00, 24 bits
-  expect-color 1E50A0    -                     -                     #1E50A0, 24 bits
+  blank (000000)         #000000, 8 bits       #000000, 8 bits       #000000, 32 bits
+  colour E5E5E5          -                     #E5E5E5, 8 bits       -
+  colour AAAAAA          -                     #AAAAAA, 8 bits       #AAAAAA, 24 bits
+  colour 808080          -                     #808080, 8 bits       -
+  colour FFFFFF          -                     #FFFFFF, 8 bits       #FFFFFF, 24 bits
+  colour CD0000          -                     -                     #CD0000, 24 bits
+  colour 00CD00          -                     -                     #00CD00, 24 bits
+  colour 1E50A0          -                     -                     #1E50A0, 24 bits
   (each with 1 plane; "bits" is bits a pixel)
 
 - A new window has an 8-bit grey backing. It stays grey while it draws only greys, and a
@@ -27,10 +27,6 @@ hook.log (the value is the first pixel that NSReadPixel reads, before the 0x20 s
   After that, every value reads back exact. setDepthLimit: is not necessary.
 - A colour that is not grey cannot be in a grey window, because its draw makes the window RGB.
 - The dump gives the core's colours as text: "attr 0 0-3 bg=#CD0000".
-- Method for M4.3 and M4.4: use expect-color with the theme's RRGGBB at a cell that is all
-  background (a blank cell, or an inverse blank for the selection). Also check the dump's
-  attr lines. The readback is exact, so a slack of 0x20 is wider than necessary; two theme
-  colours that differ by less than 0x20 a channel need a smaller slack.
 
 P2: fonts (test/probes/fontmetrics.m)
 -------------------------------------

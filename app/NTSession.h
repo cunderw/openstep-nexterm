@@ -19,10 +19,6 @@
     id client;
     NSMutableData *pending;      /* bytes that the pty did not take yet */
     NSTimer *flushTimer;
-    /* stats */
-    unsigned long bytesIn;
-    unsigned long readCalls;
-    double lastDataTime;
 }
 - (id)initWithCols:(int)c rows:(int)r client:(id)cl;
 /* Starts the login shell. Returns NO and puts the reason in *why when no pty is free. */
@@ -43,15 +39,6 @@
    (vim, top, sleep). ioctl(master, TIOCGPGRP): tcgetpgrp is in no guest library (M3.0
    probe P2). NO for an ended session, a closed master or a failed ioctl. */
 - (BOOL)hasRunningJob;
-/* Test hook (fail-next-spawn): the next -start: fails as "no free pty", as a real
-   NT_PTY_NOPTY does. */
-+ (void)failNextSpawn;
-- (int)pid;
-- (int)masterFd;
-- (unsigned int)pendingBytes;   /* bytes waiting for room in the pty input queue */
-- (unsigned long)bytesIn;
-- (unsigned long)readCalls;
-- (double)lastDataTime;
 @end
 
 double NTNow(void);

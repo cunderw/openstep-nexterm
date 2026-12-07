@@ -22,17 +22,11 @@
  */
 #import <AppKit/AppKit.h>
 
-/* -result: the result of the last search since -clearResult (for the test hook). */
-#define NT_FIND_NONE     0
-#define NT_FIND_FOUND    1
-#define NT_FIND_NOTFOUND 2
-
 @interface NTFindPanel : NSObject
 {
     NSPanel *panel;              /* made on first use */
     NSTextField *findField, *status;
     NSButton *caseSwitch, *prevButton, *nextButton;
-    int result;
 }
 + (NTFindPanel *)sharedPanel;
 /* The Find menu actions. */
@@ -41,14 +35,4 @@
 - (void)findPrevious:(id)sender;
 - (void)enterSelection:(id)sender;
 - (void)jumpToSelection:(id)sender;
-/* For the test hook (NTTestHookFind.m). Each one makes the panel first. */
-- (void)setFindString:(NSString *)s;
-- (NSString *)findString;
-- (void)setIgnoreCase:(BOOL)flag;
-- (NSButton *)nextButton;
-- (NSButton *)previousButton;
-- (NSString *)statusText;
-- (void)clearResult;
-- (int)result;
-- (NSPanel *)panel;              /* nil before the first use */
 @end
