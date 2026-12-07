@@ -2,8 +2,10 @@
 # A line holds SHAs, paths and check names only, never text. Delete a section when a history
 # rewrite removes its findings.
 
-# The author name is the public author name of every part of this project.
-*:<identity>:extra
+# The author name is the public author name of every part of this project. It is on lines 1 and
+# 2 of the extra file; the lead keeps the name there. Line 3 matches no identity, so it has no rule.
+*:<identity>:extra/#1
+*:<identity>:extra/#2
 
 # Old versions of files that named private paths or the author name. HEAD no longer holds them.
 87a658e04c831c1a17d2b7b012e20206d6110b7f:LICENSE:extra
@@ -44,4 +46,4 @@ d9668ba14d8b1b628f772a7dd4a3e33b17a2b0a6:tools/guitest.sh:private-path
 
 # The attribution line of a commit message. Only this exact line shape is accepted, and only in
 # a commit message. Any other claude.ai text in a message, and any claude.ai text in a file, fails.
-message-allow ^Claude-Session: https://claude\.ai/code/session_[A-Za-z0-9_-]+$
+message-allow ^Claude-Session: https://claude\.ai/code/session_[A-Za-z0-9]{24}$

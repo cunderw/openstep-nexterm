@@ -15,28 +15,34 @@ Standard library only.
 
 Checks: secret, email, private-path, extra, filetype, size, next-header, next-text,
 cli-derived, raw-recording, scrub. The scrub check reads every version of the fixtures
-test/fixtures/rec-*.in, mac-*.in and their .dump files: after the escape and control
-sequences are removed, every run of 3 or more ASCII letters of an .in file must be a piece of
-the a..z cycle; a .dump row may hold overwritten pieces, so its runs only need lower case;
-non-ASCII text is allowed in the symbol ranges that tools/scrub.py keeps, and anywhere in
-mac-vim-wide*.
+test/fixtures/rec-*.in, mac-*.in and their .dump files (the rows and the title lines of a
+dump): after the escape and control sequences are removed, every run of 3 or more ASCII
+letters must be a piece of the a..z cycle; non-ASCII text is allowed in the symbol ranges that
+tools/scrub.py keeps, and anywhere in mac-vim-wide*.
 
   --extra FILE     one regex per line (case-insensitive). The file stays outside the
                    repository. The tool prints only the line number of the pattern.
   --known FILE     accepted findings. Lines: "COMMIT:PATH[:CHECK]" (COMMIT is a prefix of
                    7 or more hex digits, or *), "allow REGEX", "message-allow REGEX", or a
                    comment. A message-allow regex must match a whole line of a commit message
-                   (and only there) for a text match on that line to be dropped. COMMIT:PATH
+                   (and only there); it drops only the secret/claude.ai check on that line. COMMIT:PATH
                    pairs hold SHAs and paths only, never text. PATH of an identity is
                    <identity>, of a commit message <message>, of a tag object <tag>.
-  --allow REGEX    public text: a text match on a line that this regex matches is dropped.
+  --allow REGEX    public text: any text match on a line that this regex matches is dropped,
+                   whatever the check. Keep the regex narrow.
   --allow-email    an e-mail address that is not a finding (the commit author).
   --sysroot DIR    a folder of NeXT headers; a blob with the same SHA-1 as one of its
-                   files is a finding. Without the folder the check is skipped.
+                   files is a finding. A missing folder is an error (exit 2).
+  --no-sysroot     skip the NeXT header hash check. One of --sysroot and --no-sysroot is required.
   --emit-known     print the findings as COMMIT:PATH:CHECK lines for a known file.
 
-Images at app/NeXTerm.tiff and docs/*.png are printed as REVIEW (a human views each
-one) and do not set the exit status. Every other image is a finding.
+A TIFF at app/NeXTerm.tiff and a PNG at docs/NAME.png (no subfolder) are printed as REVIEW
+(a human views each one) and do not set the exit status. Every other image is a finding, and
+so is a blob that holds a NUL byte and has no known file type (filetype/binary).
+A finding on a file whose name matches a text check prints "<path of blob SHA12>" instead of the
+name, so the name never reaches the output; a known-list line uses the same label.
+tools/audit.py itself skips only the built-in text tables (it holds them); the extra and
+e-mail checks run on it.
 """
 import fnmatch
 import hashlib
@@ -73,8 +79,7 @@ EMAIL = re.compile(rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za
 # Path checks: glob patterns on the whole path or on any one path component.
 CLI_PATHS = ["*.qbc", "claude.mjs", "cli.js"]
 RAW_PATHS = ["test/fixtures/local/*", "*.raw", "*.raw.log", "*.raw.timing", "shots/*", "*/shots/*"]
-ALLOWED_IMAGES = ["app/NeXTerm.tiff", "docs/*.png"]
-IMAGE_KINDS = ("tiff", "png", "gif", "jpeg")
+ALLOWED_IMAGES = [("app/NeXTerm.tiff", "tiff"), (re.compile(r"docs/[^/]+\.png"), "png")]
 
 # scrub.py keeps these symbol ranges, so a scrubbed fixture can hold them.
 KEEP = [
@@ -227,18 +232,17 @@ def scrub_findings(base, data):
         for line in data.split(b"\n"):
             if line.startswith(b"row ") and b"|" in line:
                 rows.append(line[line.index(b"|") + 1:line.rindex(b"|")])
+            elif line.startswith(b"title "):
+                rows.append(line[6:])
         text = b"\n".join(rows)
     else:
         text = strip_sequences(data)
     kinds = []
     for m in re.finditer(rb"[A-Za-z]{3,}", text):
         run = m.group(0).decode("ascii")
-        # A dump holds text that the cursor moves overwrote, so its runs are cycle pieces in
-        # any order: only a letter that is not lower case shows that the text is not scrubbed.
-        if run.islower() if base.endswith(".dump") else run in CYCLE * (len(run) // 26 + 2):
-            continue
-        kinds.append("word")
-        break
+        if run not in CYCLE * (len(run) // 26 + 2):
+            kinds.append("word")
+            break
     wide = base.startswith("mac-vim-wide")
     for ch in text.decode("utf-8", "surrogateescape"):
         cp = ord(ch)
@@ -301,27 +305,30 @@ class Audit:
                 return True
         return False
 
-    def text_hits(self, data, message=False):
-        """[(check, line number)] for content, skipping allowed lines and addresses."""
+    def text_hits(self, data, message=False, own=False):
+        """[(check, line number)] for content, skipping allowed lines and addresses.
+        own: the text is tools/audit.py, which holds the built-in tables, so only extra runs."""
         hits = []
         for check, rx in self.text_checks:
+            if own and not check.startswith("extra/"):
+                continue
             for m in rx.finditer(data):
-                if self.line_allowed(data, m.start(), m.end(), message):
+                if self.line_allowed(data, m.start(), m.end(), message, check):
                     continue
                 hits.append((check, data.count(b"\n", 0, m.start()) + 1))
                 break
         for m in EMAIL.finditer(data):
-            if m.group(0).lower() in self.allow_email or self.line_allowed(data, m.start(), m.end(), message):
+            if m.group(0).lower() in self.allow_email or self.line_allowed(data, m.start(), m.end(), message, "email"):
                 continue
             hits.append(("email", data.count(b"\n", 0, m.start()) + 1))
             break
         return hits
 
-    def line_allowed(self, data, s, e, message=False):
+    def line_allowed(self, data, s, e, message=False, check=""):
         ls = data.rfind(b"\n", 0, s) + 1
         le = data.find(b"\n", e)
         line = data[ls:le if le >= 0 else len(data)]
-        if message and any(r.fullmatch(line.rstrip(b"\r")) for r in self.msg_allow):
+        if message and check == "secret/claude.ai" and any(r.fullmatch(line.rstrip(b"\r")) for r in self.msg_allow):
             return True
         return any(r.search(line) for r in self.allow)
 
@@ -351,7 +358,9 @@ class Audit:
         objs = repo.read_all(list(names))
         head = repo.head_blobs()
         sysroot = set()
-        if a.sysroot and os.path.isdir(a.sysroot):
+        if a.sysroot:
+            if not os.path.isdir(a.sysroot):
+                die("no sysroot folder: %s (pass --no-sysroot to skip the NeXT header hash check)" % a.sysroot)
             for root, _, files in os.walk(a.sysroot):
                 for f in files:
                     try:
@@ -360,8 +369,8 @@ class Audit:
                         continue
                     if len(d) >= 16:
                         sysroot.add(hashlib.sha1(b"blob %d\0" % len(d) + d).hexdigest())
-        else:
-            sys.stderr.write("audit: no sysroot folder, the NeXT header hash check is skipped\n")
+        elif not a.no_sysroot:
+            die("pass --sysroot DIR or --no-sysroot")
 
         for sha, (typ, data) in sorted(objs.items()):
             if typ == "tag":
@@ -383,25 +392,31 @@ class Audit:
                 self.add(check, "<ref>", line, "?")
 
     def blob(self, sha, data, commit, path, sysroot, at_head):
-        for check, line in self.path_hits(path):
-            self.add(check, path, line, commit, at_head)
-        if path != SELF_PATH:
-            for check, line in self.text_hits(data):
-                self.add(check, path, line, commit, at_head)
+        own = path == SELF_PATH
+        ph = self.path_hits(path)
+        # A name that matches a text check never reaches the output.
+        shown = "<path of blob %s>" % sha[:12] if any(c.split("@")[0].split("/")[0] in ("secret", "private-path", "extra")
+                                                     for c, _ in ph if c.endswith("@path")) else path
+        for check, line in ph:
+            self.add(check, shown, line, commit, at_head)
+        for check, line in self.text_hits(data, own=own):
+            self.add(check, shown, line, commit, at_head)
         kind = sniff(data)
         if kind:
-            if kind in IMAGE_KINDS and any(fnmatch.fnmatchcase(path, g) for g in ALLOWED_IMAGES):
-                self.review.append((kind, path, commit, at_head))
+            if any((path == g if isinstance(g, str) else g.fullmatch(path)) and kind == k for g, k in ALLOWED_IMAGES):
+                self.review.append((kind, shown, commit, at_head))
             else:
-                self.add("filetype/" + kind, path, 0, commit, at_head)
+                self.add("filetype/" + kind, shown, 0, commit, at_head)
+        elif b"\0" in data:
+            self.add("filetype/binary", shown, 0, commit, at_head)
         if len(data) > MAX_BLOB:
-            self.add("size", path, 0, commit, at_head)
+            self.add("size", shown, 0, commit, at_head)
         if sha in sysroot:
-            self.add("next-header", path, 0, commit, at_head)
+            self.add("next-header", shown, 0, commit, at_head)
         base = path.rsplit("/", 1)[-1]
         if SCRUBBED.match(base):
             for k in scrub_findings(base, data):
-                self.add("scrub/" + k, path, 0, commit, at_head)
+                self.add("scrub/" + k, shown, 0, commit, at_head)
 
     def report(self, emit_known):
         seen, bad, ok = set(), [], 0
@@ -429,7 +444,7 @@ class Audit:
 
 def main():
     class A:
-        repo, extra, known, sysroot, emit_known = ".", None, None, None, False
+        repo, extra, known, sysroot, emit_known, no_sysroot = ".", None, None, None, False, False
         allow, allow_email = [], []
     a = A()
     a.allow, a.allow_email = [], []
@@ -437,8 +452,8 @@ def main():
     i = 0
     while i < len(args):
         o = args[i]
-        if o == "--emit-known":
-            a.emit_known = True
+        if o in ("--emit-known", "--no-sysroot"):
+            setattr(a, o[2:].replace("-", "_"), True)
             i += 1
             continue
         if o not in ("--repo", "--extra", "--known", "--sysroot", "--allow", "--allow-email") or i + 1 >= len(args):

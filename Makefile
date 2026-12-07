@@ -4,7 +4,7 @@
 #                   check against the guest's sys.nm, then an ASan+UBSan build and run
 #   make themes-check   core/nttheme_tab.h must equal tools/gen-themes.py's output for themes/*.plist
 #   make refcheck   every fixture's text rows against tmux (tools/refcheck.py)
-#   make audit AUDIT_EXTRA=FILE   the pre-publish audit of all history (tools/audit.py)
+#   make audit AUDIT_EXTRA=FILE [SYSNM=...]   the pre-publish audit of all history (tools/audit.py)
 #   make clean
 
 CC      = clang
@@ -67,12 +67,19 @@ refcheck: $(OBJDIR)/run_tests
 	python3 tools/refcheck.py
 
 # Pre-publish audit: every object of every ref. It prints findings, never matched text.
-# SYSROOT is the NeXT header folder of openstep-xtools; without it the header hash check is skipped.
+# The NeXT header hash check needs the sysroot of openstep-xtools (the folder of SYSNM). In a
+# worktree outside openstep-dev, pass SYSNM=.../sys.nm. AUDIT_NO_SYSROOT=1 skips the check.
 SYSROOT ?= $(dir $(SYSNM))
+ifeq ($(AUDIT_NO_SYSROOT),)
+AUDIT_SYS = --sysroot "$(SYSROOT)"
+else
+AUDIT_SYS = --no-sysroot
+endif
 audit:
 	@if [ -z "$(AUDIT_EXTRA)" ]; then echo "audit: set AUDIT_EXTRA=FILE (one regex per line, outside the repository)"; exit 2; fi
+	@if [ -z "$(AUDIT_NO_SYSROOT)" ] && [ ! -d "$(SYSROOT)" ]; then echo "audit: no sysroot folder $(SYSROOT); set SYSNM=.../openstep-xtools/sysroot/sys.nm, or AUDIT_NO_SYSROOT=1 to skip the NeXT header hash check"; exit 2; fi
 	@/usr/bin/python3 -I tools/audit.py --repo . --allow-email "$(AUDIT_EMAIL)" --extra "$(AUDIT_EXTRA)" \
-	  --known tools/audit-known.txt --sysroot "$(SYSROOT)"
+	  --known tools/audit-known.txt $(AUDIT_SYS)
 
 # For tools/fuzzref.py (ctypes).
 $(OBJDIR)/libnt.dylib: $(CORE) $(HDRS)
