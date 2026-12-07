@@ -2,8 +2,8 @@ NeXTerm M4.0: colour readback, fonts and cells, user defaults in OPENSTEP 4.2 (I
 ====================================================================================
 
 Date: 2026-12-04. Build VM nexterm2, guest directory /me/nexterm-m4-probe.
-Raw outputs are in nexterm-spike/m40/ (fontmetrics.txt, defprobe.txt, defprobe-hold.txt,
-fontshot/). Shots are in openstep-qemu-env/shots/m4-font-*.png (not committed).
+Raw outputs of the probes (fontmetrics, defprobe, defprobe-hold, font shots) are not in this
+repository. Shots are in openstep-qemu-env/shots/m4-font-*.png (not committed).
 
 P1: colour readback (test/gui/colorprobe.cmds)
 ----------------------------------------------
@@ -34,7 +34,7 @@ hook.log (the value is the first pixel that NSReadPixel reads, before the 0x20 s
 
 P2: fonts (test/probes/fontmetrics.m)
 -------------------------------------
-fontmetrics runs as "me" through nxlaunch. Values (the full output is nexterm-spike/m40/fontmetrics.txt):
+fontmetrics runs as "me" through nxlaunch. Values (the full output is the probe output, not in this repository):
 
 - availableFonts has 17 fonts. Fixed pitch: Courier, Courier-Bold, Courier-Oblique,
   Courier-BoldOblique, Ohlfs. Ohlfs has no bold or oblique face.
@@ -135,7 +135,7 @@ Every spill is 1 px into the neighbour cell. Glyphs with spill:
 - Courier 11, 13 and 16 have no screen font. In the spill shots their glyph bitmaps are the
   same as those of Courier 10, 12 and 14 for 174, 183 and 205 of 208 glyphs. So these sizes
   draw mostly the smaller bitmaps in a wider cell.
-- The throwaway patch is nexterm-spike/m40/scratch/throwaway-font.patch. The first shots ran on
+- The throwaway patch is not in this repository. The first shots ran on
   base 2963635, the spill shots on main 524948e; app/ has no change between them.
 - Ohlfs bold and italic draw as Ohlfs regular (no face).
 - At every Ohlfs size the accented letters come from another face (a thin serif face at 12 and
@@ -149,7 +149,7 @@ Every spill is 1 px into the neighbour cell. Glyphs with spill:
 
 P3: user defaults (test/probes/defprobe.m)
 ------------------------------------------
-defprobe runs as "me" (su me -c). Output: nexterm-spike/m40/defprobe.txt and defprobe-hold.txt.
+defprobe runs as "me" (su me -c). Output: the probe output (not in this repository).
 
 - /me/.NeXT is a symbolic link to /me/.OpenStep. A write changes one file:
   /me/.OpenStep/UserDefaults/data (binary, mode 700, owner me). It holds every domain of the

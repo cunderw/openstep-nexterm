@@ -4,6 +4,7 @@
 #                   check against the guest's sys.nm, then an ASan+UBSan build and run
 #   make themes-check   core/nttheme_tab.h must equal tools/gen-themes.py's output for themes/*.plist
 #   make refcheck   every fixture's text rows against tmux (tools/refcheck.py)
+#   make audit AUDIT_EXTRA=FILE   the pre-publish audit of all history (tools/audit.py)
 #   make clean
 
 CC      = clang
@@ -21,9 +22,12 @@ HDRS    = core/nt.h core/ntint.h core/ntwidth_tab.h core/ntenc_tab.h core/ntcomp
 TESTS   = test/run_tests.c test/t_hist.c test/t_select.c test/t_search.c test/t_mouse.c \
           test/t_theme.c
 OBJDIR  = obj
-SYSNM  ?= /Volumes/MacStorage/VMs/NextStep/openstep-dev/openstep-xtools/sysroot/sys.nm
+# The sibling layout of openstep-dev: openstep-nexterm next to openstep-xtools.
+SYSNM  ?= $(CURDIR)/../openstep-xtools/sysroot/sys.nm
+# make audit AUDIT_EXTRA=FILE: FILE holds one regex per line (private names) and stays outside this repository.
+AUDIT_EMAIL = $(shell git config user.email)
 
-.PHONY: test refcheck clean symcheck themes-check
+.PHONY: test refcheck clean symcheck themes-check audit
 
 test: themes-check $(OBJDIR)/run_tests $(OBJDIR)/run_tests_san symcheck
 	$(OBJDIR)/run_tests -f test/fixtures
@@ -61,6 +65,14 @@ themes-check:
 
 refcheck: $(OBJDIR)/run_tests
 	python3 tools/refcheck.py
+
+# Pre-publish audit: every object of every ref. It prints findings, never matched text.
+# SYSROOT is the NeXT header folder of openstep-xtools; without it the header hash check is skipped.
+SYSROOT ?= $(dir $(SYSNM))
+audit:
+	@if [ -z "$(AUDIT_EXTRA)" ]; then echo "audit: set AUDIT_EXTRA=FILE (one regex per line, outside the repository)"; exit 2; fi
+	@/usr/bin/python3 -I tools/audit.py --repo . --allow-email "$(AUDIT_EMAIL)" --extra "$(AUDIT_EXTRA)" \
+	  --known tools/audit-known.txt --sysroot "$(SYSROOT)"
 
 # For tools/fuzzref.py (ctypes).
 $(OBJDIR)/libnt.dylib: $(CORE) $(HDRS)

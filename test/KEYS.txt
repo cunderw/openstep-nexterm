@@ -102,7 +102,7 @@ P1: Command keys for the M3 menus
 ---------------------------------
 Build VM nexterm1, test/probes/keylog started with tools/nxlaunch as "me", one click in its
 window, then "vm.py -vm nexterm1 key KEY" for each key, 0.5 s apart.
-Script: nexterm-spike/m30/probe/p1.sh. Log: nexterm-spike/m30/probe/keylog-p1.log.
+Script and log: the probe output (not in this repository).
 Each key gave flagsChanged (Command down), ONE performKeyEquivalent: event ("keq"), and no keyDown.
 QEMU key                  flags (low byte masked)  chars  ign    menu item
 alt-t                     CMD                      0074   0074   New Tab (t)
@@ -128,7 +128,7 @@ P2: foreground process group of a pty
 -------------------------------------
 test/probes/fgprobe.c (tools/guest-build.sh probes): bash on a pty from app/ntpty.c, "sleep 3\r",
 then the pgrp after 1 s (sleep runs) and 4 s later (bash idle). Run as root and as "me".
-Log: nexterm-spike/m30/probe/fgprobe.txt.
+Log: the probe output (not in this repository).
 call                       sleep runs              bash idle
 ioctl(master, TIOCGPGRP)   sleep's pid (not bash)  bash's pid      WORKS
 ioctl(slave, TIOCGPGRP)    sleep's pid (not bash)  bash's pid      WORKS (slave opened by name)

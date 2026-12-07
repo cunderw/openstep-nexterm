@@ -1,0 +1,47 @@
+# Accepted findings of tools/audit.py. Line formats: see the header of audit.py.
+# A line holds SHAs, paths and check names only, never text. Delete a section when a history
+# rewrite removes its findings.
+
+# The author name is the public author name of every part of this project.
+*:<identity>:extra
+
+# Old versions of files that named private paths or the author name. HEAD no longer holds them.
+87a658e04c831c1a17d2b7b012e20206d6110b7f:LICENSE:extra
+024fa3f021023f78f41b76df2c4b068ab965cb68:Makefile:private-path
+10862d311aa07dfb14050184ddc8b1ce80b65ac0:Makefile:private-path
+68b24ab48a2406ba60870b414be981233f359d96:Makefile:private-path
+736137d2e1bb68b78b07d4c37a05af28210703d2:Makefile:private-path
+85451c3561ee7003b4309eee1ed260743cbd80c0:Makefile:private-path
+8c52a7dd32e610ab08bc3b7bf6b7e05e820da539:Makefile:private-path
+995e7c9acb7a27c4c4ac4bdbaa5e05830956b10c:Makefile:private-path
+b9ed9ca77687c567e2ccc0123d6797f95985388c:Makefile:private-path
+e892d659326006f33de5b909a3ddca0e2eb41739:Makefile:private-path
+f1f57d56a63f862c4b5f52c93c1754c32a054ded:Makefile:private-path
+febf3eca24715021de423aed3aab26f40a48d0a9:Makefile:private-path
+7b84d95621f915bfc06bcb0edc20a155f2036a2b:test/FONTS.txt:private-path
+99286335f431e4fba5bcb91c11243e7260ced261:test/FONTS.txt:private-path
+b9ed9ca77687c567e2ccc0123d6797f95985388c:test/FONTS.txt:private-path
+da1f9d6bdfbcffbcadcdc131bb3cb2e67b92f4ed:test/FONTS.txt:private-path
+80c6ba463628c03a38ff4e1ab654226ba55d4d62:test/KEYS.txt:private-path
+ede61db9a4be07f9bd2c9a209d97b8a2aaec67c4:test/KEYS.txt:private-path
+024fa3f021023f78f41b76df2c4b068ab965cb68:tools/guitest.sh:private-path
+1ca53618bfd94d93edffe8d5cd1acc96cb3aa34f:tools/guitest.sh:private-path
+25ec66fe6cac80264694bb663ec6b7e02b3f6089:tools/guitest.sh:private-path
+2cb4bfd84c00a8c8edc31505cf32a5e34e6879f7:tools/guitest.sh:private-path
+3849dcab051d5bf597c3024d27fdc6de9ee44621:tools/guitest.sh:private-path
+4f27ae81d3b99383ee979df7b881af7f3ce94c75:tools/guitest.sh:private-path
+4f49f11e152feac8573045231a45791fdfa44a2e:tools/guitest.sh:private-path
+5877d610445161304c33e6d80aa7a86b2efcb418:tools/guitest.sh:private-path
+68b24ab48a2406ba60870b414be981233f359d96:tools/guitest.sh:private-path
+80c6ba463628c03a38ff4e1ab654226ba55d4d62:tools/guitest.sh:private-path
+85451c3561ee7003b4309eee1ed260743cbd80c0:tools/guitest.sh:private-path
+8d4570228339f97382b845f182d3e074c02690ed:tools/guitest.sh:private-path
+b16b38b086bcd82e5a1d1a03874007002c4a9b8c:tools/guitest.sh:private-path
+c0279b07d8a26c4b18099e36d868085105c4b32c:tools/guitest.sh:private-path
+ccb74c046afe8aaa0935bc2ddd090755c1c4f3c3:tools/guitest.sh:private-path
+d21ebe912551146786df98fb61a598da9eabf8b1:tools/guitest.sh:private-path
+d9668ba14d8b1b628f772a7dd4a3e33b17a2b0a6:tools/guitest.sh:private-path
+
+# The attribution line of a commit message. Only this exact line shape is accepted, and only in
+# a commit message. Any other claude.ai text in a message, and any claude.ai text in a file, fails.
+message-allow ^Claude-Session: https://claude\.ai/code/session_[A-Za-z0-9_-]+$

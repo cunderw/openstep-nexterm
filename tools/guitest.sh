@@ -42,10 +42,10 @@
 # "dump-prefs" verb and diff it with test/gui/<dump name>. Every wait has a deadline, and a deadline is a FAIL.
 # The last line is GUITEST-PASS or GUITEST-FAIL; the exit status follows it.
 #
-# The build VM needs what the user's VM has: vim, less, nano, top and ncurses (import
-# nexterm-spike/m10/tools.tar with vm/import -vm VM), /etc/termcap with xterm-256color
-# (m10/termcap.user), and /usr/local/bin/bash as the login shell of "me"
-# (niutil -createprop . /users/me shell /usr/local/bin/bash).
+# The build VM needs what the user's VM has: vim, less, nano, top and ncurses (the
+# openstep-pkg recipes of the same names), /etc/termcap with xterm-256color and
+# /usr/local/bin/bash as the login shell of "me" (both from openstep-dotfiles install.sh;
+# the login shell is set with niutil -createprop . /users/me shell /usr/local/bin/bash).
 # A non-empty app.log (the app's stderr) fails the test. So does a new FREED or objc line in
 # /usr/adm/messages (the runtime logs a message to a freed object there), and a command file
 # with no checked dump.
