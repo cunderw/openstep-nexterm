@@ -18,6 +18,7 @@ CORE_CFILES = ntdump.c ntenc.c ntkeys.c ntmouse.c ntparse.c ntreply.c ntscreen.c
               ntselect.c ntutf8.c ntwidth.c nttheme.c
 CFILES = ntpty.c $(CORE_CFILES)
 OTHERSRCS = Makefile Makefile.postamble NeXTerm.iconheader
+GLOBAL_RESOURCES = NeXTerm.tiff
 MAKEFILEDIR = $(NEXT_ROOT)/NextDeveloper/Makefiles/pb_makefiles
 CODE_GEN_STYLE = DYNAMIC
 MAKEFILE = app.make
@@ -28,8 +29,8 @@ DEBUG_LIBS = $(LIBS)
 PROF_LIBS = $(LIBS)
 FRAMEWORKS = -framework AppKit -framework Foundation
 # Workspace refuses a wrapper whose executable has no __ICON,app section
-# ("Cannot exec ...: (not a valid program)"). The stock application icon until M5.
-ICONSECTIONS = -sectcreate __ICON app /usr/lib/NextStep/Workspace.app/application.tiff
+# ("Cannot exec ...: (not a valid program)"). NeXTerm.tiff is made by tools/gen-icon.py.
+ICONSECTIONS = -sectcreate __ICON app NeXTerm.tiff
 NEXTSTEP_OBJCPLUS_COMPILER = /usr/bin/cc
 include $(MAKEFILEDIR)/platform.make
 -include Makefile.preamble

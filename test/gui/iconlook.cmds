@@ -1,0 +1,7 @@
+# iconlook (M5.3): Info > Info Panel... shows the app icon (NeXTerm.tiff, made by tools/gen-icon.py).
+# No quit: run it with guitest.sh -shot, so the screenshot shows the panel with the icon.
+# The panel is the key window, so the layout shows the terminal window "nokey" and its pane without "focus".
+wait-idle 1500
+info-panel
+expect-info shown
+dump-layout iconlook.layout

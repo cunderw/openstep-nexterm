@@ -3,11 +3,13 @@
     FILESTABLE = {
         CLASSES = (NTAppDelegate.m, NTSession.m, NTTermView.m, NTTermViewInput.m, NTGlyphs.m, NTWindowController.m, NTTestHook.m, NTTestHookView.m, NTTestHookInput.m, NTTestHookFind.m, NTFindPanel.m, NTUTF8.m, NTAlert.m, NTPane.m, NTPaneTree.m, NTTabBar.m, NTTestHookTabs.m, NTTestHookPanes.m, NTProfile.m, NTPrefsPanel.m, NTTestHookPrefs.m, NTTestHookApply.m, NTTestHookPanel.m);
         FRAMEWORKS = (AppKit.framework, Foundation.framework);
+        IMAGES = (NeXTerm.tiff);
         H_FILES = (NTAppDelegate.h, NTSession.h, NTTermView.h, NTGlyphs.h, NTWindowController.h, NTTestHook.h, NTFindPanel.h, NTUTF8.h, NTAlert.h, ntpty.h, NTPane.h, NTPaneTree.h, NTTabBar.h, NTProfile.h, NTPrefsPanel.h);
         OTHER_LINKED = (main.m, ntpty.c);
         OTHER_SOURCES = (Makefile, Makefile.postamble, NeXTerm.iconheader);
     };
     LANGUAGE = English;
+    NEXTSTEP_APPICON = NeXTerm.tiff;
     MAKEFILEDIR = "$(NEXT_ROOT)/NextDeveloper/Makefiles/pb_makefiles";
     NEXTSTEP_BUILDTOOL = /bin/gnumake;
     NEXTSTEP_INSTALLDIR = /LocalApps;
