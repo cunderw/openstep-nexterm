@@ -78,6 +78,7 @@ Q=${NEXTERM_QEMU_ENV:-$REPO/../openstep-qemu-env}
 
 TEST=$(basename "$CMDS" .cmds)
 CMDDIR=$(cd "$(dirname "$CMDS")" && pwd)
+CREL=${CMDDIR#"$REPO"/}   # the folder of the expected dumps, as the log names it
 OUT=${OUT:-$REPO/test/gui/out/$TEST}
 mkdir -p "$OUT"
 OUT=$(cd "$OUT" && pwd)
@@ -313,19 +314,19 @@ CHECKED=0; UNCHECKED=0
 if [ -z "$FAILWHY" ]; then
   for d in $(awk '$1 == "dump" || $1 == "dump-view" || $1 == "dump-layout" || $1 == "stats" ||
                  $1 == "dump-profiles" || $1 == "dump-themes" || $1 == "dump-colors" || $1 == "dump-prefs" {print $2}
-                 $1 == "dump-pane" {print $3}' "$CMDS"); do
+                 $1 == "dump-pane" {print $3} $1 == "bench-draw" {print $4}' "$CMDS"); do
     b=$(basename "$d")
     g get "$T/$d" "$OUT/$b" >/dev/null 2>&1
     [ -s "$OUT/$b" ] || { fail "dump $d: no file from the guest"; continue; }
     case "$b" in *.stats) say "stats $b: $(tr '\n' ' ' < "$OUT/$b")"; continue;; esac
     if [ -f "$CMDDIR/$b" ]; then
       if diff -u "$CMDDIR/$b" "$OUT/$b" > "$OUT/$b.diff"; then
-        say "dump $b: same as test/gui/$b"; CHECKED=$((CHECKED + 1)); rm -f "$OUT/$b.diff"
+        say "dump $b: same as $CREL/$b"; CHECKED=$((CHECKED + 1)); rm -f "$OUT/$b.diff"
       else
-        fail "dump $b differs from test/gui/$b (see $OUT/$b.diff)"; head -40 "$OUT/$b.diff"
+        fail "dump $b differs from $CREL/$b (see $OUT/$b.diff)"; head -40 "$OUT/$b.diff"
       fi
     else
-      say "dump $b: NO EXPECTED FILE test/gui/$b; actual in $OUT/$b"; UNCHECKED=$((UNCHECKED + 1))
+      say "dump $b: NO EXPECTED FILE $CREL/$b; actual in $OUT/$b"; UNCHECKED=$((UNCHECKED + 1))
     fi
   done
 fi

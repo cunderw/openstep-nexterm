@@ -1,0 +1,53 @@
+# drawbench: full-frame draw time (window server included) of four screens (M5.1, test/PERF.txt).
+# Each screen: bench-draw 20 MAXMS NAME.stats. MAXMS is a catch for a regression, not the budget
+# (vimcolor and top 20 ms; worst and pal256 60 ms). vimcolor and top: about 2x the budget. worst and
+# pal256: 55 ms, about 1.35x the median with the background image (test/PERF.txt), so that a draw
+# without the image (about 61 ms) fails. The inputs are made in /tmp; no path names the -dir.
+# A pause after each static screen gives the -keys file of a pixel check time for a shot.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+# worst: 80x24, every cell its own truecolor fg and bg, a letter in each cell. "read" holds the
+# screen with no prompt; the cursor is hidden while the grid shows.
+send awk 'BEGIN { E = sprintf("%c", 27); L = "abcdefghijklmnopqrstuvwxyz"; for (y = 0; y < 24; y++) { for (x = 0; x < 80; x++) { i = y * 80 + x; r = (i * 37) % 256; g = (i * 101) % 256; b = (i * 7 + y * 53) % 256; printf "%s[38;2;%d;%d;%dm%s[48;2;%d;%d;%dm%s", E, 255 - r, 255 - g, 255 - b, E, r, g, b, substr(L, i % 26 + 1, 1) } printf "%s[0m", E; if (y < 23) printf "\\n"; else printf "%s[?25l", E } }' < /dev/null > /tmp/m5-worst.txt; clear\r
+wait-idle 1000
+send cat /tmp/m5-worst.txt; read x; printf '\\033[?25h'; clear\r
+wait-idle 1500
+dump worst.dump
+bench-draw 20 55 worst.stats
+pause 5
+send \r
+wait-idle 1000
+# pal256: the 256 palette as bg (48;5), each cell a fg letter of another palette colour (38;5).
+send awk 'BEGIN { E = sprintf("%c", 27); L = "abcdefghijklmnopqrstuvwxyz"; for (y = 0; y < 24; y++) { for (x = 0; x < 80; x++) { i = y * 80 + x; printf "%s[38;5;%dm%s[48;5;%dm%s", E, (i + 128) % 256, E, i % 256, substr(L, i % 26 + 1, 1) } printf "%s[0m", E; if (y < 23) printf "\\n"; else printf "%s[?25l", E } }' < /dev/null > /tmp/m5-pal256.txt; clear\r
+wait-idle 1000
+send cat /tmp/m5-pal256.txt; read x; printf '\\033[?25h'; clear\r
+wait-idle 1500
+dump pal256.dump
+bench-draw 20 55 pal256.stats
+pause 5
+send \r
+wait-idle 1000
+# vimcolor: vim with syntax colours and line numbers (the themelook-* vim command) on a fixed C file.
+send awk 'BEGIN { Q = sprintf("%c", 34); for (i = 0; i < 40; i++) { k = i % 4; if (k == 0) printf "#define LIMIT_%02d %d\\n", i, i * 17; if (k == 1) printf "static int f%02d(int x) { return x * %d + 0x%02x; } /* step %d */\\n", i, i, i * 5, i; if (k == 2) printf "char *s%02d = %srow %d of the bench%s;  // %d\\n", i, Q, i, Q, i * 3; if (k == 3) printf "    if (x > %d) { while (x-- > 0) count += %d; } else return -1;\\n", i, i + 1 } }' < /dev/null > /tmp/m5-bench.c; clear\r
+wait-idle 1000
+send vim -u NONE -N -n -i NONE -c 'syntax on' -c 'set number hlsearch' /tmp/m5-bench.c\r
+wait-text row 2 of the bench 30
+wait-idle 1500
+dump vimcolor.dump
+bench-draw 20 40 vimcolor.stats
+pause 5
+send :q\r
+wait-idle 1000
+# top: after its first update. No dump (the time changes).
+send top -s1\r
+wait-text PID 20
+pause 3
+bench-draw 20 40 top.stats
+send q
+wait-idle 1000
+send echo after-""top\r
+wait-text after-top 20
+wait-idle 500
+dump end.dump
+quit

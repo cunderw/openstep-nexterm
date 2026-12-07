@@ -28,6 +28,7 @@
 #define FAKE_BOLD_MIN_CW 9   /* no bold second pass in a narrower cell (M4.3 design review) */
 #define SYNC_HOLD 0.150
 #define MAXCOLS 1024
+#define BG_IMAGE_RUNS 8    /* more background runs in a row than this: one image (test/PERF.txt) */
 
 /* code[] values besides NeXTSTEP bytes */
 #define C_BLANK -3
@@ -394,12 +395,29 @@ static unsigned int half(unsigned int fg, unsigned int bg)
         if (wid[cx] == 2 && cx + 1 < cols) bgv[cx + 1] = curRGB;
     }
 
-    /* backgrounds */
-    for (x = 0; x < cols; x = e) {
-        for (e = x + 1; e < cols && bgv[e] == bgv[x]; e++) ;
-        color(bgv[x]);
-        PSrectfill(x * cw, py, (e - x) * cw, ch);
-    }
+    /* backgrounds: one rectfill for each run of one colour; a row of many runs draws as one
+       image, one pixel for each cell, scaled to the cells (one operator, not one for each run;
+       test/PERF.txt) */
+    for (x = 1, n = 1; x < cols; x++) if (bgv[x] != bgv[x - 1]) n++;
+    if (n > BG_IMAGE_RUNS) {
+        static unsigned char rgb[MAXCOLS * 3];
+        const unsigned char *planes[5];
+        for (x = 0; x < cols; x++) {
+            rgb[x * 3] = (bgv[x] >> 16) & 255;
+            rgb[x * 3 + 1] = (bgv[x] >> 8) & 255;
+            rgb[x * 3 + 2] = bgv[x] & 255;
+        }
+        planes[0] = rgb;
+        planes[1] = planes[2] = planes[3] = planes[4] = 0;
+        NSDrawBitmap(NSMakeRect(0, py, cols * cw, ch), cols, 1, 8, 3, 24, cols * 3, NO, NO,
+            NSDeviceRGBColorSpace, planes);
+        curColor = 0xFFFFFFFF;
+    } else
+        for (x = 0; x < cols; x = e) {
+            for (e = x + 1; e < cols && bgv[e] == bgv[x]; e++) ;
+            color(bgv[x]);
+            PSrectfill(x * cw, py, (e - x) * cw, ch);
+        }
 
     /* text */
     for (x = 0; x < cols; ) {

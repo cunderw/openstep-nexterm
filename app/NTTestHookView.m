@@ -20,13 +20,27 @@
  *   expect-color ROW C0 C1 RRGGBB   the same with the colour RRGGBB (to 0x20 a channel,
  *                          because the window depth can drop low bits)
  *   sel-set X0 L0 X1 L1    nt_sel_set (line space), then draw every row
+ *   bench-draw N MAXMS PATH
+ *                          draw the pending output, then N times: mark every row dirty,
+ *                          -drawFrameNow, PSWait (so the time holds the window server). Writes
+ *                          min, median and max ms, the mean (the loop's wall time / N; the
+ *                          guest clock is coarse, so one frame's time is noisy), the rows and
+ *                          the frames to PATH (a .stats file) and to hook.log. Fails when the
+ *                          median is over MAXMS, or when a frame did not draw (the window is
+ *                          not on screen, or a ?2026 hold).
+ *   frames-mark            note the frame count of the hook window's view
+ *   expect-frames MAX      fail unless the view drew at most MAX frames since frames-mark
+ *                          (output that comes faster than the frames are drawn joins into
+ *                          few frames: test/bench/flood.cmds)
  */
 #import "NTTestHook.h"
 #import "NTPane.h"
+#import <AppKit/dpsclient.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <libc.h>
 
 #define COLOR_SLACK 0x20
 
@@ -65,6 +79,7 @@ static const struct { const char *name; unichar ch; unsigned int flags; } pressN
     { "backspace", 0x7F, 0 }, { "enter", 0x03, NSNumericPadKeyMask }, { 0, 0, 0 } };
 
 static NSTimer *viewTimer;
+static unsigned long framesAtMark;
 static int viewTop;
 static double viewDeadline, viewStart;
 
@@ -285,6 +300,69 @@ static unsigned long pixelAt(const unsigned char *d, int bpr, int bpp, int x, in
     return NT_VERB_GO;
 }
 
+static int cmpDouble(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : x > y ? 1 : 0;
+}
+
+- (int)benchDraw:(char *)rest
+{
+    NTTermView *v = [wc view];
+    nt_term *t = [[wc session] term];
+    char file[1024], p[1100], msg[1400];
+    double maxMs, *ms, med, start, loop0, mean;
+    unsigned long f0;
+    int n, i, frames;
+    FILE *f;
+
+    if (sscanf(rest, "%d %lf %1023s", &n, &maxMs, file) != 3 || n < 1 || n > 1000 || maxMs <= 0) {
+        [self fail:"bench-draw needs N (1 to 1000) MAXMS (> 0) PATH"];
+        return NT_VERB_STOP;
+    }
+    [self absPath:file into:p];
+    [v drawFrameNow];   /* the pending output is not part of the time */
+    PSWait();
+    ms = (double *)malloc(n * sizeof(double));
+    if (!ms) { [self fail:"bench-draw: no memory"]; return NT_VERB_STOP; }
+    f0 = [v frames];
+    loop0 = NTNow();
+    for (i = 0; i < n; i++) {
+        nt_mark_all_dirty(t);
+        start = NTNow();
+        [v drawFrameNow];
+        PSWait();
+        ms[i] = (NTNow() - start) * 1000.0;
+    }
+    mean = (NTNow() - loop0) * 1000.0 / n;   /* the guest clock is coarse: this is the steady number */
+    frames = (int)([v frames] - f0);
+    qsort(ms, n, sizeof(double), cmpDouble);
+    med = n % 2 ? ms[n / 2] : (ms[n / 2 - 1] + ms[n / 2]) / 2;
+    sprintf(msg, "bench-draw %.900s: n %d min_ms %.1f median_ms %.1f max_ms %.1f mean_ms %.1f rows %d cols %d frames %d maxms %.1f",
+            file, n, ms[0], med, ms[n - 1], mean, nt_rows(t), nt_cols(t), frames, maxMs);
+    [self log:msg];
+    f = fopen(p, "w");
+    if (f) {
+        fprintf(f, "n %d\nmin_ms %.1f\nmedian_ms %.1f\nmax_ms %.1f\nmean_ms %.1f\nrows %d\ncols %d\nframes %d\nmaxms %.1f\n",
+                n, ms[0], med, ms[n - 1], mean, nt_rows(t), nt_cols(t), frames, maxMs);
+        fclose(f);
+        chmod(p, 0666);
+    }
+    free(ms);
+    if (!f) { sprintf(msg, "bench-draw: cannot write %.600s", p); [self fail:msg]; return NT_VERB_STOP; }
+    if (frames != n) {
+        sprintf(msg, "bench-draw: %d of %d frames drew (the window is not on screen, or a ?2026 hold)", frames, n);
+        [self fail:msg];
+        return NT_VERB_STOP;
+    }
+    if (med > maxMs) {
+        sprintf(msg, "bench-draw %.600s: median %.1f ms is over MAXMS %.1f ms", file, med, maxMs);
+        [self fail:msg];
+        return NT_VERB_STOP;
+    }
+    return NT_VERB_GO;
+}
+
 - (int)viewVerb:(const char *)verb rest:(char *)rest
 {
     char tmp[256];
@@ -297,6 +375,20 @@ static unsigned long pixelAt(const unsigned char *d, int bpr, int bpp, int x, in
     if (strcmp(verb, "scroller") == 0) return [self scroller:rest];
     if (strcmp(verb, "expect-scroller") == 0) return [self expectScroller:rest];
     if (strcmp(verb, "wait-view") == 0) return [self waitView:rest];
+    if (strcmp(verb, "bench-draw") == 0) return [self benchDraw:rest];
+    if (strcmp(verb, "frames-mark") == 0) {
+        framesAtMark = [[wc view] frames];
+        return NT_VERB_GO;
+    }
+    if (strcmp(verb, "expect-frames") == 0) {
+        unsigned long n = [[wc view] frames] - framesAtMark;
+        int max = atoi(rest);
+        if (max < 1) { [self fail:"expect-frames needs MAX > 0"]; return NT_VERB_STOP; }
+        sprintf(tmp, "expect-frames: %lu frames since frames-mark (at most %d)", n, max);
+        if (n > (unsigned long)max) { [self fail:tmp]; return NT_VERB_STOP; }
+        [self log:tmp];
+        return NT_VERB_GO;
+    }
     if (strcmp(verb, "expect-blank") == 0 || strcmp(verb, "expect-color") == 0) {
         nt_term *t = [[wc session] term];
         int row, c0, c1;
