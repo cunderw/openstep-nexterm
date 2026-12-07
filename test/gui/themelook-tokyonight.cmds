@@ -23,5 +23,5 @@ wait-text NeXTerm vim look test 30
 wait-idle 1500
 sel-set 8 1 20 2
 expect-rgb P1 5 14 14 FABA4A
-expect-rgb P1 5 16 16 1A1B26
+expect-rgb P1 5 17 30 1A1B26
 dump-colors themelook-tokyonight.colors
