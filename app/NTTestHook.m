@@ -6,7 +6,9 @@
 #import "NTPane.h"
 #import "NTPaneTree.h"
 #import "NTAlert.h"
+#import "NTFindPanel.h"
 #import <AppKit/dpsclient.h>
+#include <mach/mach.h>
 #include <libc.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -343,6 +345,124 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
     return NT_VERB_GO;
 }
 
+/* libsys (no header): prints every block of every malloc zone to stdout,
+   "add 0xADDR size 0xSIZE free 0|1 ..." (measured in M5.2). */
+extern void _NXMallocDumpZones(void);
+
+/* The heap: bytes and count of the in-use blocks of every zone. -1 when the walk failed. */
+- (int)heapBytes:(unsigned long *)bytes chunks:(unsigned long *)chunks
+{
+    char p[1100], line[256];
+    unsigned long addr, size;
+    int fd, save, fr;
+    FILE *f;
+
+    *bytes = *chunks = 0;
+    sprintf(p, "%s/hook.heap", dir);
+    fflush(stdout);
+    fd = open(p, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) return -1;
+    save = dup(1);
+    if (save < 0) { close(fd); return -1; }
+    dup2(fd, 1);
+    close(fd);
+    /* fd 1 comes back even when the walk raises */
+    NS_DURING
+        _NXMallocDumpZones();
+        fflush(stdout);
+    NS_HANDLER
+        fflush(stdout);
+        dup2(save, 1);
+        close(save);
+        unlink(p);
+        [localException raise];
+    NS_ENDHANDLER
+    dup2(save, 1);
+    close(save);
+    f = fopen(p, "r");
+    if (!f) { unlink(p); return -1; }
+    while (fgets(line, sizeof(line), f))
+        if (sscanf(line, "add 0x%lx size 0x%lx free %d", &addr, &size, &fr) == 3 && fr == 0) {
+            *bytes += size;
+            (*chunks)++;
+        }
+    fclose(f);
+    unlink(p);
+    return *chunks > 0 ? 0 : -1;
+}
+
+/* The mem line (format in NTTestHook.h), without the newline. */
+- (void)memLine:(char *)buf heap:(unsigned long)heap chunks:(unsigned long)chunks
+{
+    struct task_basic_info ti;
+    unsigned int n = TASK_BASIC_INFO_COUNT;
+    NSArray *a = [[NSApp delegate] controllers];
+    int i, j, k, panes = 0, len;
+    char hist[2048];
+
+    memset(&ti, 0, sizeof(ti));
+    task_info(task_self(), TASK_BASIC_INFO, (task_info_t)&ti, &n);
+    hist[0] = 0;
+    len = 0;
+    for (i = 0; i < (int)[a count]; i++) {
+        NTWindowController *c = [a objectAtIndex:i];
+        for (j = 0; j < [c tabCount]; j++) {
+            NTPaneTree *tr = [c treeAtIndex:j];
+            for (k = 0; k < [tr paneCount]; k++) {
+                nt_term *t = [[[tr paneAtIndex:k] session] term];
+                panes++;
+                if (len < (int)sizeof(hist) - 16)
+                    len += sprintf(hist + len, "%s%d", len ? "," : "", t ? nt_history_count(t) : -1);
+            }
+        }
+    }
+    sprintf(buf, "t %.1f heap %lu chunks %lu rss %lu vsz %lu panes %d hist %s", NTNow() - t0, heap, chunks,
+            (unsigned long)ti.resident_size, (unsigned long)ti.virtual_size, panes, len ? hist : "-");
+}
+
+/* mem, mem-mark, expect-mem (NTTestHook.h). NT_VERB_NOTMINE for other verbs. */
+- (int)memVerb:(const char *)verb rest:(char *)rest
+{
+    unsigned long heap, chunks;
+    char msg[2600], p[1100];
+    long grew;
+    FILE *f;
+
+    if (strcmp(verb, "mem") != 0 && strcmp(verb, "mem-mark") != 0 && strcmp(verb, "expect-mem") != 0)
+        return NT_VERB_NOTMINE;
+    if (strcmp(verb, "mem") == 0 && !*rest) { [self fail:"mem needs PATH"]; return NT_VERB_STOP; }
+    if (strcmp(verb, "expect-mem") == 0 && (atoi(rest) <= 0 || !memMarked)) {
+        [self fail:"expect-mem needs MAXKB > 0 and a mem-mark before it"];
+        return NT_VERB_STOP;
+    }
+    if ([self heapBytes:&heap chunks:&chunks] < 0) {
+        [self fail:"the heap walk (_NXMallocDumpZones) gave no block"];
+        return NT_VERB_STOP;
+    }
+    if (strcmp(verb, "mem") == 0) {
+        [self memLine:msg heap:heap chunks:chunks];
+        [self absPath:rest into:p];
+        f = fopen(p, "a");
+        if (!f) { sprintf(msg, "cannot write %.600s: errno %d", p, errno); [self fail:msg]; return NT_VERB_STOP; }
+        fprintf(f, "%s\n", msg);
+        fclose(f);
+        chmod(p, 0666);
+        [self log:msg];
+    } else if (strcmp(verb, "mem-mark") == 0) {
+        memMark = heap;
+        memMarked = 1;
+        sprintf(msg, "mem-mark: heap %lu chunks %lu", heap, chunks);
+        [self log:msg];
+    } else {
+        grew = (long)heap - (long)memMark;
+        sprintf(msg, "heap grew %ld KB since mem-mark (mark %lu, now %lu, chunks %lu; at most %d KB)",
+                grew / 1024, memMark, heap, chunks, atoi(rest));
+        if (grew > (long)atoi(rest) * 1024) { [self fail:msg]; return NT_VERB_STOP; }
+        [self log:msg];
+    }
+    return NT_VERB_GO;
+}
+
 /* Run one line. Returns NO when the test has stopped. */
 - (BOOL)exec:(char *)line
 {
@@ -589,6 +709,14 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
         }
     } else if (strcmp(verb, "fail-next-spawn") == 0) {
         [NTSession failNextSpawn];
+    } else if (strcmp(verb, "raise") == 0) {
+        [NSException raise:NSInternalInconsistencyException format:@"the raise verb (test only)"];
+    } else if (strcmp(verb, "findpanel-close") == 0) {
+        NSPanel *fp = [[NTFindPanel sharedPanel] panel];
+        if (!fp || ![fp isVisible]) { [self fail:"findpanel-close: the Find panel is not on screen"]; return NO; }
+        [fp performClose:nil];
+    } else if ((n = [self memVerb:verb rest:rest]) != NT_VERB_NOTMINE) {
+        if (n == NT_VERB_STOP) return NO;
     } else if (strcmp(verb, "keyequiv") == 0) {
         char tmp[64];
         strncpy(tmp, rest, 63);
@@ -609,7 +737,17 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
     return !finished;
 }
 
-- (void)step
+/* An exception in a verb or a wait fails the test at once. Without this the timer
+   (-[NSConcreteTimer fire]) or the event loop drops it, pc is already past the line,
+   and the test waits for nothing until the guitest deadline (M5.2). */
+- (void)failException:(NSException *)e
+{
+    char msg[700];
+    sprintf(msg, "exception %.200s: %.400s", [[e name] cString], [[e reason] cString]);
+    [self fail:msg];
+}
+
+- (void)stepBody
 {
     while (!finished && state == W_NONE && pc < nlines) {
         char *line = lines[pc++];
@@ -618,7 +756,16 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
     if (!finished && state == W_NONE && pc >= nlines) [self pass:NO];
 }
 
-- (void)check
+- (void)step
+{
+    NS_DURING
+        [self stepBody];
+    NS_HANDLER
+        [self failException:localException];
+    NS_ENDHANDLER
+}
+
+- (void)checkBody
 {
     double now = NTNow();
     char msg[700];
@@ -697,6 +844,15 @@ static BOOL menuKeyEquiv(NSMenu *m, NSEvent *ev)
     } else if (state == W_PROBE && now > deadline) {
         [self fail:"probe key timeout: no key reached the view"];
     }
+}
+
+- (void)check
+{
+    NS_DURING
+        [self checkBody];
+    NS_HANDLER
+        [self failException:localException];
+    NS_ENDHANDLER
 }
 
 - (void)tick:(NSTimer *)tm

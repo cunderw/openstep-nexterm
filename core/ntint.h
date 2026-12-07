@@ -171,11 +171,14 @@ void nt__sel_scrolled(nt_term *t, int top, int bot, int n, int pushed);
 /* Clear the selection (resize, RIS, ED 3, alternate screen switch). */
 void nt__sel_reset(nt_term *t);
 /*
- * Nonzero when cell x of line `line` (cells c, n of them) is the cell that a wide
- * character left in the last column when it did not fit and wrapped. It is not
- * text: nt_sel_text, the WORD unit and nt_search pass over it. ntsearch.c uses it.
+ * Nonzero when cell x of line `line` (cells c, n of them) is in the trailing run of
+ * empty cells (ch 0, width 1) of a wrapped line. At wrap time the last cell holds a
+ * printed character, except the cell that a wide character left when it did not fit.
+ * A wider window (nt_resize) adds empty cells after it. These cells are not text:
+ * nt_sel_text, the WORD unit and nt_search pass over them, so the two parts join as
+ * printed. A printed space (ch ' ') is text. ntsearch.c uses it.
  */
-int nt__sel_edge_cell(nt_term *t, int line, const nt_cell *c, int n, int x);
+int nt__wrap_pad_cell(nt_term *t, int line, const nt_cell *c, int n, int x);
 
 /* ntreply.c */
 void nt__reply_bytes(nt_term *t, const char *s, int n);

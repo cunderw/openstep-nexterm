@@ -3,8 +3,8 @@
  *
  * The search walks cells in line space. Each cell that starts a character is a
  * candidate; the match goes on across a wrap (nt_line_wrapped) and stops at
- * any other line end. A right half and the cell that a wrapped wide character
- * left in the last column are not text. An empty cell reads as a space.
+ * any other line end. A right half and the trailing empty cells of a wrapped
+ * line (nt__wrap_pad_cell) are not text. Any other empty cell reads as a space.
  * A scrollback line has only its first ncells cells.
  */
 #include <stdlib.h>
@@ -40,7 +40,7 @@ static const nt_cell *cells_of(nt_term *t, int line, int *n)
 /* Cell x of line (cells c, n of them) starts a character. */
 static int is_text(nt_term *t, int line, const nt_cell *c, int n, int x)
 {
-    return x < n && c[x].width != 0 && !nt__sel_edge_cell(t, line, c, n, x);
+    return x < n && c[x].width != 0 && !nt__wrap_pad_cell(t, line, c, n, x);
 }
 
 /* Does the needle start at cell x of line? Sets the hit when it does. */

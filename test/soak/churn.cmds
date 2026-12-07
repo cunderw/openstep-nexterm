@@ -1,0 +1,1288 @@
+# churn (M5.2): open and close tabs, panes, windows and panels many times; the heap must not grow.
+# Not in the suite (test/gui/*.cmds). Run: tools/guitest.sh -vm VM -dir NAME -timeout 900 test/soak/churn.cmds
+# 5 warm-up cycles, mem-mark, then 50 cycles, then expect-mem 100 (2 KB a cycle). Each cycle:
+# new tab, split, ls -l /bin in the new pane, close the pane, close the tab; new window, close it;
+# Preferences open and close; Find panel open and close. Each cycle closes 3 shells (165 in all):
+# wait-gone and expect-reaped check that the app reaped every one. The heap is the malloc zone walk
+# (NTTestHook.h); each mem line goes to churn-mem.stats in the test folder (guitest does not get it).
+# The cycles are the same text 55 times; only the comment line names the cycle.
+wait-idle 1500
+# cycle 1
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 2
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 3
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 4
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 5
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+mem churn-mem.stats
+mem-mark
+# cycle 6
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 7
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 8
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 9
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 10
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 11
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 12
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 13
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 14
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 15
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+mem churn-mem.stats
+# cycle 16
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 17
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 18
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 19
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 20
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 21
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 22
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 23
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 24
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 25
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+mem churn-mem.stats
+# cycle 26
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 27
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 28
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 29
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 30
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 31
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 32
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 33
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 34
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 35
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+mem churn-mem.stats
+# cycle 36
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 37
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 38
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 39
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 40
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 41
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 42
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 43
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 44
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 45
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+mem churn-mem.stats
+# cycle 46
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 47
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 48
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 49
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 50
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 51
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 52
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 53
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 54
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+# cycle 55
+newtab
+wait-text bash-3.2$ 20
+split v
+wait-text bash-3.2$ 20
+send ls -l /bin; echo LS-""DONE\r
+wait-text LS-DONE 30
+close-pane
+wait-count panes 1 10
+close-pane
+wait-count tabs 1 10
+newwindow
+wait-text bash-3.2$ 20
+close
+window 0
+prefs-open
+wait-prefs shown 10
+prefs-close
+wait-prefs hidden 10
+find-menu Find Panel...
+wait-findpanel shown 10
+findpanel-close
+wait-findpanel hidden 10
+mem churn-mem.stats
+expect-mem 100
+wait-gone 60
+# the app reaps on a 0.5 s timer; wait-gone also ends for a zombie
+pause 2
+expect-reaped 165
+dump-layout churn.layout
+quit

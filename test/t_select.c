@@ -409,6 +409,66 @@ static void sel_history_wrap(void)
     nt_free(t);
 }
 
+/* 85 letters of the a..z cycle at 80 columns: a wrapped row and 5 letters after it. */
+static void feed_85(nt_term *t, char *line)
+{
+    int i;
+
+    for (i = 0; i < 85; i++)
+        line[i] = (char)('a' + i % 26);
+    line[85] = 0;
+    feed(t, line);
+}
+
+/* A wider window leaves blank cells (ch 0) at the end of a wrapped row (M5.2). They are
+   not text: copy, WORD and Find join the two rows as if the window had not changed. */
+static void sel_resize_join(void)
+{
+    nt_term *t = nt_new(80, 3);
+    char line[90], want[90];
+
+    nt_set_history(t, 100);
+    feed_85(t, line);
+    nt_resize(t, 81, 3);
+    /* Naive: the new cell 80 of the wrapped row reads as a blank, so the join has a space. */
+    nt_sel_set(t, 0, 0, 4, 1);
+    text_is("sel resize 80 to 81 joins", t, line);
+    /* Naive: WORD stops at the new blank cell (80 letters only). */
+    nt_sel_start(t, 3, 0, NT_SEL_WORD);
+    text_is("sel resize word joins", t, line);
+    CHECK("sel resize word ends", ends_are(t, 0, 0, 4, 1));
+    nt_sel_start(t, 2, 1, NT_SEL_WORD);
+    text_is("sel resize word joins back", t, line);
+    /* The same after both rows moved into the scrollback (it keeps the 81 cells). */
+    feed(t, "\r\n\r\n\r\n");
+    nt_sel_set(t, 0, -2, 4, -1);
+    text_is("sel resize join in the scrollback", t, nt_history_count(t) == 2 ? line : "(no history)");
+    nt_free(t);
+
+    /* A run of 5 blank cells (80 to 85 columns). Naive: a step passes over one cell only. */
+    t = nt_new(80, 3);
+    feed_85(t, line);
+    nt_resize(t, 85, 3);
+    nt_sel_set(t, 0, 0, 4, 1);
+    text_is("sel resize 80 to 85 joins", t, line);
+    nt_sel_start(t, 3, 0, NT_SEL_WORD);
+    CHECK("sel resize 80 to 85 word ends", ends_are(t, 0, 0, 4, 1));
+    nt_sel_start(t, 2, 1, NT_SEL_WORD);
+    CHECK("sel resize 80 to 85 word ends back", ends_are(t, 0, 0, 4, 1));
+    nt_free(t);
+
+    /* A printed space in column 79 stays text after the resize. Naive: the space and the
+       new blank cell both give a space ("x.. yyyyy" with two spaces), or none of them. */
+    t = nt_new(80, 3);
+    memset(want, 'x', 79);
+    memcpy(want + 79, " yyyyy", 7);
+    feed(t, want);
+    nt_resize(t, 81, 3);
+    nt_sel_set(t, 0, 0, 4, 1);
+    text_is("sel resize printed space stays", t, want);
+    nt_free(t);
+}
+
 void unit_select(void)
 {
     sel_wide();
@@ -421,4 +481,5 @@ void unit_select(void)
     sel_resets();
     sel_short_history();
     sel_history_wrap();
+    sel_resize_join();
 }

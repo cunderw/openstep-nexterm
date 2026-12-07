@@ -29,20 +29,17 @@ static int span_of(nt_term *t, int n)
     return n > t->cols ? n : t->cols;
 }
 
-/*
- * A wide character that did not fit in the last column wrapped and left that
- * cell as it was. Nonzero when cell x of line L (cells c, n of them) is such a
- * left-over cell: the last cell of a wrapped line, empty, before a wide character.
- */
-int nt__sel_edge_cell(nt_term *t, int line, const nt_cell *c, int n, int x)
+/* The trailing empty cells of a wrapped line are not text (the rule in ntint.h). */
+int nt__wrap_pad_cell(nt_term *t, int line, const nt_cell *c, int n, int x)
 {
-    const nt_cell *d;
-    int m;
+    int i;
 
-    if (x != n - 1 || c[x].ch != 0 || c[x].width != 1 || !nt_line_wrapped(t, line))
+    if (x < 0 || x >= n || c[x].ch != 0 || c[x].width != 1 || !nt_line_wrapped(t, line))
         return 0;
-    d = cells_of(t, line + 1, &m);
-    return d && m > 0 && d[0].width == 2;
+    for (i = x + 1; i < n; i++)
+        if (c[i].ch != 0 || c[i].width != 1)
+            return 0;
+    return 1;
 }
 
 /* Word classes: 0 blank, 1 word, 2 delimiter (each delimiter is a unit of its own). */
@@ -98,7 +95,7 @@ static int step1(nt_term *t, int *x, int *line, int dir)
     return 0;
 }
 
-/* As step1, and pass over the cell that a wrapped wide character left (it is not text). */
+/* As step1, and pass over the trailing empty cells of a wrapped line (they are not text). */
 static int step(nt_term *t, int *x, int *line, int dir)
 {
     const nt_cell *c;
@@ -106,10 +103,13 @@ static int step(nt_term *t, int *x, int *line, int dir)
 
     if (!step1(t, x, line, dir))
         return 0;
-    c = cells_of(t, *line, &n);
-    if (c && *x < n && nt__sel_edge_cell(t, *line, c, n, *x))
-        return step1(t, x, line, dir);
-    return 1;
+    for (;;) {
+        c = cells_of(t, *line, &n);
+        if (!c || !nt__wrap_pad_cell(t, *line, c, n, *x))
+            return 1;
+        if (!step1(t, x, line, dir))
+            return 0;
+    }
 }
 
 /* Widen the ends so that both halves of a wide character at either end are inside. */
@@ -357,7 +357,7 @@ int nt_sel_text(nt_term *t, char *buf, int size)
             if (c[x].width == 0)
                 continue;   /* a right half: the left half gave the character */
             if (c[x].ch == 0 || c[x].ch == ' ') {
-                if (!(joins && nt__sel_edge_cell(t, line, c, n, x)))
+                if (!nt__wrap_pad_cell(t, line, c, n, x))
                     blanks++;
                 continue;
             }

@@ -1,0 +1,92 @@
+# tabs8 (M5.2): 8 tabs with full scrollback rings (10,000 lines each), then 7 tabs closed.
+# Not in the suite (test/gui/*.cmds). Run: tools/guitest.sh -vm VM -dir NAME -timeout 900 test/soak/tabs8.cmds
+# Each tab prints 12,000 lines (awk), expect-history checks the full ring, and mem appends a line to
+# tabs8-mem.stats in the test folder (guitest does not get it). The report gives the heap growth
+# against 8 rings and the drop after the closes. The guest's ps line of NeXTerm (RSIZE) goes to
+# /tmp/m5-tabs8-ps.log before, at 8 tabs and after. With 8 full rings an echo still shows in 5 s
+# (wait-text 5, in tab 8 and in the next tab). After the closes the heap keeps 15 % of the
+# growth at most (one ring is 12.5 %): expect-mem 14950 (15 % of 8 x 12.8 MB = 102.4 MB).
+# The guest awk reads stdin after a BEGIN-only program: each awk line has < /dev/null.
+wait-idle 1500
+send rm -f /tmp/m5-tabs8-ps.log; ps -axuww | egrep '[N]eXTerm.app' > /tmp/m5-tabs8-ps.log; echo PS-""0\r
+wait-text PS-0 20
+mem tabs8-mem.stats
+mem-mark
+send awk 'BEGIN{for(i=1;i<=12000;i++)print i}' < /dev/null; echo FILL-""1\r
+wait-text FILL-1 300
+expect-history 10000 10000
+mem tabs8-mem.stats
+newtab
+wait-text bash-3.2$ 20
+send awk 'BEGIN{for(i=1;i<=12000;i++)print i}' < /dev/null; echo FILL-""2\r
+wait-text FILL-2 300
+expect-history 10000 10000
+mem tabs8-mem.stats
+newtab
+wait-text bash-3.2$ 20
+send awk 'BEGIN{for(i=1;i<=12000;i++)print i}' < /dev/null; echo FILL-""3\r
+wait-text FILL-3 300
+expect-history 10000 10000
+mem tabs8-mem.stats
+newtab
+wait-text bash-3.2$ 20
+send awk 'BEGIN{for(i=1;i<=12000;i++)print i}' < /dev/null; echo FILL-""4\r
+wait-text FILL-4 300
+expect-history 10000 10000
+mem tabs8-mem.stats
+newtab
+wait-text bash-3.2$ 20
+send awk 'BEGIN{for(i=1;i<=12000;i++)print i}' < /dev/null; echo FILL-""5\r
+wait-text FILL-5 300
+expect-history 10000 10000
+mem tabs8-mem.stats
+newtab
+wait-text bash-3.2$ 20
+send awk 'BEGIN{for(i=1;i<=12000;i++)print i}' < /dev/null; echo FILL-""6\r
+wait-text FILL-6 300
+expect-history 10000 10000
+mem tabs8-mem.stats
+newtab
+wait-text bash-3.2$ 20
+send awk 'BEGIN{for(i=1;i<=12000;i++)print i}' < /dev/null; echo FILL-""7\r
+wait-text FILL-7 300
+expect-history 10000 10000
+mem tabs8-mem.stats
+newtab
+wait-text bash-3.2$ 20
+send awk 'BEGIN{for(i=1;i<=12000;i++)print i}' < /dev/null; echo FILL-""8\r
+wait-text FILL-8 300
+expect-history 10000 10000
+mem tabs8-mem.stats
+send echo PING-""8\r
+wait-text PING-8 5
+next-tab
+send echo PING-""N\r
+wait-text PING-N 5
+send ps -axuww | egrep '[N]eXTerm.app' >> /tmp/m5-tabs8-ps.log; echo PS-""8\r
+wait-text PS-8 20
+wait-count tabs 8 1
+close-pane
+wait-count tabs 7 20
+close-pane
+wait-count tabs 6 20
+close-pane
+wait-count tabs 5 20
+close-pane
+wait-count tabs 4 20
+close-pane
+wait-count tabs 3 20
+close-pane
+wait-count tabs 2 20
+close-pane
+wait-count tabs 1 20
+wait-gone 60
+# the app reaps on a 0.5 s timer; wait-gone also ends for a zombie
+pause 2
+expect-reaped 7
+mem tabs8-mem.stats
+expect-mem 14950
+send ps -axuww | egrep '[N]eXTerm.app' >> /tmp/m5-tabs8-ps.log; clear; echo PS-""1\r
+wait-text PS-1 20
+dump-layout tabs8.layout
+quit

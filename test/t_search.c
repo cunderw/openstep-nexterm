@@ -190,6 +190,38 @@ static void find_alt_screen(void)
     nt_free(t);
 }
 
+/* A wider window leaves blank cells at the end of a wrapped row (M5.2): Find joins the rows. */
+static void find_resize_join(void)
+{
+    nt_term *t = nt_new(80, 3);
+    char line[86];
+    int i;
+
+    nt_set_history(t, 100);
+    for (i = 0; i < 85; i++)
+        line[i] = (char)('a' + i % 26);
+    line[85] = 0;
+    feed(t, line);
+    nt_resize(t, 81, 3);
+    /* Cells 75..79 and 0..4 of the next row. The a..z cycle has the same 10 letters at
+       cell 23 too, so the search starts after cell 60. Naive: the new blank cell 80 reads
+       as a space, the join misses, and the search wraps around to cell 23. */
+    CHECK("find resize 80 to 81 across the join", hit_at(t, "xyzabcdefg", 0, 60, 0, 75, 0, 4, 1));
+    CHECK("find resize 80 to 81 across the join back",
+          hit_at(t, "xyzabcdefg", NT_FIND_BACK, 10, 1, 75, 0, 4, 1));
+    feed(t, "\r\n\r\n\r\n");
+    CHECK("find resize join in the scrollback", nt_history_count(t) == 2 &&
+          hit_at(t, "xyzabcdefg", 0, 60, -2, 75, -2, 4, -1));
+    nt_free(t);
+
+    /* A run of 5 blank cells (80 to 85). Naive: a skip of one cell only. */
+    t = nt_new(80, 3);
+    feed(t, line);
+    nt_resize(t, 85, 3);
+    CHECK("find resize 80 to 85 across the join", hit_at(t, "xyzabcdefg", 0, 60, 0, 75, 0, 4, 1));
+    nt_free(t);
+}
+
 void unit_search(void)
 {
     find_order();
@@ -200,4 +232,5 @@ void unit_search(void)
     find_wide_history();
     find_history_wrap();
     find_alt_screen();
+    find_resize_join();
 }

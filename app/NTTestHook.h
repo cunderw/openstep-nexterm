@@ -40,6 +40,21 @@
  *                    hook, so these three verbs also check panes that closed without "close".
  *   pause SECS       wait SECS
  * A wait that reaches its deadline FAILS the test.
+ * An exception in a verb or a wait FAILS the test at once: "exception NAME: REASON" (M5.2).
+ *   raise            raises NSInternalInconsistencyException (test/hookneg/raise.cmds)
+ *
+ * Memory verbs (M5.2, test/soak). "Heap" is the sum of the in-use blocks of every malloc zone,
+ * from the libsys walk _NXMallocDumpZones (mstats() returns 1 on OPENSTEP 4.2). The walk
+ * prints to fd 1; the hook sends that to NEXTERM_TEST_DIR/hook.heap, reads it and removes it.
+ * The heap holds the allocator's own tables too (the free list grows with fragmentation).
+ *   mem PATH         append one line to PATH: "t SECS heap BYTES chunks N rss BYTES vsz BYTES
+ *                    panes N hist H1,H2,...": seconds since start, the heap, the task's resident
+ *                    and virtual size (task_info), the panes of every window and the scrollback
+ *                    line count of each pane (window order, then tab order, then tree order)
+ *   mem-mark         remember the heap bytes now
+ *   expect-mem MAXKB fail unless the heap grew at most MAXKB KB since mem-mark (both numbers
+ *                    in the message; a mem-mark must come first)
+ *   findpanel-close  performClose: on the Find panel (its close box; M5.2 churn)
  *
  * Every verb above acts on the active pane of the active tab of the hook's window
  * (-[NTWindowController view] and -session).
@@ -102,7 +117,7 @@
 enum { W_NONE, W_PROBE, W_IDLE, W_TEXT, W_GONE, W_PAUSE, W_PBOARD, W_COUNT };
 
 /* Closed shells that the hook remembers (wait-gone, expect-closed, expect-reaped). */
-#define NT_MAX_CLOSED 64
+#define NT_MAX_CLOSED 256        /* test/soak/churn.cmds closes 165 shells */
 
 /* The result of a category dispatcher: not its verb, or the result of -exec:. */
 #define NT_VERB_NOTMINE (-1)
@@ -128,6 +143,8 @@ int NTTestUnescape(char *s);
     double t0, verbStart, deadline, idleSecs, lastWaitMs;
     char waitText[512];
     NSTimer *timer;
+    unsigned long memMark;       /* mem-mark: heap bytes; memMarked: 1 after mem-mark */
+    int memMarked;
 }
 - (id)initWithFile:(const char *)file controller:(NTWindowController *)c;
 - (void)begin;
