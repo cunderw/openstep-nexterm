@@ -8,7 +8,7 @@ delete none disabled
 default none disabled
 font "Courier 13 (8x16)" enabled items "Courier 10 (6x14)" "Courier 11 (7x14)" "Courier 12 (7x16)" "Courier 13 (8x16)" "Courier 14 (9x18)" "Courier 16 (10x18)" "Courier 18 (11x21)" "Ohlfs 9 (5x14)" "Ohlfs 10 (6x14)" "Ohlfs 12 (8x18)" "Ohlfs 16 (11x21)"
 altmeta yes enabled
-theme "Classic" enabled items "Classic" "Dusk" "Graphite" "Paper"
+theme "Classic" enabled items "Classic" "Dusk" "Graphite" "Paper" "Tokyo Night"
 usetheme none disabled
 fg #E5E5E5 enabled
 bg #000000 enabled

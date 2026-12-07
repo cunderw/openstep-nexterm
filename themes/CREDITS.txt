@@ -1,0 +1,13 @@
+Credits for the built-in themes
+
+Classic, Dusk, Graphite and Paper are NeXTerm's own themes.
+
+TokyoNight.plist ("Tokyo Night")
+  Colours from Tokyo Night by Folke Lemaitre (github.com/folke/tokyonight.nvim), Apache-2.0.
+  Source:  https://github.com/folke/tokyonight.nvim
+  File:    extras/kitty/tokyonight_night.conf (style "night")
+  Commit:  21ad5c2f1027ed674d1b2cec73ced281f1c1c3f9 (2024-10-23), the last change to the file;
+           read at repository head d8e9ca6.
+  License: the repository's LICENSE is Apache-2.0. The header of the generated file says "license: MIT".
+  NeXTerm uses the 16 colours, the foreground, the background, the cursor, the cursor text,
+  the selection and the selection text as they are, without changes.

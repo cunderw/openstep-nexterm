@@ -2,6 +2,7 @@ theme "Classic" builtin
 theme "Dusk" builtin
 theme "Graphite" builtin
 theme "Paper" user
+theme "Tokyo Night" builtin
 theme "Night" user
 theme "Untitled" user
 error "ALongThemeFileNameWithNoNameKeyThatIsSixtyFourBytesOrMoreInLength1234.plist" no Name, and the file name is too long for a name
