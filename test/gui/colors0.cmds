@@ -1,11 +1,12 @@
 # colors0 (M4.2): the Default profile gives today's colours and cell (Classic, Courier 13, 8x16,
 # baseline 4), and the start layout of layout1. Then Info > Info Panel... opens the Info panel, and
 # Command-w (close-pane: the closeActive: action) with the panel key closes the panel, not the pane.
+# The panel must show the version label "Version 1.0" (M5.4).
 wait-idle 1500
 dump-colors colors0.colors
 dump-layout colors0.layout
 info-panel
-expect-info shown
+expect-info shown Version 1.0
 close-pane
 expect-info hidden
 dump-layout colors0-info.layout

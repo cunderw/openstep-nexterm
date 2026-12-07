@@ -1,0 +1,14 @@
+windows 1 current 0
+window 0 key tabs 3 active 2 bar yes content 658x404 title "work"
+tab 0 panes 1 active P1 mark yes label "build"
+tree 0 P1
+pane P1 tab 0 80x24 at 0,20 size 658x384 active
+tab 1 panes 1 active P2 mark no label "notes"
+tree 1 P2
+pane P2 tab 1 80x24 at 0,20 size 658x384 active
+tab 2 panes 4 active P3 mark no label "work"
+tree 2 V(H(P3,P6),H(P4,P5))
+pane P3 tab 2 40x12 at 0,20 size 338x192 active focus
+pane P6 tab 2 40x11 at 0,220 size 338x184
+pane P4 tab 2 36x12 at 346,20 size 312x192
+pane P5 tab 2 36x11 at 346,220 size 312x184

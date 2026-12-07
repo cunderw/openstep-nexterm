@@ -12,6 +12,8 @@ tools/nxlaunch
 # Screenshots can hold account data.
 shots/
 *.png
+# The README screenshots (cropped to the window, checked by eye and by make audit).
+!docs/*.png
 *.ppm
 .DS_Store
 test/probes/keylog

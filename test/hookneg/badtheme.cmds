@@ -1,0 +1,8 @@
+# M5.4: profile-set with a theme name that no theme has fails the test (app/NTTestHookPrefs.m).
+# Not in the suite (test/gui/*.cmds): this test must end in GUITEST-FAIL with "no theme" in the
+# line. Before M5.4 the verb only logged "refused", and the test passed with the Classic theme.
+# Run: tools/guitest.sh -vm VM -dir NAME -timeout 60 test/hookneg/badtheme.cmds
+wait-idle 500
+profile-set Default Theme NoSuchTheme
+dump-profiles badtheme.profiles
+quit

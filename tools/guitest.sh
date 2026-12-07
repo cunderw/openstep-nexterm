@@ -3,7 +3,7 @@
 #
 # Usage: tools/guitest.sh -vm VM [-dir NAME] [-shot NAME] [-keys FILE] [-timeout SECS] [-out DIR] test/gui/TEST.cmds
 #   -vm VM       build VM (vms/VM in openstep-qemu-env). Required: GUI tests never use the user's VM.
-#   -dir NAME    guest directory /me/nexterm-NAME, made by "guest-build.sh -dir NAME tools" and the app build
+#   -dir NAME    guest directory /me/nexterm-NAME, made by "guest-build.sh -vm VM -dir NAME tools" and the app build
 #                (default: the base name of this repo or worktree)
 #   -shot NAME   after the verbs pass, take a screenshot to openstep-qemu-env/shots/NAME.png
 #                (the command file then ends without "quit"; this script stops the app)

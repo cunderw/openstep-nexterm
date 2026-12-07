@@ -12,14 +12,19 @@
  *   profile-new NAME [FROM]          a copy of FROM (default: the default profile)
  *   profile-set NAME KEY [VALUE]     -setValue:forKey:ofProfile:. VALUE is the rest of the
  *                        line and takes C escapes; "Colors.KEY" sets one override; an empty
- *                        VALUE removes it ("Colors" with no VALUE removes every override)
+ *                        VALUE removes it ("Colors" with no VALUE removes every override).
+ *                        A Theme VALUE that names no theme FAILS the test (M5.4), so a typo in
+ *                        a theme name cannot pass with the Classic colours.
+ *   profile-refuse NAME KEY [VALUE]  the same call; the store must refuse it, else the test
+ *                        fails (M5.4: for tests that set a bad value on purpose)
  *   profile-rename OLD NEW, profile-delete NAME, profile-default NAME
  * NAME, FROM, OLD and NEW are a word, or a string in quotes (with \" and \\).
- * A store call that refuses does NOT fail the test: the log gets
- * "VERB: refused: REASON", and a dump shows that nothing changed.
+ * A store call that refuses does NOT fail the test (except a profile-set of an unknown Theme):
+ * the log gets "VERB: refused: REASON", and a dump shows that nothing changed.
  *
  *   info-panel           the action of Info > Info Panel... (to the first responder, as the menu)
- *   expect-info shown|hidden   the Info panel is (not) on screen; "shown" also logs its labels
+ *   expect-info shown|hidden [TEXT]   the Info panel is (not) on screen; "shown" also logs its
+ *                        labels. With TEXT (after "shown"), one label must be TEXT (M5.4: the version).
  *   theme-dir PATH       the user theme folder (relative to NEXTERM_TEST_DIR), then read the
  *                        themes again. In test mode there is no user folder before it.
  *   dump-profiles PATH   'default "NAME"', then for each profile in order 'profile "NAME"' and
@@ -227,10 +232,11 @@ static void hex(NSMutableData *d, const char *label, unsigned int rgb)
     }
     if (strcmp(verb, "expect-info") == 0) {
         NSPanel *p = [[NSApp delegate] infoPanel];
-        BOOL want = strcmp(rest, "shown") == 0, shown = [p isVisible];
+        const char *text = strncmp(rest, "shown ", 6) == 0 ? rest + 6 : 0;
+        BOOL want = text || strcmp(rest, "shown") == 0, shown = [p isVisible], found = NO;
         NSArray *sub = [[p contentView] subviews];
         int i;
-        if (!want && strcmp(rest, "hidden") != 0) { [self fail:"expect-info needs shown or hidden"]; return NT_VERB_STOP; }
+        if (!want && strcmp(rest, "hidden") != 0) { [self fail:"expect-info needs shown [TEXT] or hidden"]; return NT_VERB_STOP; }
         if (want != shown) {
             [self fail:shown ? "the Info panel is on screen" : "the Info panel is not on screen"];
             return NT_VERB_STOP;
@@ -239,7 +245,13 @@ static void hex(NSMutableData *d, const char *label, unsigned int rgb)
             if ([[sub objectAtIndex:i] isKindOfClass:[NSTextField class]]) {
                 sprintf(msg, "info label: %.600s", [[[sub objectAtIndex:i] stringValue] cString]);
                 [self log:msg];
+                if (text && strcmp([[[sub objectAtIndex:i] stringValue] cString], text) == 0) found = YES;
             }
+        if (text && !found) {
+            sprintf(msg, "expect-info: no Info panel label is \"%.300s\"", text);
+            [self fail:msg];
+            return NT_VERB_STOP;
+        }
         sprintf(msg, "info panel %s, key %s", shown ? "shown" : "hidden", [p isKeyWindow] ? "yes" : "no");
         [self log:msg];
         return NT_VERB_GO;
@@ -270,21 +282,32 @@ static void hex(NSMutableData *d, const char *label, unsigned int rgb)
         if (!token(&r, a, sizeof(a))) { [self fail:"profile-new needs NAME [FROM]"]; return NT_VERB_STOP; }
         return [self refused:verb ok:[st newProfileNamed:str(a) from:token(&r, b, sizeof(b)) ? str(b) : nil] != nil];
     }
-    if (strcmp(verb, "profile-set") == 0) {
+    if (strcmp(verb, "profile-set") == 0 || strcmp(verb, "profile-refuse") == 0) {
         char *val;
-        int n;
+        int n, isTheme;
         if (!token(&r, a, sizeof(a)) || !token(&r, b, sizeof(b))) {
-            [self fail:"profile-set needs NAME KEY [VALUE]"];
+            sprintf(msg, "%s needs NAME KEY [VALUE]", verb);
+            [self fail:msg];
             return NT_VERB_STOP;
         }
         if (*r == ' ') r++;
         val = strcpy((char *)malloc(strlen(r) + 1), r);
         n = NTTestUnescape(val);
         val[n] = 0;
-        sprintf(msg, "profile-set %.200s %.100s \"%.300s\"", a, b, val);
+        sprintf(msg, "%s %.200s %.100s \"%.300s\"", verb, a, b, val);
         [self log:msg];
+        isTheme = strcmp(b, "Theme") == 0 && *val && ![st getTheme:0 named:str(val)];
         n = [st setValue:str(val) forKey:str(b) ofProfile:str(a)];
         free(val);
+        if (strcmp(verb, "profile-refuse") == 0) {
+            if (n) { sprintf(msg, "profile-refuse: the store accepted %.200s of %.200s", b, a); [self fail:msg]; return NT_VERB_STOP; }
+            return [self refused:verb ok:NO];
+        }
+        if (!n && isTheme) {
+            sprintf(msg, "profile-set: %.500s", [[st lastError] cString]);
+            [self fail:msg];
+            return NT_VERB_STOP;
+        }
         return [self refused:verb ok:n];
     }
     if (strcmp(verb, "profile-rename") == 0) {

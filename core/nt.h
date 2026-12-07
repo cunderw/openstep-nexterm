@@ -14,7 +14,7 @@
 #ifndef NT_H
 #define NT_H
 
-#define NT_VERSION "0.1"
+#define NT_VERSION "1.0"
 
 typedef struct nt_term nt_term;
 

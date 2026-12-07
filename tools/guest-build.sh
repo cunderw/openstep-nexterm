@@ -1,8 +1,9 @@
 #!/bin/bash
 # guest-build.sh: copy this repo's sources into an OPENSTEP VM and build them with guest cc.
 #
-# Usage: tools/guest-build.sh [-vm VM] [-dir NAME] TARGET
-#   -vm VM     build VM name (vms/VM in openstep-qemu-env). Without -vm: the user's VM.
+# Usage: tools/guest-build.sh -vm VM|user [-dir NAME] TARGET
+#   -vm VM     build VM name (vms/VM in openstep-qemu-env). Required. "-vm user" names the
+#              user's VM.
 #   -dir NAME  guest directory /me/nexterm-NAME (default: the base name of this repo or worktree)
 #   TARGET     tools  builds tools/ntrec and tools/nxlaunch
 #              probes builds the probes in test/probes (keylog, fontenc, Hello.app; fgprobe, M3.0;
@@ -11,10 +12,14 @@
 #                     its "PASS n FAIL m" line (BUILD-OK only when FAIL is 0)
 #              app    builds app/NeXTerm.app with app.make (gnumake), against ../core.
 #                     It removes the old objects and NeXTerm.app first (a clean build each time).
+#                     It writes the build stamp NeXTerm.app/Resources/BUILD: the commit of this
+#                     tree, and "dirty" after it when the tree has changes that are not committed.
 #
 # NEXTERM_QEMU_ENV names the openstep-qemu-env checkout (default: ../openstep-qemu-env next to the repo).
 # The script prints BUILD-OK or BUILD-FAILED. Its exit status follows that line,
 # because the exit status of ./guest is not reliable.
+# A missing -vm or TARGET, or a flag with no value, is a usage error (exit 64) before the script
+# contacts any VM.
 #
 # Guest traps that this script handles:
 #   - tar has no -z, so the archive is plain ustar.
@@ -25,13 +30,17 @@ REPO=$(cd "$(dirname "$0")/.." && pwd)
 VM=; NAME=$(basename "$REPO")
 while [ $# -gt 0 ]; do
   case "$1" in
-    -vm) VM=$2; shift 2;;
-    -dir) NAME=$2; shift 2;;
-    -*) echo "usage: $0 [-vm VM] [-dir NAME] tools|probes|core|app" >&2; exit 64;;
+    -vm|-dir) [ $# -ge 2 ] || { echo "usage: $0 -vm VM|user [-dir NAME] tools|probes|core|app" >&2; echo "guest-build: $1 needs a value" >&2; exit 64; }
+       case "$1" in -vm) VM=$2;; -dir) NAME=$2;; esac; shift 2;;
+    -*) echo "usage: $0 -vm VM|user [-dir NAME] tools|probes|core|app" >&2; exit 64;;
     *) break;;
   esac
 done
 TARGET=${1:-}
+[ -n "$VM" ] || { echo "usage: $0 -vm VM|user [-dir NAME] tools|probes|core|app" >&2; echo "guest-build: -vm is required (-vm user names the user's VM)" >&2; exit 64; }
+case "$TARGET" in tools|probes|core|app) ;; *) echo "usage: $0 -vm VM|user [-dir NAME] tools|probes|core|app" >&2; exit 64;; esac
+# The g function takes an empty VM name as the user's VM.
+if [ "$VM" = user ]; then VM=; fi
 case "$NAME" in *[!A-Za-z0-9._-]*|"") echo "guest-build: bad -dir '$NAME'" >&2; exit 64;; esac
 Q=${NEXTERM_QEMU_ENV:-$REPO/../openstep-qemu-env}
 [ -x "$Q/guest" ] || { echo "guest-build: no openstep-qemu-env at $Q (set NEXTERM_QEMU_ENV)" >&2; exit 64; }
@@ -45,8 +54,11 @@ case "$TARGET" in
   # is a clean build. It costs about 6 s more than a no-change build (11 s against 5 s).
   # root's umask 077 makes NeXTerm.app mode 700; nxlaunch -u me then gets "Permission denied".
   # The guest egrep has no -i.
-  app) BUILD='cd app && rm -rf obj-* derived_src NeXTerm.app && (gnumake > build.log 2>&1; s=$?; chmod -R a+rX NeXTerm.app; egrep warning build.log; exit $s) && echo BUILD-OK';;
-  *) echo "usage: $0 [-vm VM] [-dir NAME] tools|probes|core|app" >&2; exit 64;;
+  # The stamp comes from the Mac checkout: the guest has no git.
+  app) STAMP=$(git -C "$REPO" rev-parse HEAD 2>/dev/null) || STAMP=unknown
+       [ -z "$(git -C "$REPO" status --porcelain 2>/dev/null)" ] || STAMP="$STAMP dirty"
+       BUILD="cd app && rm -rf obj-* derived_src NeXTerm.app && (gnumake > build.log 2>&1; s=\$?; echo '$STAMP' > NeXTerm.app/Resources/BUILD; chmod -R a+rX NeXTerm.app; egrep warning build.log; exit \$s) && echo build: \`cat NeXTerm.app/Resources/BUILD\` && echo BUILD-OK";;
+  *) echo "usage: $0 -vm VM|user [-dir NAME] tools|probes|core|app" >&2; exit 64;;
 esac
 
 GD=/me/nexterm-$NAME

@@ -1,39 +1,86 @@
 # openstep-nexterm
 
-NeXTerm.app is a terminal emulator for OPENSTEP 4.2 (Intel). It emulates a subset of xterm-256color.
-This repository is at milestone M4: profiles, themes and a Preferences panel, on top of windows, tabs and split panes (M3).
-Each pane runs bash, vim, less, top, nano, tmux and htop, with scrollback, selection, Copy and Paste, Services, file drag,
-mouse reports and a Find panel. The owner checks Claude Code by hand; no gate checks it.
+NeXTerm.app is a terminal emulator for OPENSTEP 4.2 (Intel). This is version 1.0.
 
-## Layout
+NeXTerm emulates a subset of xterm-256color. A window holds tabs, and a tab holds split panes.
+Each pane runs a shell on its own pseudo-terminal. NeXTerm shows 256 colours and truecolor.
+It has scrollback, selection, Copy and Paste, Services, file drag, mouse reports and a Find panel.
+Profiles and themes set the font, the colours and the other settings. The Preferences panel edits them.
+bash, vim, less, top, nano, tmux and htop run in it. Claude Code ([openstep-claude](https://github.com/cunderw/openstep-claude)) also runs in it.
 
-| Path | Contents |
+## Screenshots
+
+![A NeXTerm window with three tabs; the active tab has four panes: cal, vim, less and ls](docs/tabs-splits.png)
+
+One window with three tabs. The active tab has four split panes.
+
+| Paper | Tokyo Night |
 |---|---|
-| `core/` | C89 terminal core: parser, screen, scrollback, keys, replies, dump. The API is `core/nt.h`. |
-| `app/` | Objective-C front end (`NeXTerm.app`): session, view, glyphs, window, test hook, pty spawn (`ntpty.c`). |
-| `tools/nxlaunch.c` | Starts a GUI program in the desktop session of a user, from root. |
-| `tools/ntrec.c` | Headless pty recorder. Makes the raw recordings for test fixtures. |
-| `tools/guest-build.sh` | Copies the sources into a VM and builds them with guest `cc`. |
-| `tools/guitest.sh` | Runs one GUI test (`test/gui/NAME.cmds`) of the app in a build VM and diffs its screen dumps. |
-| `tools/secondinstance.sh` | Checks the AppKit 4.2 menu cell bug: no freed cell in the key equivalent table, and a second instance starts. |
-| `tools/install.sh` | Copies a built `NeXTerm.app` from a build VM into `/LocalApps` of a VM, with a backup. |
-| `tools/seqtally.py` | Counts the control sequences in raw recordings. Prints no text from them. |
-| `tools/scrub.py` | Makes a fixture from a raw recording: it replaces all text and keeps the sequences. |
-| `tools/refcheck.py` | Plays each fixture in tmux and compares the text rows and the cursor with the core. |
-| `tools/fuzzref.py` | Random streams through the core and tmux (a differential fuzz). |
-| `tools/gen-width.py`, `tools/gen-nextstep.py` | Make `core/ntwidth_tab.h` and `core/ntenc_tab.h` from Unicode data. |
-| `themes/` | The built-in themes (`Classic`, `Dusk`, `Graphite`, `Paper`) in the theme file format. |
-| `tools/gen-themes.py` | Makes `core/nttheme_tab.h` from `themes/*.plist`. `make themes-check` compares it with the committed header. |
-| `test/rec/` | Recorder scripts for `ntrec`. |
-| `test/probes/` | Probe programs: `keylog.m`, `fontenc.m`, `hello/` (Hello.app with `app.make`) (M1.0); `fgprobe.c` (foreground process group of a pty, M3.0); `winprobe.c` (the window size after the first slave open, M3.3). |
-| `test/SEQUENCES.txt` | Sequence list for M1, from the recordings. |
-| `test/KEYS.txt` | Key events in OPENSTEP through QEMU. |
-| `test/FONTS.txt` | The measured fixed-pitch fonts and the font table (M4.0). |
-| `test/run_tests.c` | Test runner: unit checks, then every fixture in `test/fixtures/MANIFEST`. |
-| `test/fixtures/` | `NAME.vt` hand fixtures, `NAME.in` scrubbed recordings (`rec-*`), `NAME.dump` expected screens. |
-| `test/REFGAPS.txt` | Known differences between the core and tmux, each with its reason. |
-| `test/gui/` | GUI tests: `NAME.cmds` (test hook verbs), `NAME.keys` (real keys through QEMU), expected `*.dump`. |
-| `test/fixtures/local/` | Raw recordings. Git ignores this folder, because recordings can hold account data. |
+| ![vim with syntax colours and the colours 0-15 in the Paper theme](docs/theme-paper.png) | ![vim with syntax colours and the colours 0-15 in the Tokyo Night theme](docs/theme-tokyonight.png) |
+
+vim and the colours 0-15 in two themes.
+
+![The Preferences panel with the settings of the Default profile](docs/preferences.png)
+
+The Preferences panel edits the profiles.
+
+![The Info panel with the app icon, the name and Version 1.0](docs/info-panel.png)
+
+The Info panel shows the app icon and the version.
+
+## Requirements
+
+- OPENSTEP 4.2 for Intel, with the Developer tools (`cc`, `gnumake`, `app.make`).
+- A termcap or terminfo entry for `xterm-256color`. The `install.sh` of
+  [openstep-dotfiles](https://github.com/cunderw/openstep-dotfiles) adds the termcap entries.
+  Without an entry, set the profile's TERM to `vt100`.
+- Optional: bash, vim, less, top, nano, tmux and htop from [openstep-pkg](https://github.com/cunderw/openstep-pkg).
+  The OPENSTEP shells and tools also run in NeXTerm.
+
+## Build and install
+
+### With openstep-qemu-env
+
+[openstep-qemu-env](https://github.com/cunderw/openstep-qemu-env) runs OPENSTEP in QEMU and controls the guest from the Mac.
+The scripts need its checkout next to this repository, or `NEXTERM_QEMU_ENV` set to its folder.
+Build in a build VM. Then install the app into a VM.
+
+```
+tools/guest-build.sh -vm VM -dir NAME tools          # tools/ntrec and tools/nxlaunch in /me/nexterm-NAME
+tools/guest-build.sh -vm VM -dir NAME app            # app/NeXTerm.app (gnumake, app.make) against core/
+tools/install.sh -from VM -dir NAME -to TARGET       # into /LocalApps of TARGET
+```
+
+- `-vm` and `-to` are required. `-vm user` and `-to user` name the user's VM (`openstep42.img`).
+  Any other value names a build VM (`vms/VM` in openstep-qemu-env).
+  Without `-vm` or `-to`, the scripts stop with a usage error (exit 64) before they contact a VM.
+- `-dir NAME` names the guest folder `/me/nexterm-NAME`. The default is the name of this repository or worktree.
+- The `app` target removes the old objects first, because `app.make` does not rebuild objects after a header change.
+  It prints each warning line of `app/build.log`. A clean build prints none.
+- The `app` target writes the build stamp `NeXTerm.app/Resources/BUILD`: the commit of the checkout,
+  and `dirty` after it when the checkout has changes that are not committed.
+- `install.sh` refuses when NeXTerm runs in the target. Quit NeXTerm first.
+  It moves the old app to `/private/nexterm-backup/NeXTerm.app.STAMP` in the target.
+  It prints the build stamp of the new app, and at the end the command that restores the old app.
+
+### Without openstep-qemu-env
+
+1. Copy the folders `app/` and `core/` of this repository into one folder of the guest, for example `/me/nexterm`.
+2. In the guest, build the app:
+
+   ```
+   cd /me/nexterm/app
+   gnumake
+   ```
+
+3. As root, copy the app to `/LocalApps` (make the folder first if it does not exist):
+
+   ```
+   cp -r /me/nexterm/app/NeXTerm.app /LocalApps/
+   chmod -R a+rX /LocalApps/NeXTerm.app
+   ```
+
+4. Open `/LocalApps` in the File Viewer and double-click `NeXTerm.app`.
 
 ## Use the app
 
@@ -156,10 +203,11 @@ Info > Preferences... (Command-,) opens the panel. Each change applies at once a
 
 | Theme | Look |
 |---|---|
-| Classic | Light grey (E5E5E5) on black, the xterm colours 0-15, inverse selection. The default; the look of M1 to M3. |
+| Classic | Light grey (E5E5E5) on black, the xterm colours 0-15, inverse selection. The default theme. |
 | Paper | Black on white. Colours 1-15 are darker, so that yellow and white text stay readable on white. |
 | Graphite | Black on the OPENSTEP grey (AAAAAA). Colours 0-15 tuned for the grey. |
 | Dusk | Soft light grey on a dark blue-grey, with muted colours. |
+| Tokyo Night | Light blue-grey (C0CAF5) on a dark blue-black (1A1B26), the "night" colours of Tokyo Night, with no change. |
 
 User themes are files `~/Library/NeXTerm/Themes/NAME.plist`. The app reads the folder at launch and each time the
 Preferences panel opens. A user theme with the name of a built-in theme replaces it. A file that does not parse is not
@@ -193,39 +241,107 @@ If the default profile is deleted, `Default` becomes the default profile again.
 In test mode (`NEXTERM_TEST` set) the domain is `NeXTermTest`; the app removes it at launch unless the first verb of
 the command file is `prefs-keep`.
 
-## Build the tools
+## Limits
+
+- **No reflow.** A resize does not wrap the lines again. A narrower window cuts the lines, as xterm does.
+- **No scroll wheel.** OPENSTEP 4.2 has no wheel events. Use the scroller, or Shift-Page Up and Shift-Page Down.
+- **Fonts.** Only Courier and Ohlfs are fixed pitch on OPENSTEP 4.2 (the font table above).
+  The fonts use the NEXTSTEP encoding. NeXTerm draws box drawing, block elements, braille and some symbols as paths.
+  A character that has no glyph draws as a thin box of the cell width.
+- **xterm-256color subset.** `test/SEQUENCES.txt` lists the sequences. `test/REFGAPS.txt` lists the known differences from tmux.
+
+## Speed
+
+Measured in a build VM: QEMU with TCG and `-cpu pentium` on an Apple Silicon Mac (`test/PERF.txt`).
+The time is for one full 80x24 frame, with the window server.
+
+| Screen | Median time of one frame |
+|---|---|
+| vim with syntax colours and line numbers | 6 ms |
+| top | 4 to 5 ms |
+| Worst case: each cell has its own truecolor text and background colour | 41 ms |
+| The 256 colours as backgrounds, each cell its own text colour | 41 ms |
+
+- `cat` of 7.0 MB of worst-case screens ends in about 3 s. The output joins into about 40 frames.
+- `cat` of a 202,800-byte text file ends 159 ms after the command (M1.4, `speed` test).
+
+## Memory
+
+Measured in a build VM with the test hook (`test/soak/`). The hook counts the heap bytes in use.
+
+- A full scrollback of 10,000 lines at 80 columns uses about 13 MB.
+  Eight tabs with full scrollbacks used 102 MB of heap. The resident size was 114 MB.
+- When you close a tab, the app gets the memory of its scrollback back for new use.
+  After 7 of the 8 tabs closed, the heap dropped by 89 % of the growth.
+  The resident size stays higher (55 to 90 MB), because the allocator keeps its pages.
+  OPENSTEP has at most 512 MB of RAM.
+- 50 cycles of new tab, split, close, new window and the panels: the heap grew 6 KB.
+- About 28 minutes of load (yes, `ls -lR`, vim, top, worst-case screens) with a full scrollback:
+  the heap grew 216 bytes, and the resident size did not change (17.8 MB).
+
+## Developer guide
+
+### Layout
+
+| Path | Contents |
+|---|---|
+| `core/` | C89 terminal core: parser, screen, scrollback, keys, replies, dump. The API is `core/nt.h`. |
+| `app/` | Objective-C front end (`NeXTerm.app`): session, view, glyphs, window, test hook, pty spawn (`ntpty.c`). |
+| `app/NeXTerm.tiff` | The app icon. `tools/gen-icon.py` makes it. |
+| `themes/` | The built-in themes (`Classic`, `Dusk`, `Graphite`, `Paper`, `TokyoNight`) in the theme file format. `themes/CREDITS.txt` names the source of Tokyo Night. |
+| `docs/` | The screenshots of this README. The `-shot` screens of `docslook`, `themelook-paper`, `themelook-tokyonight`, `prefslook` and `iconlook`, cropped to the window frame. |
+| `tools/nxlaunch.c` | Starts a GUI program in the desktop session of a user, from root. |
+| `tools/ntrec.c` | Headless pty recorder. Makes the raw recordings for test fixtures. |
+| `tools/guest-build.sh` | Copies the sources into a VM and builds them with guest `cc`. |
+| `tools/install.sh` | Copies a built `NeXTerm.app` from a build VM into `/LocalApps` of a VM, with a backup. |
+| `tools/guitest.sh` | Runs one GUI test (`test/gui/NAME.cmds`) of the app in a build VM and diffs its screen dumps. |
+| `tools/secondinstance.sh` | Checks the AppKit 4.2 menu cell bug: no freed cell in the key equivalent table, and a second instance starts. |
+| `tools/ownerpath.sh` | Runs the launch path of a real user in a build VM: the openstep-dotfiles dotfiles, an `open` launch, real keys, a raw-mode program, then `ls -l` and `top`, then Command-q. |
+| `tools/audit.py` | The pre-publish audit of all history (`make audit`). It prints findings, never matched text. |
+| `tools/gen-icon.py` | Draws the app icon and writes `app/NeXTerm.tiff`. It needs PIL (Homebrew `python3`). |
+| `tools/seqtally.py` | Counts the control sequences in raw recordings. Prints no text from them. |
+| `tools/scrub.py` | Makes a fixture from a raw recording: it replaces all text and keeps the sequences. |
+| `tools/refcheck.py` | Plays each fixture in tmux and compares the text rows and the cursor with the core. |
+| `tools/fuzzref.py` | Random streams through the core and tmux (a differential fuzz). |
+| `tools/gen-width.py`, `tools/gen-nextstep.py`, `tools/gen-compose.py` | Make `core/ntwidth_tab.h`, `core/ntenc_tab.h` and `core/ntcompose_tab.h` from Unicode data. |
+| `tools/gen-themes.py` | Makes `core/nttheme_tab.h` from `themes/*.plist`. `make themes-check` compares it with the committed header. |
+| `test/rec/` | Recorder scripts for `ntrec`. |
+| `test/probes/` | Probe programs: `keylog.m`, `fontenc.m`, `hello/` (Hello.app with `app.make`) (M1.0); `fgprobe.c` (foreground process group of a pty, M3.0); `winprobe.c` (the window size after the first slave open, M3.3). |
+| `test/SEQUENCES.txt` | Sequence list for M1, from the recordings. |
+| `test/KEYS.txt` | Key events in OPENSTEP through QEMU. |
+| `test/FONTS.txt` | The measured fixed-pitch fonts and the font table (M4.0). |
+| `test/PERF.txt` | The draw speed measurements (M5.1). |
+| `test/run_tests.c` | Test runner: unit checks, then every fixture in `test/fixtures/MANIFEST`. |
+| `test/fixtures/` | `NAME.vt` hand fixtures, `NAME.in` scrubbed recordings (`rec-*`), `NAME.dump` expected screens. |
+| `test/REFGAPS.txt` | Known differences between the core and tmux, each with its reason. |
+| `test/gui/` | GUI tests: `NAME.cmds` (test hook verbs), `NAME.keys` (real keys through QEMU), expected `*.dump`. |
+| `test/bench/` | Draw speed tests (`drawbench`, `flood`), outside the GUI suite. |
+| `test/soak/` | Memory tests (`churn`, `tabs8`, `soak`), outside the GUI suite. |
+| `test/hookneg/` | Tests of the test hook that must end in `GUITEST-FAIL` (`raise`, `badtheme`). |
+| `test/fixtures/local/` | Raw recordings. Git ignores this folder, because recordings can hold account data. |
+
+### Build the tools
 
 The tools build only with the guest compiler (gcc 2.7.2.1).
-`tools/guest-build.sh` needs an `openstep-qemu-env` checkout. Set `NEXTERM_QEMU_ENV` if it is not next to this repository.
 
 ```
 tools/guest-build.sh -vm VM -dir NAME tools     # tools/ntrec and tools/nxlaunch in /me/nexterm-NAME
-tools/guest-build.sh -vm VM -dir NAME probes    # M1.0 probes
+tools/guest-build.sh -vm VM -dir NAME probes    # the probes in test/probes
+tools/guest-build.sh -vm VM -dir NAME core      # the core runner with guest cc
 ```
 
-Without `-vm`, the script uses the user's VM.
-
-## Build and install the app
-
-```
-tools/guest-build.sh -vm VM -dir NAME app       # app/NeXTerm.app (gnumake, app.make) against core/
-tools/install.sh -from VM -dir NAME             # into /LocalApps of the user's VM; old copy to /private/nexterm-backup
-```
-
-The `app` target prints each warning line of `app/build.log`. A clean build prints none.
-Each `app` build starts from no objects, because `app.make` does not rebuild objects after a header change.
-
-## Test the app
+### Test the app
 
 Build the `tools` and `app` targets in a build VM first. Then run one test:
 
 ```
-tools/guitest.sh -vm VM -dir NAME [-keys test/gui/NAME.keys] [-shot SHOT] test/gui/NAME.cmds
+tools/guitest.sh -vm VM -dir NAME [-keys test/gui/NAME.keys] [-shot SHOT] [-timeout SECS] test/gui/NAME.cmds
 ```
 
 The app reads the command file that `NEXTERM_TEST` names. `guitest.sh` starts the app with `nxlaunch`,
 sends the real keys of the `-keys` file, and diffs every `dump` with `test/gui/<dump name>`.
 The last line is `GUITEST-PASS` or `GUITEST-FAIL`. A wait that reaches its deadline fails the test.
+GUI tests never use the user's VM.
 
 Tests (M1): `smoke`, `colors`, `speed`, `resize`, `fullscreen` (vim, less, top), `keys`, `userresize`, `scroll`,
 `look`, `pastekey`, `closehup`, `closeign`, `ctrly`, `tmux`, `htop`, `vimlook`.
@@ -241,7 +357,6 @@ Tests (M3): `layout1`, `exitclose` (the layout dump, a shell exit); `tabs`, `tab
 pseudo-terminal), `splitrace` (two splits at once: each shell gets the size of its pane), `tabsplit` (splits in a hidden tab
 through a window resize, a pane exit and a tab close), `tablabel` (the drawn tab bar shows the label of the active pane after
 next-pane, prev-pane and a pane exit in a hidden tab), `m3look` (the look: three tabs, a 2x2 split).
-`tablook`, `splitlook` and `m3look` end without `quit`: run them with `-shot NAME`.
 
 Tests (M4): `colorprobe` (colour readback, M4.0); `prefsmodel`, `prefspersist1` then `prefspersist2` (run them in this order,
 with nothing between them), `themes`, `colors0` (the profile store, the saved domain, user themes, today's colours and the
@@ -250,20 +365,49 @@ Info panel, M4.2); `prefspanel`, `prefswell`, `prefsbad`, `prefsync`, `prefskeys
 `cmdprof`, `newsize`, `altmeta`, `splitprof`, `profdel`, `profrename`, `fitmin` (live apply of profile changes, M4.3);
 `prefslive` (a theme from the Preferences panel applies to the open pane, M4.4); `rawthen` (the tty in raw mode
 and back, then `ls -l` and `top`, under Paper, M4.4).
-`prefslook`, `themelook-classic`, `themelook-paper`, `themelook-graphite`, `themelook-dusk`, `fontlook-small`,
-`fontlook-large`, `fontlook-ohlfs`, `fontlook-ohlfs12` and `fontlook-ohlfs16` end without `quit`: run them with `-shot NAME`.
+
+Tests (M5): `theme-tokyo` (the Tokyo Night colours, M5.6); `iconlook` (the Info panel with the app icon, M5.3);
+`docslook` (the screen of `docs/tabs-splits.png`, M5.4).
+
+These tests end without `quit`, so run them with `-shot NAME`: `tablook`, `splitlook`, `m3look`, `prefslook`,
+`themelook-classic`, `themelook-paper`, `themelook-graphite`, `themelook-dusk`, `themelook-tokyonight`, `fontlook-small`,
+`fontlook-large`, `fontlook-ohlfs`, `fontlook-ohlfs12`, `fontlook-ohlfs16`, `iconlook` and `docslook`.
+
+Tests outside the suite (`test/gui/*.cmds` does not include them):
+
+- `test/bench/drawbench.cmds` and `test/bench/flood.cmds` (`-timeout 600`): the draw speed (`test/PERF.txt`).
+  The `bench-draw` verb fails when the median time of a frame is over its limit.
+- `test/soak/churn.cmds` and `test/soak/tabs8.cmds` (`-timeout 900`), and `test/soak/soak.cmds` (`-timeout 2700`, 30 minutes):
+  the memory checks of the "Memory" section.
+- `test/hookneg/raise.cmds` and `test/hookneg/badtheme.cmds` (`-timeout 60`): each must end in `GUITEST-FAIL`.
+  `raise` fails with "exception" (the hook catches an exception in a verb). `badtheme` fails with "no theme"
+  (`profile-set` of a theme name that no theme has).
+
 Profile dumps: `dump-profiles` (`*.profiles`), `dump-themes` (`*.themes`), `dump-colors` (`*.colors`), `dump-prefs` (`*.prefs`).
-`tools/secondinstance.sh -vm VM -dir NAME`: step 1 checks under gdb that no freed menu cell stays in the AppKit
-key equivalent table. Step 2 starts a second instance next to a first one; it must run 25 s with no new FREED line.
-GUI tests use the `NeXTermTest` pasteboard, never the general pasteboard.
 `dump-view` files (`*.view`) hold the rows that the view shows and a `sel` line when a selection exists.
+GUI tests use the `NeXTermTest` pasteboard, never the general pasteboard.
 `tmux` and `htop` need the openstep-pkg packages libevent, tmux 2.9a and htop 2.2.0 in the VM.
 
-Speed (M1.4, build VM, `speed` test): `cat` of a 202,800-byte file ends 159 ms after the command.
-`speed.stats`: 164 reads, 10 frames, draw time 7.5 ms in all (client side), 1.5 ms at most for one frame.
-The `bytes` counter (205,849) is larger than the file. It counts all data the app read in the session, with CRLF, prompts and echo.
+Two tools run real input without the test hook:
 
-## Test the core
+```
+tools/secondinstance.sh -vm VM -dir NAME [-panel]
+tools/ownerpath.sh -vm VM -dir NAME [-control]
+```
+
+- `secondinstance.sh`: step 1 checks under gdb that no freed menu cell stays in the AppKit key equivalent table.
+  Step 2 starts a second instance next to a first one; it must run 25 s with no new FREED line.
+  With `-panel`, a click and Command-, open the Preferences panel in the first instance before the second one starts.
+  The last line is `SECONDINSTANCE-PASS` or `SECONDINSTANCE-FAIL`.
+- `ownerpath.sh`: install the app into the VM first (`install.sh -to VM`). The tool puts the openstep-dotfiles
+  dotfiles in `/me` (the old ones come back at the end) and launches `/LocalApps/NeXTerm.app` with `open`.
+  With real keys, it runs a raw-mode program, then `ls -l /` and `top`, then Command-q with the confirm.
+  The raw-mode program is the openstep-claude `xtest/rawmode-entry.js` bundle in nxnode; see the script header.
+  The tty modes after the program must be the modes before it. `-control` leaves the tty raw (`stty raw -echo`);
+  that run must end in `OWNERPATH-FAIL`. The last line is `OWNERPATH-PASS` or `OWNERPATH-FAIL`.
+  The tool never runs `claude`.
+
+### Test the core
 
 Run these commands in the repository root on the Mac.
 
@@ -277,6 +421,8 @@ tools/guest-build.sh -vm VM -dir NAME core               # the same runner with 
 The runner prints one `FAIL` line for each failure, then `PASS n FAIL m`.
 The Mac and the guest run the same checks, so the counts must be the same.
 `obj/run_tests -d NAME` prints the core dump of one fixture. `obj/run_tests -p` measures speed.
+The libc symbol check needs the guest's `sys.nm` (`SYSNM=PATH`, default `../openstep-xtools/sysroot/sys.nm`).
+Without the file, it prints `symcheck: SKIP`.
 
 Fixture rules:
 
@@ -286,7 +432,7 @@ Fixture rules:
 - Write a new `NAME.dump` with `obj/run_tests -f test/fixtures -u NAME` only after `make refcheck` agrees.
 - When a fixture differs from tmux on purpose, add the reason to `test/REFGAPS.txt`.
 
-## Record a program
+### Record a program
 
 ```
 ntrec -a -u me -s 80x24 -i test/rec/vim.rec -o vim.raw /usr/local/bin/vim edit.c
@@ -294,6 +440,27 @@ ntrec -a -u me -s 80x24 -i test/rec/vim.rec -o vim.raw /usr/local/bin/vim edit.c
 
 `ntrec` writes `vim.raw` (all output bytes), `vim.raw.log` (events and answered queries) and `vim.raw.timing`.
 Run `claude` only in the user's VM. A build VM can hold a copy of the Claude login, and a token refresh there can log the user's VM out.
+
+### Audit before a push
+
+```
+make audit AUDIT_EXTRA=FILE [SYSNM=PATH]
+```
+
+`tools/audit.py` reads every object of every ref, every commit message and every author. It looks for secrets,
+e-mail addresses, private paths, the patterns of FILE (one regex per line; keep FILE outside the repository),
+images and other binary files, large files, NeXT headers, recordings that are not scrubbed, and files made from
+Claude Code. It prints the check, the path and the commit, and never the matched text. The images at
+`app/NeXTerm.tiff` and `docs/*.png` print `REVIEW`: look at each one before a push.
+`tools/audit-known.txt` lists the findings in old commits that a person checked.
+
+## Third-party data
+
+- The width, composition and encoding tables in `core/` come from Unicode data files. Unicode license:
+  https://www.unicode.org/license.txt
+- `core/ntenc_tab.h` comes from `NEXTSTEP.TXT` of the Unicode Consortium. Its notice is in the file.
+- The Tokyo Night theme: colours from Tokyo Night by Folke Lemaitre (github.com/folke/tokyonight.nvim), Apache-2.0.
+  `themes/CREDITS.txt` names the file and the commit.
 
 ## License
 

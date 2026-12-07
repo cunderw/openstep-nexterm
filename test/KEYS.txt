@@ -126,7 +126,7 @@ alt-5                     CMD                      0035   0035   (free)
 
 P2: foreground process group of a pty
 -------------------------------------
-test/probes/fgprobe.c (tools/guest-build.sh probes): bash on a pty from app/ntpty.c, "sleep 3\r",
+test/probes/fgprobe.c (tools/guest-build.sh -vm VM probes): bash on a pty from app/ntpty.c, "sleep 3\r",
 then the pgrp after 1 s (sleep runs) and 4 s later (bash idle). Run as root and as "me".
 Log: the probe output (not in this repository).
 call                       sleep runs              bash idle

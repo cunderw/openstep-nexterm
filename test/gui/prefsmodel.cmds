@@ -25,7 +25,7 @@ profile-delete Default
 profile-new Large
 profile-rename Default Other
 profile-set Large Colors.Background #12345
-profile-set Large Theme NoSuchTheme
+profile-refuse Large Theme NoSuchTheme
 profile-set Large Scrollback 100001
 profile-set Large Columns 19
 profile-set Large Bogus 1

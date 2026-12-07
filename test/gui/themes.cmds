@@ -7,6 +7,6 @@ dump-themes themes-builtin.themes
 theme-dir ../test/gui/themes.d
 dump-themes themes.themes
 profile-set Default Theme Night
-profile-set Default Theme Broken
+profile-refuse Default Theme Broken
 dump-profiles themes.profiles
 quit

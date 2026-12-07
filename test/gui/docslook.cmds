@@ -1,0 +1,38 @@
+# docslook (M5.4, -shot): the README screenshot docs/tabs-splits.png. The layout of m3look (three
+# tabs "build", "notes" and the active tab "work" in a 2x2 V(H(P3,P6),H(P4,P5))), with content
+# that fits the 36 to 40 columns of each pane: cal 12 2026 in P3 (the active pane), vim with syntax colours
+# and line numbers in P4, less on a list of short lines in P6, ls /NextDeveloper in P5. No quit: guitest.sh
+# takes the screenshot and stops the app. Crop the window frame to make docs/tabs-splits.png.
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;build\\007'; sleep 12; echo build-""done\r
+wait-idle 500
+newtab
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;notes\\007'; ls -l /\r
+wait-idle 1000
+newtab
+wait-idle 1500
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; printf '\\033]0;work\\007'\r
+wait-idle 1000
+split v
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear\r
+wait-idle 1000
+send printf '#include <stdio.h>\\n/* NeXTerm vim look test */\\nint main(void)\\n{\\n    printf("hello %%d\\\\n", 42);\\n    return 0;\\n}\\n' > /tmp/nt-look.c; clear\r
+wait-idle 1000
+send vim -u NONE -N -n -i NONE -c 'syntax on' -c 'set number' /tmp/nt-look.c\r
+wait-text NeXTerm vim look test 30
+wait-idle 1500
+split h
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; clear; ls /NextDeveloper\r
+wait-idle 1500
+next-pane
+split h
+wait-idle 1000
+send PS1='$ '; PATH=/usr/local/bin:$PATH; ls /NextLibrary > /tmp/look-list.txt; clear; less /tmp/look-list.txt\r
+wait-idle 2000
+prev-pane
+send clear; cal 12 2026\r
+wait-idle 1500
+dump-layout docslook.layout

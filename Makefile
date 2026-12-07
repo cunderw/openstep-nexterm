@@ -1,4 +1,4 @@
-# NeXTerm Mac tests. The guest build of the same sources: tools/guest-build.sh core.
+# NeXTerm Mac tests. The guest build of the same sources: tools/guest-build.sh -vm VM core.
 #
 #   make test       themes-check, c89 pedantic build (-Werror), the runner, a libc symbol
 #                   check against the guest's sys.nm, then an ASan+UBSan build and run

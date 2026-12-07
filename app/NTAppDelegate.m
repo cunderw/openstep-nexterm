@@ -13,7 +13,7 @@
 #include <stdlib.h>
 
 #define CASCADE 24.0   /* a new window: this much right of and below the key window */
-#define APP_VERSION @"Version 0.4"
+#define APP_VERSION @"Version 1.0"
 #define INFO_W 400.0
 #define INFO_H 120.0
 
