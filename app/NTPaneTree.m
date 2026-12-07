@@ -32,8 +32,10 @@
     return self;
 }
 
-/* The grey divider with its dimple, and a 1 px black line on each long edge: a pane's grey
-   scroller next to the divider must not run into it as one grey band. */
+/* The grey divider with its dimple, and a 1 px black line on each long edge: the grey
+   scroller at the left edge of a pane must not run into it as one grey band. In a vertical
+   split the second pane's scroller touches the divider; in a horizontal split the ends of
+   the scrollers above and below do. */
 - (void)drawDividerInRect:(NSRect)r
 {
     [super drawDividerInRect:r];
@@ -91,16 +93,17 @@ static NSSize minSizeOf(NSView *v)
     return s;
 }
 
-/* The pixels of a subtree along an axis that are not cells: the scroller of a pane across,
-   and the dividers and scrollers of a split along its own axis. A first child of
-   fixed + k cells gives every pane in it whole cells along that axis. */
+/* The pixels of a subtree along an axis that are not cells: the scroller and its black line
+   of a pane across (+[NTPane edgeWidth]), and the dividers and pane edges of a split along
+   its own axis. A first child of fixed + k cells gives every pane in it whole cells along
+   that axis. */
 static float fixedOf(NSView *v, BOOL vertical)
 {
     NSArray *a;
     float f0, f1;
 
     if (![v isKindOfClass:[NTSplit class]] || [[v subviews] count] != 2)
-        return vertical ? [NSScroller scrollerWidth] : 0;
+        return vertical ? [NTPane edgeWidth] : 0;
     a = [v subviews];
     f0 = fixedOf([a objectAtIndex:0], vertical);
     f1 = fixedOf([a objectAtIndex:1], vertical);

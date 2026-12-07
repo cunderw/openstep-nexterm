@@ -372,7 +372,7 @@ static int runningIn(NTPaneTree *t)
     NSSize cell = [[self activePane] cellSize], min = NSZeroSize, m;   /* the active pane's cell */
     NSRect f = NSMakeRect(0, 0, frameSize.width, frameSize.height);
     NSRect c = [NSWindow contentRectForFrameRect:f styleMask:STYLE];
-    float sw = [NSScroller scrollerWidth], bar = [self barShown] ? [NTTabBar barHeight] : 0;
+    float sw = [NTPane edgeWidth], bar = [self barShown] ? [NTTabBar barHeight] : 0;
     int i, cols, rows;
 
     for (i = 0; i < (int)[tabs count]; i++) {

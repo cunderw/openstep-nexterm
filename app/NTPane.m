@@ -14,9 +14,14 @@
 
 @implementation NTPane
 
++ (float)edgeWidth
+{
+    return [NSScroller scrollerWidth] + 1;
+}
+
 + (NSSize)sizeForCols:(int)c rows:(int)r cell:(NSSize)cell
 {
-    return NSMakeSize(c * cell.width + [NSScroller scrollerWidth], r * cell.height);
+    return NSMakeSize(c * cell.width + [NTPane edgeWidth], r * cell.height);
 }
 
 - (NSSize)sizeForCols:(int)c rows:(int)r
@@ -30,7 +35,7 @@
    gave 799.99). */
 static void cellsFor(NSSize sz, NSSize cell, int *c, int *r)
 {
-    *c = (int)((sz.width - [NSScroller scrollerWidth]) / cell.width + 0.01);
+    *c = (int)((sz.width - [NTPane edgeWidth]) / cell.width + 0.01);
     *r = (int)(sz.height / cell.height + 0.01);
     if (*c < 1) *c = 1;
     if (*r < 1) *r = 1;
@@ -195,8 +200,8 @@ static BOOL wants(NSArray *keys, NSString *k) { return !keys || [keys containsOb
     int c, r;
 
     cellsFor(sz, cell, &c, &r);
-    [view setFrame:NSMakeRect(0, sz.height - r * cell.height, c * cell.width, r * cell.height)];
-    [scroller setFrame:NSMakeRect(sz.width - sw, 0, sw, sz.height)];
+    [view setFrame:NSMakeRect(sw + 1, sz.height - r * cell.height, c * cell.width, r * cell.height)];
+    [scroller setFrame:NSMakeRect(0, 0, sw, sz.height)];
     if (!tornDown && (c != nt_cols([session term]) || r != nt_rows([session term]))) {
         [session resizeCols:c rows:r];   /* TIOCSWINSZ: SIGWINCH to the foreground group */
         [view setNeedsDisplay:YES];
@@ -217,18 +222,22 @@ static BOOL wants(NSArray *keys, NSString *k) { return !keys || [keys containsOb
     if (was.width != f.size.width || was.height != f.size.height) [self layoutCells];
 }
 
-/* The margin right of the cells and below them, in the default background. */
+/* The black line between the scroller and the cells, and the margin right of the cells (to
+   the pane edge) and below them, in the default background. The scroller covers the left
+   edge. */
 - (void)drawRect:(NSRect)rect
 {
     NSRect b = [self bounds], v = [view frame], m;
-    float sw = [NSScroller scrollerWidth];
     nt_term *t = [session term];
     unsigned int c = nt_rgb(t, NT_COLOR_DEFAULT, nt_mode(t, NT_MODE_REVERSE));
 
-    PSsetrgbcolor(((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0);
-    m = NSIntersectionRect(rect, NSMakeRect(NSMaxX(v), 0, b.size.width - sw - NSMaxX(v), b.size.height));
+    PSsetgray(NSBlack);
+    m = NSIntersectionRect(rect, NSMakeRect(v.origin.x - 1, 0, 1, b.size.height));
     if (m.size.width > 0 && m.size.height > 0) PSrectfill(m.origin.x, m.origin.y, m.size.width, m.size.height);
-    m = NSIntersectionRect(rect, NSMakeRect(0, 0, NSMaxX(v), v.origin.y));
+    PSsetrgbcolor(((c >> 16) & 255) / 255.0, ((c >> 8) & 255) / 255.0, (c & 255) / 255.0);
+    m = NSIntersectionRect(rect, NSMakeRect(NSMaxX(v), 0, b.size.width - NSMaxX(v), b.size.height));
+    if (m.size.width > 0 && m.size.height > 0) PSrectfill(m.origin.x, m.origin.y, m.size.width, m.size.height);
+    m = NSIntersectionRect(rect, NSMakeRect(v.origin.x, 0, v.size.width, v.origin.y));
     if (m.size.width > 0 && m.size.height > 0) PSrectfill(m.origin.x, m.origin.y, m.size.width, m.size.height);
 }
 
@@ -243,7 +252,7 @@ static BOOL wants(NSArray *keys, NSString *k) { return !keys || [keys containsOb
     /* The margin takes the default background. */
     if ((ev & NT_EV_COLORS) && [self window]) {
         NSRect v = [view frame];
-        if (NSMaxX(v) + [NSScroller scrollerWidth] < [self frame].size.width || v.origin.y > 0)
+        if (NSMaxX(v) < [self frame].size.width || v.origin.y > 0)
             [self setNeedsDisplay:YES];
     }
     [view scheduleFrame];

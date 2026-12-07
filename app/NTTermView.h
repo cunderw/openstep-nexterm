@@ -28,7 +28,7 @@
     /* M2 */
     int scrollBack;              /* lines above the bottom that the view shows (0: the live screen) */
     unsigned long lastPushed;    /* nt_history_pushed at the last frame */
-    NSScroller *scroller;        /* the scroller at the right edge (M2.4) */
+    NSScroller *scroller;        /* the scroller at the left edge (M2.4) */
     NSPasteboard *pboard;        /* retained; see -pasteboard */
 }
 /* A view with the Courier 13 cell (8x16, baseline 4). The pane sets the profile's font. */
@@ -73,7 +73,7 @@
 /* Scrollback view (NTTermView.m, M2.4). */
 - (int)scrollBack;               /* the view shows lines -scrollBack .. -scrollBack+rows-1 */
 - (void)revealLine:(int)line;    /* scroll so that line (line space, nt.h) is in view */
-- (void)setScroller:(id)s;       /* the scroller at the right edge; the view updates it */
+- (void)setScroller:(id)s;       /* the scroller at the left edge; the view updates it */
 - (void)scrollToBottom;          /* show the live screen (scrollBack 0) */
 @end
 

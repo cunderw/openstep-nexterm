@@ -119,7 +119,7 @@ tools/install.sh -from VM -dir NAME -to TARGET       # into /LocalApps of TARGET
 With the Preferences panel, the Find panel, the Info panel or the colour panel in front, Command-w closes that panel, not a pane.
 
 - **Scrollback.** A pane keeps the lines of its profile's Scrollback setting above the screen (10,000 by default). Shift-Page Up and Shift-Page Down move the view
-  one page less one line, on the main screen only. The scroller at the right edge moves the view by line, by page or by the knob.
+  one page less one line, on the main screen only. The scroller at the left edge moves the view by line, by page or by the knob.
   Output that arrives while the view is scrolled back does not move the view. A key that sends bytes shows the live screen again.
   On the alternate screen (vim, less), Shift-Page Up goes to the program.
 - **Selection.** Drag to select characters. Double-click selects a word, triple-click a line. Shift-click and Shift-drag extend the selection.

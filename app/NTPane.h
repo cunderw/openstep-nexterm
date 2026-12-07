@@ -1,10 +1,11 @@
 /*
  * NTPane: one terminal pane. It owns one session, its term view and its scroller.
  *
- * Layout: the term view sits at the top-left of the pane at exactly cols*cw x rows*ch,
- * the scroller at the right edge at full pane height. The pane paints the margin with the
- * session's default background. cols and rows come from floor (a small epsilon absorbs
- * float error), at least 1 each. A frame change resizes the session (TIOCSWINSZ).
+ * Layout: the scroller sits at the left edge of the pane at full pane height (the NeXTSTEP
+ * side), then a 1 px black line (the OPENSTEP frame between a scroller and its content), then
+ * the term view at the top at exactly cols*cw x rows*ch. The pane paints the margin with the
+ * session's default background. cols and rows come from floor (a small
+ * epsilon absorbs float error), at least 1 each. A frame change resizes the session (TIOCSWINSZ).
  *
  * Lifetime (M3 plan, "Objects and ownership"): -teardown detaches the view and closes the
  * session. Every path that drops a pane calls it first. It is idempotent; -dealloc calls it.
@@ -28,7 +29,9 @@
     NSString *profileName;       /* retained (a copy): the pane's profile (NTProfile.h) */
     char labelName[256];         /* the tab label with no title: set at -start: (M4.3) */
 }
-/* The pane size (pixels) for c x r cells of size cell: the cells plus the scroller width. */
+/* The pixels left of the cells: the scroller and the 1 px black line next to it. */
++ (float)edgeWidth;
+/* The pane size (pixels) for c x r cells of size cell: the cells plus +edgeWidth. */
 + (NSSize)sizeForCols:(int)c rows:(int)r cell:(NSSize)cell;
 /* The same with this pane's cell. */
 - (NSSize)sizeForCols:(int)c rows:(int)r;
